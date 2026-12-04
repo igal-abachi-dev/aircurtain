@@ -103,6 +103,18 @@ impl Reply {
         serde_json::from_str(&self.body).unwrap_or_else(|e| panic!("{e}: {}", self.body))
     }
 
+    /// The JSON-RPC response, from a JSON body or the last SSE event.
+    fn message(&self) -> Value {
+        if self
+            .headers
+            .get("content-type")
+            .is_some_and(|c| c.starts_with("text/event-stream"))
+        {
+            return self.events().pop().unwrap_or(Value::Null);
+        }
+        self.json()
+    }
+
     /// The `data:` payloads of an SSE body, in order.
     fn events(&self) -> Vec<Value> {
         self.body
@@ -141,10 +153,10 @@ fn request_text(
 fn dechunk(body: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
     let mut rest = body;
-    loop {
-        let Some(end) = rest.windows(2).position(|w| w == b"\r\n") else {
-            break;
-        };
+    while let Some(end) = rest.windows(2).position(|w| {
+        w == b"
+"
+    }) {
         let size =
             usize::from_str_radix(std::str::from_utf8(&rest[..end]).unwrap().trim(), 16).unwrap();
         if size == 0 {
@@ -212,7 +224,7 @@ fn initialize(port: u16) -> String {
         &json!({"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}),
     );
     assert_eq!(reply.status, 200, "{}", reply.body);
-    assert_eq!(reply.json()["result"]["protocolVersion"], "2025-11-25");
+    assert_eq!(reply.message()["result"]["protocolVersion"], "2025-11-25");
     reply.headers["mcp-session-id"].clone()
 }
 
