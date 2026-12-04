@@ -283,7 +283,7 @@ flowchart LR
 key: E00
 type: Epic
 priority: Highest
-status: Backlog
+status: Ready
 fixVersion: v0.0-foundations
 sprint: 0
 dependsOn: []
@@ -318,7 +318,7 @@ key: E00-EN01-T01
 type: Sub-task
 parent: E00-EN01
 priority: Highest
-status: In Review
+status: Done
 sprint: 0
 component: workspace
 labels: [enabler]
@@ -329,6 +329,7 @@ files: [Cargo.toml, rust-toolchain.toml, .gitignore, .cargo/config.toml, "crates
 newDeps: []
 log:
   - "2026-12-04 In Review: Windows build and metadata passed. Both binaries and cargo xtask exited 0."
+  - "2026-12-04 Done: Solo self-review (§0.6): every AC was observed, and cargo xtask ci passed on Windows."
 ```
 **Do**
 1. If there's no git repository, run `git init`. Create `.gitignore` containing `target/`, `ui/node_modules/`, `ui/dist/`, `*.db`, `*.db-wal`, `*.db-shm`, `.env`, `fuzz/target/`, `fuzz/corpus/`, `fuzz/artifacts/`.
@@ -372,7 +373,7 @@ key: E00-EN01-T02
 type: Sub-task
 parent: E00-EN01
 priority: Highest
-status: In Review
+status: Done
 sprint: 0
 component: workspace
 labels: [enabler, security]
@@ -383,6 +384,7 @@ files: [Cargo.toml, clippy.toml, rustfmt.toml, "crates/*/Cargo.toml", crates/ac-
 newDeps: []
 log:
   - "2026-12-04 In Review: Clippy rejected both stdout probes and non-test unwrap, allowed test unwrap, and passed after restoring sources."
+  - "2026-12-04 Done: Solo self-review (§0.6): every AC was observed, and cargo xtask ci passed on Windows."
 ```
 **Do**
 1. In the root `Cargo.toml`, add:
@@ -415,7 +417,7 @@ key: E00-EN01-T03
 type: Sub-task
 parent: E00-EN01
 priority: High
-status: In Review
+status: Done
 sprint: 0
 component: workspace
 labels: [enabler, security, docs]
@@ -426,6 +428,7 @@ files: [LICENSE, deny.toml, about.toml, about.hbs, xtask/src/main.rs]
 newDeps: []
 log:
   - "2026-12-04 In Review: Dependency policy passed, the temporary serde_yaml dependency was banned, and cargo-about generated the notices."
+  - "2026-12-04 Done: Solo self-review (§0.6): every AC was observed, and cargo xtask ci passed on Windows."
 ```
 **Do**
 1. Write `LICENSE` with the standard BSD 3-Clause ("New" BSD) text. Use `Copyright (c) 2026, COPYRIGHT_HOLDER_TBD` as the copyright line (a human fills it in under E00-EN03-T02).
@@ -491,7 +494,7 @@ key: E00-EN01-T05
 type: Sub-task
 parent: E00-EN01
 priority: High
-status: In Review
+status: Done
 sprint: 0
 component: xtask
 labels: [enabler]
@@ -502,6 +505,7 @@ files: [xtask/Cargo.toml, xtask/src/main.rs]
 newDeps: ["clap@4.6 (derive)"]
 log:
   - "2026-12-04 In Review: Local CI passed. A temporary formatting violation failed the first gate and was restored. build-ui exited successfully with the product UI absent."
+  - "2026-12-04 Done: Solo self-review (§0.6): every AC was observed, and cargo xtask ci passed on Windows."
 ```
 **Do**
 1. Use clap derive for the subcommands `ci`, `build-ui`, `gen-ts`, `notices` (moved from T03 if it's already there), and `backlog` (with sub-subcommands `check`, `next`, `promote`, `graph`, implemented in T07).
@@ -524,7 +528,7 @@ key: E00-EN01-T06
 type: Sub-task
 parent: E00-EN01
 priority: Medium
-status: In Review
+status: Done
 sprint: 0
 component: docs
 labels: [docs]
@@ -535,6 +539,7 @@ files: [README.md, CONTRIBUTING.md, SECURITY.md, docs/adr/0000-template.md, docs
 newDeps: []
 log:
   - "2026-12-04 In Review: All five documentation files and their relative targets were checked."
+  - "2026-12-04 Done: Solo self-review (§0.6): every AC was observed, and cargo xtask ci passed on Windows."
 ```
 **Do**
 1. `README.md`:
@@ -564,7 +569,7 @@ key: E00-EN01-T07
 type: Sub-task
 parent: E00-EN01
 priority: High
-status: In Review
+status: Done
 sprint: 0
 component: xtask
 labels: [enabler]
@@ -575,6 +580,7 @@ files: [xtask/src/main.rs, xtask/src/backlog.rs]
 newDeps: ["serde-saphyr@2.2 (xtask only)", "serde@1 (derive)"]
 log:
   - "2026-12-04 In Review: Validated all 266 items locally. The cycle and ordering tests passed, and a Windows promotion exercise changed only status values. Signed-off commit verification is pending."
+  - "2026-12-04 Done: cargo xtask backlog check exited 0 on the committed backlog.md. Solo self-review (§0.6) passed."
 ```
 **Do**
 1. Read `backlog.md`. Find every fenced block that starts with a ```` ```yaml ```` line and contains a top-level `key:`. Record the block's start and end line numbers and the heading line just above it.
@@ -595,7 +601,7 @@ log:
 6. `graph`: print a mermaid `flowchart LR` of sub-task dependencies, optionally filtered with `--epic E03`.
 
 **Acceptance criteria**
-- [ ] `cargo xtask backlog check` exits 0 on the committed `backlog.md`.
+- [x] `cargo xtask backlog check` exits 0 on the committed `backlog.md`.
 - [x] Temporarily adding a cycle (A depends on B, B on A) makes `check` exit 1 and print both keys. Revert it.
 - [x] `promote` changes only `status:` lines; `git diff` shows no other changes.
 - [x] `next` prints `E00-EN01-T02` or another valid Ready key after T01 is marked Done.
@@ -660,7 +666,7 @@ key: E00-EN02-T02
 type: Sub-task
 parent: E00-EN02
 priority: Highest
-status: In Review
+status: Done
 sprint: 0
 component: spikes
 labels: [spike, security]
@@ -671,6 +677,7 @@ files: ["spikes/cel/**", docs/adr/0002-cel.md]
 newDeps: ["cel@0.16.1"]
 log:
   - "2026-12-04 In Review: CEL activation, custom function and 2 ms interruption were observed. The 10,000-case corpus had zero panics and the ADR records ten-rule p50 and p99."
+  - "2026-12-04 Done: Solo self-review (§0.6): every AC was observed, and cargo xtask ci passed on Windows."
 ```
 **Do**
 1. Compile and evaluate `tool.name == "query" && args.limit <= 1000` with maps built from `serde_json::Value`.
@@ -689,7 +696,7 @@ key: E00-EN02-T03
 type: Sub-task
 parent: E00-EN02
 priority: High
-status: In Review
+status: Done
 sprint: 0
 component: spikes
 labels: [spike]
@@ -700,6 +707,7 @@ files: ["spikes/yaml/**", docs/adr/0003-yaml.md]
 newDeps: ["serde-saphyr@2.2"]
 log:
   - "2026-12-04 In Review: Verified validation locations and comment-preserving edits against the updated allowed_paths example."
+  - "2026-12-04 Done: Solo self-review (§0.6): every AC was observed, and cargo xtask ci passed on Windows."
 ```
 **Do**
 1. Load the policy example from plan §9.3 (copy it into the spike) into typed structs with `deny_unknown_fields`.
@@ -717,7 +725,7 @@ key: E00-EN02-T04
 type: Sub-task
 parent: E00-EN02
 priority: High
-status: In Review
+status: Done
 sprint: 0
 component: spikes
 labels: [spike, perf]
@@ -728,6 +736,7 @@ files: ["spikes/strictjson/**", docs/adr/0004-strict-json.md]
 newDeps: ["serde_json@1 (preserve_order)", "criterion@latest (dev)"]
 log:
   - "2026-12-04 In Review: All four benchmark sizes ran. The visitor was 1.04x slower at 64 KiB and rejected nested duplicates."
+  - "2026-12-04 Done: Solo self-review (§0.6): every AC was observed, and cargo xtask ci passed on Windows."
 ```
 **Do**
 1. Implement a minimal `DeserializeSeed`/`Visitor` that builds a `serde_json::Value` and returns an error on duplicate object keys.
@@ -743,7 +752,7 @@ key: E00-EN02-T05
 type: Sub-task
 parent: E00-EN02
 priority: High
-status: In Review
+status: Done
 sprint: 0
 component: spikes
 labels: [spike, ui]
@@ -754,6 +763,7 @@ files: ["spikes/embed/**", docs/adr/0005-ui-embedding.md]
 newDeps: ["rust-embed@8.14", "axum@0.8.9", "mime_guess@2"]
 log:
   - "2026-12-04 In Review: Verified debug, embedded release and Vite modes. A release with missing dist compiled and the UI size delta was measured."
+  - "2026-12-04 Done: Solo self-review (§0.6): every AC was observed, and cargo xtask ci passed on Windows."
 ```
 **Do**
 1. Create a minimal Vite + Svelte 5 app and build it into `spikes/embed/ui/dist`.
@@ -800,7 +810,7 @@ key: E00-EN02-T07
 type: Sub-task
 parent: E00-EN02
 priority: High
-status: In Review
+status: Done
 sprint: 0
 component: spikes
 labels: [spike, windows, perf]
@@ -811,6 +821,7 @@ files: ["spikes/winio/**", docs/adr/0007-windows-io.md]
 newDeps: ["tempfile@3", "rusqlite@0.43 (bundled)"]
 log:
   - "2026-12-04 In Review: Observed Windows os errors 5 and 10013, successful bounded replacement retries, and measured five writers plus a reader for 60 seconds."
+  - "2026-12-04 Done: Solo self-review (§0.6): every AC was observed, and cargo xtask ci passed on Windows."
 ```
 **Do**
 1. Call `NamedTempFile::persist()` while another process holds the target open (a) without share-delete and (b) for reading. Record the error kind (expect os error 32). Validate the retry policy: 5 attempts, 10–30 ms jittered backoff.
@@ -826,7 +837,7 @@ key: E00-EN02-T08
 type: Sub-task
 parent: E00-EN02
 priority: Medium
-status: In Review
+status: Done
 sprint: 0
 component: spikes
 labels: [spike, perf]
@@ -837,6 +848,7 @@ files: ["spikes/size/**", docs/adr/0008-binary-size.md]
 newDeps: ["all §5 runtime crates (spike only)"]
 log:
   - "2026-12-04 In Review: Measured three stripped MSVC binaries. ADR recommends opt-level 3 at 18,969,088 bytes with 230.0 microseconds p99."
+  - "2026-12-04 Done: Solo self-review (§0.6): every AC was observed, and cargo xtask ci passed on Windows."
 ```
 **Do**
 1. Build a "kitchen sink" binary that links and *uses* (so they aren't optimized away): tokio, axum, reqwest (rustls), rusqlite (bundled), cel, sqlparser, jsonschema, serde-saphyr, unicode-security, rust-embed with a 500 KB dummy `dist`.
@@ -852,7 +864,7 @@ key: E00-EN03
 type: Enabler
 parent: E00
 priority: High
-status: Backlog
+status: Ready
 points: 3
 labels: [human]
 ```
@@ -932,7 +944,7 @@ key: E00-EN04
 type: Enabler
 parent: E00
 priority: Highest
-status: Backlog
+status: Ready
 points: 13
 labels: [enabler]
 ```
@@ -946,7 +958,7 @@ key: E00-EN04-T01
 type: Sub-task
 parent: E00-EN04
 priority: Highest
-status: Backlog
+status: Done
 sprint: 0
 component: ac-testkit
 labels: [enabler, e2e]
@@ -955,6 +967,8 @@ dependsOn: [E00-EN01-T01]
 planRefs: ["§7.8", "§3.1"]
 files: [crates/ac-testkit/src/bin/ac-fixture.rs, "crates/ac-testkit/src/fixture/*.rs", crates/ac-testkit/tests/fixture_legacy.rs]
 newDeps: ["serde_json@1 (preserve_order)", "clap@4.6 (derive)", "tokio@1.54"]
+log:
+  - "2026-12-04 Done: Implemented the legacy stdio fixture with all seven behaviours. 11 fixture tests passed on Windows, clippy passed, and solo self-review (§0.6) found no issues. Fixture logging ignores a closed stderr."
 ```
 **Do**
 1. Parse the CLI:
@@ -986,10 +1000,10 @@ newDeps: ["serde_json@1 (preserve_order)", "clap@4.6 (derive)", "tokio@1.54"]
    - `ignore-eof`: keep running after stdin EOF.
 
 **Acceptance criteria**
-- [ ] `fixture_legacy_initialize_roundtrip` passes (spawn the fixture, send initialize and initialized, list tools, call echo).
-- [ ] `fixture_tools_list_paginates` passes (page size 2 → 2 pages + `nextCursor`).
-- [ ] `fixture_crash_on_exits_with_code_3` passes.
-- [ ] `fixture_writes_nothing_but_json_to_stdout` passes (with `stderr-noise`, every stdout line parses as JSON).
+- [x] `fixture_legacy_initialize_roundtrip` passes (spawn the fixture, send initialize and initialized, list tools, call echo).
+- [x] `fixture_tools_list_paginates` passes (page size 2 → 2 pages + `nextCursor`).
+- [x] `fixture_crash_on_exits_with_code_3` passes.
+- [x] `fixture_writes_nothing_but_json_to_stdout` passes (with `stderr-noise`, every stdout line parses as JSON).
 
 **Verify**
 ```powershell
@@ -1111,7 +1125,7 @@ key: E00-EN04-T05
 type: Sub-task
 parent: E00-EN04
 priority: Medium
-status: Backlog
+status: Ready
 sprint: 0
 component: docs
 labels: [docs, security]
@@ -1157,7 +1171,7 @@ key: E01-EN01
 type: Enabler
 parent: E01
 priority: Highest
-status: Backlog
+status: Ready
 points: 13
 labels: [enabler]
 ```
@@ -1170,7 +1184,7 @@ key: E01-EN01-T01
 type: Sub-task
 parent: E01-EN01
 priority: Highest
-status: Backlog
+status: Ready
 sprint: 1
 component: ac-proto
 labels: []
@@ -1392,7 +1406,7 @@ key: E01-EN02
 type: Enabler
 parent: E01
 priority: Highest
-status: Backlog
+status: Ready
 points: 8
 labels: [enabler]
 ```
@@ -1512,7 +1526,7 @@ key: E01-EN03
 type: Enabler
 parent: E01
 priority: High
-status: Backlog
+status: Ready
 points: 5
 labels: [enabler, security]
 ```
@@ -1606,7 +1620,7 @@ key: E01-EN04
 type: Enabler
 parent: E01
 priority: Highest
-status: Backlog
+status: Ready
 points: 8
 labels: [enabler]
 ```
@@ -1717,7 +1731,7 @@ key: E02-EN01
 type: Enabler
 parent: E02
 priority: Highest
-status: Backlog
+status: Ready
 points: 21
 labels: [enabler]
 ```
@@ -1928,7 +1942,7 @@ key: E02-EN01-T06
 type: Sub-task
 parent: E02-EN01
 priority: High
-status: Backlog
+status: Ready
 sprint: 1
 component: ac-engine
 labels: [windows]
@@ -1963,7 +1977,7 @@ key: E02-EN02
 type: Enabler
 parent: E02
 priority: Highest
-status: Backlog
+status: Ready
 points: 5
 labels: [enabler, security]
 ```
@@ -2068,7 +2082,7 @@ key: E02-EN03
 type: Enabler
 parent: E02
 priority: Highest
-status: Backlog
+status: Ready
 points: 13
 labels: [enabler]
 ```
@@ -2261,7 +2275,7 @@ key: E03-EN01
 type: Enabler
 parent: E03
 priority: Highest
-status: Backlog
+status: Ready
 points: 13
 labels: [enabler, windows]
 ```
@@ -2413,7 +2427,7 @@ key: E03-EN02
 type: Enabler
 parent: E03
 priority: Highest
-status: Backlog
+status: Ready
 points: 5
 labels: [enabler]
 ```
@@ -2493,7 +2507,7 @@ key: E03-EN03
 type: Enabler
 parent: E03
 priority: Highest
-status: Backlog
+status: Ready
 points: 34
 labels: [enabler]
 ```
@@ -2754,7 +2768,7 @@ key: E03-EN04
 type: Enabler
 parent: E03
 priority: High
-status: Backlog
+status: Ready
 points: 8
 labels: [enabler]
 ```
@@ -2873,7 +2887,7 @@ key: E03-S01
 type: Story
 parent: E03
 priority: Highest
-status: Backlog
+status: Ready
 points: 8
 labels: [e2e, windows]
 ```
@@ -3026,7 +3040,7 @@ key: E04-EN01
 type: Enabler
 parent: E04
 priority: High
-status: Backlog
+status: Ready
 points: 21
 labels: [enabler]
 ```
@@ -3039,7 +3053,7 @@ key: E04-EN01-T01
 type: Sub-task
 parent: E04-EN01
 priority: High
-status: Backlog
+status: Ready
 sprint: 3
 component: ac-proxy
 labels: [security]
@@ -3257,7 +3271,7 @@ key: E04-EN02
 type: Enabler
 parent: E04
 priority: High
-status: Backlog
+status: Ready
 points: 5
 labels: [enabler]
 ```
@@ -3333,7 +3347,7 @@ key: E04-EN03
 type: Enabler
 parent: E04
 priority: High
-status: Backlog
+status: Ready
 points: 21
 labels: [enabler, security]
 ```
@@ -3535,7 +3549,7 @@ key: E05-EN01
 type: Enabler
 parent: E05
 priority: Highest
-status: Backlog
+status: Ready
 points: 21
 labels: [enabler]
 ```
@@ -3548,7 +3562,7 @@ key: E05-EN01-T01
 type: Sub-task
 parent: E05-EN01
 priority: Highest
-status: Backlog
+status: Ready
 sprint: 1
 component: ac-store
 labels: [windows]
@@ -3792,7 +3806,7 @@ key: E06-EN01
 type: Enabler
 parent: E06
 priority: High
-status: Backlog
+status: Ready
 points: 13
 labels: [enabler, security]
 ```
@@ -3920,7 +3934,7 @@ key: E06-EN02
 type: Enabler
 parent: E06
 priority: High
-status: Backlog
+status: Ready
 points: 13
 labels: [enabler]
 ```
@@ -4080,7 +4094,7 @@ key: E07-EN01
 type: Enabler
 parent: E07
 priority: High
-status: Backlog
+status: Ready
 points: 8
 labels: [enabler, ui]
 ```
@@ -4093,7 +4107,7 @@ key: E07-EN01-T01
 type: Sub-task
 parent: E07-EN01
 priority: High
-status: Backlog
+status: Ready
 sprint: 2
 component: ui
 labels: [ui]
@@ -4170,7 +4184,7 @@ key: E07-S01
 type: Story
 parent: E07
 priority: High
-status: Backlog
+status: Ready
 points: 8
 labels: [ui]
 ```
@@ -4276,7 +4290,7 @@ key: E07-S02
 type: Story
 parent: E07
 priority: High
-status: Backlog
+status: Ready
 points: 5
 labels: [ui]
 ```
@@ -4327,7 +4341,7 @@ key: E07-S03
 type: Story
 parent: E07
 priority: High
-status: Backlog
+status: Ready
 points: 5
 labels: [ui]
 ```
@@ -4415,7 +4429,7 @@ key: E08-EN01
 type: Enabler
 parent: E08
 priority: Highest
-status: Backlog
+status: Ready
 points: 8
 labels: [enabler]
 ```
@@ -4429,7 +4443,7 @@ key: E08-EN01-T01
 type: Sub-task
 parent: E08-EN01
 priority: Highest
-status: Backlog
+status: Ready
 sprint: 2
 component: ac-cli
 labels: []
@@ -4528,7 +4542,7 @@ key: E08-S01
 type: Story
 parent: E08
 priority: Highest
-status: Backlog
+status: Ready
 points: 13
 labels: [e2e]
 ```
@@ -4653,7 +4667,7 @@ key: E08-S02
 type: Story
 parent: E08
 priority: Highest
-status: Backlog
+status: Ready
 points: 21
 labels: [windows]
 ```
@@ -4914,7 +4928,7 @@ key: E08-S03
 type: Story
 parent: E08
 priority: High
-status: Backlog
+status: Ready
 points: 8
 labels: []
 ```
@@ -5041,7 +5055,7 @@ key: E09-EN01
 type: Enabler
 parent: E09
 priority: Highest
-status: Backlog
+status: Ready
 points: 21
 labels: [enabler, security]
 ```
@@ -5278,7 +5292,7 @@ key: E09-EN02
 type: Enabler
 parent: E09
 priority: Highest
-status: Backlog
+status: Ready
 points: 34
 labels: [enabler, security]
 ```
@@ -5565,7 +5579,7 @@ key: E09-S01
 type: Story
 parent: E09
 priority: Highest
-status: Backlog
+status: Ready
 points: 8
 labels: [security, e2e]
 ```
@@ -5667,7 +5681,7 @@ key: E10-EN01
 type: Enabler
 parent: E10
 priority: Highest
-status: Backlog
+status: Ready
 points: 21
 labels: [enabler]
 ```
@@ -5715,7 +5729,7 @@ key: E10-EN01-T02
 type: Sub-task
 parent: E10-EN01
 priority: Highest
-status: Backlog
+status: Ready
 sprint: 4
 component: ac-engine
 labels: []
@@ -5827,7 +5841,7 @@ key: E10-EN02
 type: Enabler
 parent: E10
 priority: Highest
-status: Backlog
+status: Ready
 points: 13
 labels: [enabler, security]
 ```
@@ -5951,7 +5965,7 @@ key: E10-EN03
 type: Enabler
 parent: E10
 priority: Highest
-status: Backlog
+status: Ready
 points: 34
 labels: [enabler, security]
 ```
@@ -6210,7 +6224,7 @@ key: E10-EN04
 type: Enabler
 parent: E10
 priority: High
-status: Backlog
+status: Ready
 points: 34
 labels: [enabler]
 ```
@@ -6471,7 +6485,7 @@ key: E11-EN01
 type: Enabler
 parent: E11
 priority: High
-status: Backlog
+status: Ready
 points: 13
 labels: [enabler, security]
 ```
@@ -6594,7 +6608,7 @@ key: E11-EN02
 type: Enabler
 parent: E11
 priority: Medium
-status: Backlog
+status: Ready
 points: 5
 labels: [enabler]
 ```
@@ -6668,7 +6682,7 @@ key: E11-EN03
 type: Enabler
 parent: E11
 priority: High
-status: Backlog
+status: Ready
 points: 13
 labels: [enabler]
 ```
@@ -6826,7 +6840,7 @@ key: E12-EN01
 type: Enabler
 parent: E12
 priority: High
-status: Backlog
+status: Ready
 points: 13
 labels: [enabler]
 ```
@@ -7005,7 +7019,7 @@ key: E12-EN02
 type: Enabler
 parent: E12
 priority: High
-status: Backlog
+status: Ready
 points: 13
 labels: [enabler]
 ```
@@ -7018,7 +7032,7 @@ key: E12-EN02-T01
 type: Sub-task
 parent: E12-EN02
 priority: High
-status: Backlog
+status: Ready
 sprint: 7
 component: ac-bench
 labels: []
@@ -7053,7 +7067,7 @@ key: E12-EN02-T02
 type: Sub-task
 parent: E12-EN02
 priority: High
-status: Backlog
+status: Ready
 sprint: 7
 component: ac-bench
 labels: []
@@ -7152,7 +7166,7 @@ key: E12-EN03
 type: Enabler
 parent: E12
 priority: High
-status: Backlog
+status: Ready
 points: 21
 labels: [enabler]
 ```
@@ -7363,7 +7377,7 @@ key: E12-EN04
 type: Enabler
 parent: E12
 priority: Medium
-status: Backlog
+status: Ready
 points: 13
 labels: [enabler]
 ```
@@ -7482,7 +7496,7 @@ key: E12-EN05
 type: Enabler
 parent: E12
 priority: Medium
-status: Backlog
+status: Ready
 points: 8
 labels: [enabler]
 ```
@@ -7562,7 +7576,7 @@ key: E12-S01
 type: Story
 parent: E12
 priority: High
-status: Backlog
+status: Ready
 points: 13
 labels: [e2e]
 ```
@@ -7700,7 +7714,7 @@ pnpm -C ui test ; cargo nextest run -p aircurtain-api bench
 key: E13
 type: Epic
 priority: High
-status: Backlog
+status: Ready
 fixVersion: v1.0
 sprint: 9
 dependsOn: []
@@ -7723,7 +7737,7 @@ key: E13-EN01
 type: Enabler
 parent: E13
 priority: High
-status: Backlog
+status: Ready
 points: 13
 labels: [enabler, security]
 ```
@@ -7816,7 +7830,7 @@ key: E13-EN01-T04
 type: Sub-task
 parent: E13-EN01
 priority: Medium
-status: Backlog
+status: Ready
 sprint: 9
 component: ci
 labels: [security]
@@ -7846,7 +7860,7 @@ key: E13-EN02
 type: Enabler
 parent: E13
 priority: High
-status: Backlog
+status: Ready
 points: 21
 labels: [enabler, windows]
 ```
@@ -8029,7 +8043,7 @@ key: E13-EN03
 type: Enabler
 parent: E13
 priority: High
-status: Backlog
+status: Ready
 points: 13
 labels: [enabler, docs]
 ```

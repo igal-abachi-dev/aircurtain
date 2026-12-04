@@ -14,6 +14,8 @@ repository = "https://github.com/OWNER/aircurtain"
 clap = { version = "4.6", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
 serde-saphyr = "2.2"
+serde_json = { version = "1", features = ["preserve_order", "raw_value"] }
+tokio = { version = "1.54" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
