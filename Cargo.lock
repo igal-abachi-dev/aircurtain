@@ -76,7 +76,6 @@ dependencies = [
  "directories",
  "escargot",
  "http",
- "regex",
  "rusqlite",
  "serde",
  "serde_json",
