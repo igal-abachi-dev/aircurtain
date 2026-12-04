@@ -2359,13 +2359,15 @@ key: E03-EN01
 type: Enabler
 parent: E03
 priority: Highest
-status: Ready
+status: Done
 points: 13
 labels: [enabler, windows]
+log:
+  - "2026-12-04 Done: npm .cmd servers with JSON/URL args resolve to node + script (resolve tests). The job object kills the whole tree on drop (kill_on_drop_kills_grandchild)."
 ```
 **Acceptance criteria**
-- [ ] An npm `.cmd` server receiving JSON/URL arguments starts via `node.exe` + script.
-- [ ] Killing aircurtain kills the whole server tree.
+- [x] An npm `.cmd` server receiving JSON/URL arguments starts via `node.exe` + script.
+- [x] Killing aircurtain kills the whole server tree.
 
 ##### E03-EN01-T01 · `CommandResolver`: PATHEXT and npm cmd-shim → `node.exe` + script
 ```yaml
@@ -2373,7 +2375,7 @@ key: E03-EN01-T01
 type: Sub-task
 parent: E03-EN01
 priority: Highest
-status: Backlog
+status: Done
 sprint: 2
 component: ac-proxy
 labels: [windows, security]
@@ -2382,6 +2384,8 @@ dependsOn: [E00-EN02-T01, E00-EN01-T02]
 planRefs: ["§8.7 (Spawning)", "ADR-0001"]
 files: [crates/ac-proxy/src/process/mod.rs, crates/ac-proxy/src/process/resolve.rs, "crates/ac-proxy/testdata/shims/*.cmd", crates/ac-proxy/tests/resolve.rs]
 newDeps: ["which@latest", "regex@1"]
+log:
+  - "2026-12-04 Done: Added process/resolve.rs. which_in (PATHEXT) and dunce, so there's no \?\ prefix (ADR-0001). A shim is recognised only when the text is generated (%~dp0 plus :find_dp0 or NPX_CLI_JS) and the ADR regexes match. A .js/.cjs/.mjs target becomes node.exe (from %dp0%, else PATH) + script + args. pnpm's native target runs as .exe when present. Otherwise CmdFallback, gated on safe args. which@8 (current). There are 5 CRLF shim vectors in testdata/shims. Parse tests run on every OS; resolution tests are Windows-only. Tests passed."
 ```
 **Do**
 1. Types:
@@ -2395,11 +2399,11 @@ newDeps: ["which@latest", "regex@1"]
 3. Copy the shim test vectors from ADR-0001 into `testdata/shims/`. Shim parsing is plain string work, so test it on every OS. The `which` part is tested only under `#[cfg(windows)]`.
 
 **Acceptance criteria**
-- [ ] `resolves_npx_cmd_to_node_and_npx_cli_js` passes.
-- [ ] `resolves_global_package_shim` passes.
-- [ ] `exe_is_native` passes.
-- [ ] `unsafe_args_rejected_without_script` passes.
-- [ ] `safe_args_use_cmd_fallback` passes.
+- [x] `resolves_npx_cmd_to_node_and_npx_cli_js` passes.
+- [x] `resolves_global_package_shim` passes.
+- [x] `exe_is_native` passes.
+- [x] `unsafe_args_rejected_without_script` passes.
+- [x] `safe_args_use_cmd_fallback` passes.
 
 **Verify**
 ```powershell
@@ -2412,7 +2416,7 @@ key: E03-EN01-T02
 type: Sub-task
 parent: E03-EN01
 priority: Highest
-status: Backlog
+status: Done
 sprint: 2
 component: ac-proxy
 labels: [windows]
@@ -2421,6 +2425,8 @@ dependsOn: [E03-EN01-T01, E00-EN04-T03]
 planRefs: ["§8.7", "ADR-0001"]
 files: [crates/ac-proxy/src/process/tree.rs, crates/ac-proxy/tests/process_tree.rs]
 newDeps: ["process-wrap@11 (tokio1, job-object, process-group, kill-on-drop, creation-flags)", "sysinfo@latest (dev)"]
+log:
+  - "2026-12-04 Done: Added process/tree.rs. On Windows: CreationFlags(CREATE_NO_WINDOW), KillOnDrop, JobObject, in the ADR order. On Unix: ProcessGroup::leader and KillOnDrop. ProcessTree::command exposes the CommandWrap so tests can check the wrappers; it is the single spawn site, with an allow and a reason. process-wrap@11.0.0 and sysinfo@0.40 (dev). Tests passed on Windows."
 ```
 **Do**
 1. `ProcessTree::spawn(&ResolvedCommand) -> Result<(ProcessTree, ChildStdio), SpawnError>`, using process-wrap's tokio command wrapper (exact wrapper names per ADR-0001):
@@ -2431,9 +2437,9 @@ newDeps: ["process-wrap@11 (tokio1, job-object, process-group, kill-on-drop, cre
 3. This module is one of the allowed process-spawn sites: put `#[allow(clippy::disallowed_methods)]` on the constructing function, with a comment.
 
 **Acceptance criteria**
-- [ ] `spawn_fixture_and_roundtrip_initialize` passes.
-- [ ] `kill_on_drop_kills_grandchild` passes (fixture `--behaviour spawn-grandchild`; read `GRANDCHILD_PID` from stderr; drop the tree; within 2 s `sysinfo` no longer finds that PID).
-- [ ] `windows_creation_flags_include_no_window` passes (`#[cfg(windows)]`; assert on the wrapper list or builder config).
+- [x] `spawn_fixture_and_roundtrip_initialize` passes.
+- [x] `kill_on_drop_kills_grandchild` passes (fixture `--behaviour spawn-grandchild`; read `GRANDCHILD_PID` from stderr; drop the tree; within 2 s `sysinfo` no longer finds that PID).
+- [x] `windows_creation_flags_include_no_window` passes (`#[cfg(windows)]`; assert on the wrapper list or builder config).
 
 **Verify**
 ```powershell
@@ -2446,7 +2452,7 @@ key: E03-EN01-T03
 type: Sub-task
 parent: E03-EN01
 priority: Highest
-status: Backlog
+status: Done
 sprint: 2
 component: ac-proxy
 labels: [windows]
@@ -2455,6 +2461,8 @@ dependsOn: [E03-EN01-T02]
 planRefs: ["§8.5 (Host stdin EOF)", "§3.1 stdio shutdown"]
 files: [crates/ac-proxy/src/process/tree.rs, crates/ac-proxy/tests/process_tree.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: shutdown(grace): the up writer owns the child's stdin and drops it when its channel closes; shutdown also drops any stdin left in the wrapper. It waits up to grace, then kills: job terminate on Windows, or SIGTERM, 1 s, then SIGKILL to the group on Unix. Returns ExitInfo{code, killed}. wait() waits for the job to be empty (Windows). Tests passed."
 ```
 **Do**
 1. `shutdown(self, grace: Duration /* 3 s */) -> ExitInfo`:
@@ -2465,9 +2473,9 @@ newDeps: []
 2. `wait(&mut self) -> ExitInfo`, for when the child exits by itself.
 
 **Acceptance criteria**
-- [ ] `shutdown_graceful_when_child_exits_on_eof` passes.
-- [ ] `shutdown_kills_after_grace` passes (fixture `ignore-eof`; `killed == true` within grace + 2 s).
-- [ ] `exit_code_propagates` passes (fixture `crash-on=echo` → code 3).
+- [x] `shutdown_graceful_when_child_exits_on_eof` passes.
+- [x] `shutdown_kills_after_grace` passes (fixture `ignore-eof`; `killed == true` within grace + 2 s).
+- [x] `exit_code_propagates` passes (fixture `crash-on=echo` → code 3).
 
 **Verify**
 ```powershell
@@ -2480,7 +2488,7 @@ key: E03-EN01-T04
 type: Sub-task
 parent: E03-EN01
 priority: High
-status: Backlog
+status: Done
 sprint: 2
 component: ac-proxy
 labels: []
@@ -2489,6 +2497,8 @@ dependsOn: [E03-EN01-T02]
 planRefs: ["§4.7 (stderr_pump)", "§9.6 (Telemetry hygiene)"]
 files: [crates/ac-proxy/src/process/stderr.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: Added process/stderr.rs. Lines are read at most 64 KiB each with a bounded reader (the rest is discarded, and the line ends with …), lossy UTF-8, CR stripped. sanitize removes CSI/OSC/2-char escapes, C0 except tab, DEL and C1. The pump echoes to an injected writer (stderr in production) and try_sends ServerLog to a bounded(1024) channel. Tests are in tests/stderr.rs. Tests passed."
 ```
 **Do**
 1. A task that reads the child's stderr line by line (lossy UTF-8, max 64 KiB per line, truncated with `…`) and does two things with each line:
@@ -2497,8 +2507,8 @@ newDeps: []
 2. It ends at EOF.
 
 **Acceptance criteria**
-- [ ] `stderr_lines_forwarded_and_sanitized` passes.
-- [ ] `stderr_pump_handles_invalid_utf8` passes.
+- [x] `stderr_lines_forwarded_and_sanitized` passes.
+- [x] `stderr_pump_handles_invalid_utf8` passes.
 
 **Verify**
 ```powershell
@@ -2511,12 +2521,14 @@ key: E03-EN02
 type: Enabler
 parent: E03
 priority: Highest
-status: Ready
+status: Done
 points: 5
 labels: [enabler]
+log:
+  - "2026-12-04 Done: Exactly one stdout site, enforced by the only_one_stdout_site source scan."
 ```
 **Acceptance criteria**
-- [ ] Exactly one code site writes to stdout.
+- [x] Exactly one code site writes to stdout.
 
 ##### E03-EN02-T01 · `StdioDown`: stdin reader and the single `StdoutWriter`
 ```yaml
@@ -2524,7 +2536,7 @@ key: E03-EN02-T01
 type: Sub-task
 parent: E03-EN02
 priority: Highest
-status: Backlog
+status: Done
 sprint: 2
 component: ac-proxy
 labels: [security]
@@ -2533,6 +2545,8 @@ dependsOn: [E01-EN02-T01]
 planRefs: ["§4.1 rule 3", "§4.7", "§7.3"]
 files: [crates/ac-proxy/src/stdio/mod.rs, crates/ac-proxy/src/stdio/down.rs, crates/ac-proxy/tests/stdio_down.rs]
 newDeps: ["tokio@1.54 (io-std, io-util)"]
+log:
+  - "2026-12-04 Done: Added stdio/mod.rs (a shared read_frames/write_lines, CHANNEL_CAPACITY=1024, a session-wide SeqCounter) and stdio/down.rs: spawn_down_reader (blank lines skipped; Malformed, Oversize, Eof) and StdoutWriter::run, the only tokio::io::stdout site, with an allow and a reason. run_on is generic for tests. only_one_stdout_site excludes ac-testkit, whose fixture is itself a stand-in MCP server. Tests passed."
 ```
 **Do**
 1. `spawn_down_reader(stdin, limits, inbox: mpsc::Sender<Inbound>)`: `FramedRead` with `NdjsonCodec`.
@@ -2546,10 +2560,10 @@ newDeps: ["tokio@1.54 (io-std, io-util)"]
    - `std::io::stdout` appears only under `crates/ac-cli/src/output.rs` (allowed once E08-EN01-T01 creates it).
 
 **Acceptance criteria**
-- [ ] `down_reader_decodes_frames` passes.
-- [ ] `down_reader_reports_malformed` passes.
-- [ ] `stdout_writer_writes_one_line_per_frame` passes.
-- [ ] `only_one_stdout_site` passes.
+- [x] `down_reader_decodes_frames` passes.
+- [x] `down_reader_reports_malformed` passes.
+- [x] `stdout_writer_writes_one_line_per_frame` passes.
+- [x] `only_one_stdout_site` passes.
 
 **Verify**
 ```powershell
@@ -2562,7 +2576,7 @@ key: E03-EN02-T02
 type: Sub-task
 parent: E03-EN02
 priority: Highest
-status: Backlog
+status: Done
 sprint: 2
 component: ac-proxy
 labels: []
@@ -2571,14 +2585,16 @@ dependsOn: [E03-EN01-T02, E01-EN02-T01]
 planRefs: ["§4.7", "§7.3"]
 files: [crates/ac-proxy/src/stdio/up.rs, crates/ac-proxy/tests/stdio_up.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: Added stdio/up.rs: spawn_up_writer (the single child-stdin writer, which closes stdin when its channel closes), spawn_up_reader (UpEvent Frame/Malformed/Oversize/Closed), and StdioUp::spawn, which wires the tree, both pumps and the stderr pump. from_channels is for tests and in-process upstreams. Tests passed."
 ```
 **Do**
 1. An up-writer task that owns the child's stdin: receives `Bytes`, writes them plus `\n`, flushes. It's the single writer for the child's stdin.
 2. An up-reader task: reads child stdout with `NdjsonCodec`, decodes each frame as `ServerToHost`, and sends `UpEvent::Frame | Malformed | Oversize | Closed` on a bounded channel (1024).
 
 **Acceptance criteria**
-- [ ] `stdio_up_roundtrip_with_fixture` passes.
-- [ ] `stdio_up_reports_closed_on_child_exit` passes.
+- [x] `stdio_up_roundtrip_with_fixture` passes.
+- [x] `stdio_up_reports_closed_on_child_exit` passes.
 
 **Verify**
 ```powershell

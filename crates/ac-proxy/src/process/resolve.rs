@@ -91,7 +91,9 @@ pub enum ResolveError {
         source: std::io::Error,
     },
     /// An argument can't survive `cmd.exe` re-parsing.
-    #[error("cannot pass this argument safely through cmd.exe; see `ac doctor` (argument {index}: {arg:?})")]
+    #[error(
+        "cannot pass this argument safely through cmd.exe; see `ac doctor` (argument {index}: {arg:?})"
+    )]
     UnsafeCmdArgs {
         /// Its position.
         index: usize,
@@ -112,7 +114,12 @@ const SAFE_ARG: &str = r"^[A-Za-z0-9_\-./:=@+,]*$";
 
 fn shim_patterns() -> &'static [Regex] {
     static RE: OnceLock<Vec<Regex>> = OnceLock::new();
-    RE.get_or_init(|| SHIM_PATTERNS.iter().filter_map(|p| Regex::new(p).ok()).collect())
+    RE.get_or_init(|| {
+        SHIM_PATTERNS
+            .iter()
+            .filter_map(|p| Regex::new(p).ok())
+            .collect()
+    })
 }
 
 fn safe_arg() -> Option<&'static Regex> {
@@ -143,7 +150,9 @@ pub fn parse_shim(text: &str) -> Option<String> {
 /// Whether a shim target is a JavaScript entry.
 pub fn is_js_entry(target: &str) -> bool {
     let lower = target.to_ascii_lowercase();
-    [".js", ".cjs", ".mjs"].iter().any(|ext| lower.ends_with(ext))
+    [".js", ".cjs", ".mjs"]
+        .iter()
+        .any(|ext| lower.ends_with(ext))
 }
 
 /// Whether every argument survives `cmd.exe`; the first that doesn't is returned.
@@ -218,10 +227,11 @@ pub fn resolve(spec: &CommandSpec, path_env: &OsStr) -> Result<ResolvedCommand, 
             let node = if local_node.is_file() {
                 local_node
             } else {
-                which::which_in("node", Some(path_env), &cwd)
-                    .map_err(|_| ResolveError::NodeNotFound {
+                which::which_in("node", Some(path_env), &cwd).map_err(|_| {
+                    ResolveError::NodeNotFound {
                         shim: program.clone(),
-                    })?
+                    }
+                })?
             };
             let mut args = vec![script.clone().into_os_string()];
             args.extend(spec.args.iter().map(OsString::from));

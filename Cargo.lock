@@ -83,6 +83,7 @@ dependencies = [
  "serde_json",
  "subtle",
  "sysinfo",
+ "tempfile",
  "thiserror",
  "tokio",
  "tokio-util",

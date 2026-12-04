@@ -113,7 +113,10 @@ impl ProcessTree {
                 program: cmd.program.display().to_string(),
                 source,
             })?;
-        let stdin = child.stdin().take().ok_or(SpawnError::MissingPipe("stdin"))?;
+        let stdin = child
+            .stdin()
+            .take()
+            .ok_or(SpawnError::MissingPipe("stdin"))?;
         let stdout = child
             .stdout()
             .take()

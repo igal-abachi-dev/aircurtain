@@ -35,6 +35,9 @@ which = { workspace = true }
 
 [dev-dependencies]
 aircurtain-testkit = { path = "../ac-testkit" }
+process-wrap = { workspace = true }
 proptest = { workspace = true }
+dunce = { workspace = true }
+tempfile = { workspace = true }
 sysinfo = { workspace = true }
 tokio = { workspace = true, features = ["rt", "rt-multi-thread", "macros", "io-util", "io-std", "process", "sync", "time", "signal", "net", "test-util"] }

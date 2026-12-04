@@ -19,3 +19,4 @@
 )]
 
 pub mod process;
+pub mod stdio;
