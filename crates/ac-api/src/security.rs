@@ -8,7 +8,6 @@ use axum::{
     middleware::Next,
     response::{IntoResponse, Response},
 };
-use serde_json::json;
 use subtle::ConstantTimeEq as _;
 
 use crate::server::AppState;
@@ -25,7 +24,11 @@ pub fn token_matches(presented: &str, token: &str) -> bool {
 
 /// A JSON error body.
 pub fn api_error(status: StatusCode, code: &str, message: &str) -> Response {
-    (status, Json(json!({"error": message, "code": code}))).into_response()
+    let body = crate::dto::ApiError {
+        error: message.to_owned(),
+        code: code.to_owned(),
+    };
+    (status, Json(body)).into_response()
 }
 
 /// Unknown API paths.

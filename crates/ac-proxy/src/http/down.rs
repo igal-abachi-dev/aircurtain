@@ -203,8 +203,34 @@ pub fn router(cfg: HttpDownConfig, factory: SessionFactory) -> Router {
     Router::new()
         .route("/mcp", post(post_mcp).get(get_mcp).delete(delete_mcp))
         .layer(DefaultBodyLimit::max(body_cap))
+        .layer(axum::middleware::from_fn_with_state(
+            body_cap,
+            declared_length_cap,
+        ))
         .layer(guard)
         .with_state(state)
+}
+
+/// Refuses a body whose declared `Content-Length` is over the cap before reading any
+/// of it (413).
+async fn declared_length_cap(
+    State(cap): State<usize>,
+    request: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> Response {
+    let declared = request
+        .headers()
+        .get(header::CONTENT_LENGTH)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.parse::<usize>().ok());
+    if declared.is_some_and(|len| len > cap) {
+        return rpc_error(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            PARSE_ERROR,
+            &format!("the body is larger than the {cap}-byte frame limit"),
+        );
+    }
+    next.run(request).await
 }
 
 /// Rewrites every JSON-RPC answer id the dispatcher sees back to the client's.
@@ -415,6 +441,13 @@ async fn post_mcp(
     let meta = FrameMeta::new(0, Transport::Http);
     let frame = match Frame::decode(body, Direction::HostToServer, meta, &state.cfg.limits) {
         Ok(frame) => frame,
+        Err(error @ ac_proto::StrictError::TooLarge { .. }) => {
+            return rpc_error(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                PARSE_ERROR,
+                &error.to_string(),
+            );
+        }
         Err(error) => {
             return rpc_error(
                 StatusCode::BAD_REQUEST,

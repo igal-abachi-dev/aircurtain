@@ -27,6 +27,8 @@ use serde_json::{Value, json};
 use tokio::sync::mpsc;
 use tokio::sync::oneshot;
 
+pub mod down;
+
 pub const TIMEOUT: Duration = Duration::from_secs(15);
 pub const META_VERSION: &str = "io.modelcontextprotocol/protocolVersion";
 
@@ -62,7 +64,7 @@ impl HttpFixture {
         clippy::disallowed_methods,
         reason = "the test starts the fixture server directly"
     )]
-    fn start(args: &[&str], session: Arc<str>, logs: mpsc::Sender<ServerLog>) -> Self {
+    pub fn start(args: &[&str], session: Arc<str>, logs: mpsc::Sender<ServerLog>) -> Self {
         use std::io::BufRead as _;
         let mut child = std::process::Command::new(fixture_bin())
             .args(["--transport", "http"])

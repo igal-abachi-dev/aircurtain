@@ -7,11 +7,16 @@ use std::{
 };
 
 use ac_proxy::http::guard::HostOriginGuard;
-use axum::{Json, Router, middleware, response::IntoResponse, routing::get};
+use ac_store::Store;
+use axum::{
+    Json, Router, middleware,
+    response::IntoResponse,
+    routing::{get, post},
+};
 use serde_json::json;
 use tokio::net::TcpListener;
 
-use crate::{assets, assets::AssetSource, security, ws};
+use crate::{assets, assets::AssetSource, routes, security, ws, ws::WsHub};
 
 /// The preferred port.
 pub const DEFAULT_PORT: u16 = 6274;
@@ -83,6 +88,10 @@ pub struct AppState {
     pub port: u16,
     /// Where the UI's files come from.
     pub assets: Arc<AssetSource>,
+    /// The trace store (`None`: the data endpoints answer 503).
+    pub store: Option<Arc<Store>>,
+    /// The live event fan-out.
+    pub hub: WsHub,
 }
 
 impl AppState {
@@ -92,7 +101,16 @@ impl AppState {
             token: Arc::from(security::new_token()),
             port,
             assets: Arc::new(AssetSource::from_env()),
+            store: None,
+            hub: WsHub::new(ws::EVENT_CAPACITY),
         }
+    }
+
+    /// Serves data from `store`.
+    #[must_use]
+    pub fn with_store(mut self, store: Arc<Store>) -> Self {
+        self.store = Some(store);
+        self
     }
 
     /// Serves the UI from `assets` instead.
@@ -122,6 +140,11 @@ pub fn router(state: AppState) -> Router {
     let api = Router::new()
         .route("/v1/health", get(health))
         .route("/v1/stream", get(ws::stream))
+        .route("/v1/sessions", get(routes::sessions::list))
+        .route("/v1/sessions/{id}", get(routes::sessions::get))
+        .route("/v1/sessions/{id}/replay", post(routes::replay::replay))
+        .route("/v1/frames", get(routes::frames::list))
+        .route("/v1/frames/{id}", get(routes::frames::get))
         .fallback(security::not_found);
     let app = Router::new().nest("/api", api).fallback(assets::spa);
     // Outermost last: security headers wrap everything, including the guard's 403s.

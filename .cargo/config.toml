@@ -1,2 +1,9 @@
 [alias]
 xtask = "run --package xtask --"
+
+# ts-rs (aircurtain-api DTOs): export into target/ so test runs never touch the tree;
+# `cargo xtask gen-ts` collects the files into ui/src/lib/api/types.ts. Ids and
+# timestamps fit in 2^53, so they are plain numbers in TypeScript.
+[env]
+TS_RS_EXPORT_DIR = { value = "target/ts-bindings", relative = true }
+TS_RS_LARGE_INT = "number"

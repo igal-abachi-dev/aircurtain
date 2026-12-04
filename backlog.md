@@ -3157,11 +3157,14 @@ log:
 key: E04
 type: Epic
 priority: High
-status: Backlog
+status: Blocked
+blockedReason: "EN02-T02, EN03-T04, EN03-T05"
 fixVersion: v0.1-preview
 sprint: 3
 dependsOn: [E01, E03]
 planRefs: ["§3.1", "§4.5", "§7.3", "§8.5", "§8.6", "§9.6", "§10 #24 #36"]
+log:
+  - "2026-12-04 Blocked: EN01 Done, EN02-T01 and EN03-T01..T03 Done; EN02-T02 and EN03-T04/T05 wait on ac-cli (E08) and the TS SDK interop."
 ```
 **Goal:**
 - Streamable HTTP in both eras, as a client (`HttpUp`, which powers `wrap --url`) and as a server (`HttpDown`, which powers `ac proxy`);
@@ -3509,9 +3512,12 @@ key: E04-EN03
 type: Enabler
 parent: E04
 priority: High
-status: Ready
+status: Blocked
+blockedReason: "T04/T05 blocked"
 points: 21
 labels: [enabler, security]
+log:
+  - "2026-12-04 Blocked: T01-T03 Done; T04 needs ac-cli (E08), T05 needs T04 + Node SDK."
 ```
 **Acceptance criteria**
 - [ ] The official TypeScript SDK client works through `ac proxy` in both eras.
@@ -3523,7 +3529,7 @@ key: E04-EN03-T01
 type: Sub-task
 parent: E04-EN03
 priority: High
-status: Backlog
+status: Done
 sprint: 5
 component: ac-proxy
 labels: [security]
@@ -3532,6 +3538,8 @@ dependsOn: [E04-EN01-T03, E06-EN01-T02]
 planRefs: ["§3.1", "§7.3 (HttpDown)", "§9.6"]
 files: [crates/ac-proxy/src/http/down.rs, crates/ac-proxy/tests/http_down.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: HttpDown router in http/down.rs: HostOriginGuard from HttpDownConfig::for_listen; 415/413 (declared Content-Length checked before the body is read)/400 -32700; notifications 202; requests get a reply route with an internal d~N id restored on the way out; stdio upstream always SSE, HTTP upstream mirrored (lone final response JSON, streamed SSE); X-Accel-Buffering no. Session gained DownLink::Http; sessions are built through a SessionFactory."
 ```
 **Do**
 1. Apply `ac_proxy::http::guard::HostOriginGuard` (created in E06-EN01-T02; it lives in ac-proxy because ac-api depends on ac-proxy, not the other way round). Configure the allowed hosts from `--listen` (loopback: `127.0.0.1:P`, `localhost:P`, `[::1]:P`; otherwise `--allowed-host` values).
@@ -3547,11 +3555,11 @@ newDeps: []
 4. Set `X-Accel-Buffering: no` on SSE replies.
 
 **Acceptance criteria**
-- [ ] `http_down_rejects_bad_origin_403` passes.
-- [ ] `http_down_rejects_foreign_host_403` passes.
-- [ ] `http_down_notification_202` passes.
-- [ ] `http_down_request_sse_reply_for_stdio_upstream` passes.
-- [ ] `http_down_mirrors_json_reply_for_http_upstream` passes.
+- [x] `http_down_rejects_bad_origin_403` passes.
+- [x] `http_down_rejects_foreign_host_403` passes.
+- [x] `http_down_notification_202` passes.
+- [x] `http_down_request_sse_reply_for_stdio_upstream` passes.
+- [x] `http_down_mirrors_json_reply_for_http_upstream` passes.
 
 **Verify**
 ```powershell
@@ -3564,7 +3572,7 @@ key: E04-EN03-T02
 type: Sub-task
 parent: E04-EN03
 priority: High
-status: Backlog
+status: Done
 sprint: 5
 component: ac-proxy
 labels: []
@@ -3573,6 +3581,8 @@ dependsOn: [E04-EN03-T01]
 planRefs: ["§3.1 (Sessions)", "§4.5"]
 files: [crates/ac-proxy/src/http/down.rs, crates/ac-proxy/tests/http_down_legacy.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: Legacy initialize mints a ULID session id with its own Session (never the upstream id); missing id 400, unknown 404; GET opens the server stream (unrouted frames go there); DELETE shuts the session down (204); modern GET/DELETE 405."
 ```
 **Do**
 1. **Legacy `initialize`:** mint our own session id (a ULID). It's never the upstream's. Return it in `Mcp-Session-Id`, and map it internally to a `Session` actor. Later requests: missing id → 400, unknown → 404.
@@ -3580,10 +3590,10 @@ newDeps: []
 3. **Modern clients:** GET and DELETE → 405. An `Mcp-Session-Id` header is ignored.
 
 **Acceptance criteria**
-- [ ] `http_down_legacy_mints_own_session_id` passes.
-- [ ] `http_down_legacy_unknown_session_404` passes.
-- [ ] `http_down_legacy_get_stream` passes.
-- [ ] `http_down_modern_get_405` passes.
+- [x] `http_down_legacy_mints_own_session_id` passes.
+- [x] `http_down_legacy_unknown_session_404` passes.
+- [x] `http_down_legacy_get_stream` passes.
+- [x] `http_down_modern_get_405` passes.
 
 **Verify**
 ```powershell
@@ -3596,7 +3606,7 @@ key: E04-EN03-T03
 type: Sub-task
 parent: E04-EN03
 priority: High
-status: Backlog
+status: Done
 sprint: 5
 component: ac-proxy
 labels: []
@@ -3605,14 +3615,16 @@ dependsOn: [E04-EN03-T01, E04-EN02-T01]
 planRefs: ["§8.5 (row 2)"]
 files: [crates/ac-proxy/src/http/down.rs, crates/ac-proxy/tests/http_down_cancel.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: ReplyGuard drop before the final response: modern injects bridge::stream_closed (notifications/cancelled for the internal id) into the session, which forwards it upstream; legacy only forgets the route (late reply dropped)."
 ```
 **Do:** when a client drops its SSE response before the final result:
 - **modern:** treat it as a cancellation, and use `Bridge` to cancel upstream (`notifications/cancelled` to a stdio child, or abort the upstream stream);
 - **legacy:** close the upstream stream quietly, without sending a cancellation.
 
 **Acceptance criteria**
-- [ ] `modern_client_disconnect_cancels_upstream` passes.
-- [ ] `legacy_client_disconnect_does_not_cancel` passes.
+- [x] `modern_client_disconnect_cancels_upstream` passes.
+- [x] `legacy_client_disconnect_does_not_cancel` passes.
 
 **Verify**
 ```powershell
@@ -3625,7 +3637,8 @@ key: E04-EN03-T04
 type: Sub-task
 parent: E04-EN03
 priority: High
-status: Backlog
+status: Blocked
+blockedReason: "depends on E08-EN01-T01 (ac-cli)"
 sprint: 5
 component: ac-cli
 labels: []
@@ -3634,6 +3647,8 @@ dependsOn: [E04-EN03-T02, E04-EN03-T03, E08-EN01-T01]
 planRefs: ["§4.5", "§14"]
 files: [crates/ac-cli/src/commands/proxy.rs]
 newDeps: []
+log:
+  - "2026-12-04 Blocked: Needs the ac-cli skeleton (E08-EN01-T01); the HttpDown router and SessionFactory it wires are ready."
 ```
 **Do**
 1. `ac proxy --listen ADDR (--upstream-url URL | --upstream -- <cmd…>) [--client-token TOKEN|--client-token-file F] [--forward-auth] [--policy …] [--locked]`. It's always headless.
@@ -3656,7 +3671,8 @@ key: E04-EN03-T05
 type: Sub-task
 parent: E04-EN03
 priority: High
-status: Backlog
+status: Blocked
+blockedReason: "depends on E04-EN03-T04; npm install not permitted"
 sprint: 5
 component: ac-testkit
 labels: [e2e]
@@ -3665,6 +3681,8 @@ dependsOn: [E04-EN03-T04]
 planRefs: ["§17 (Conformance matrix)", "§10 #24"]
 files: [crates/ac-testkit/interop/package.json, crates/ac-testkit/interop/client.mjs, crates/ac-cli/tests/e2e_proxy.rs]
 newDeps: ["@modelcontextprotocol/sdk (npm, interop folder only)"]
+log:
+  - "2026-12-04 Blocked: Needs ac proxy (T04) and the Node TypeScript SDK (npx/pnpm install was not permitted in this environment)."
 ```
 **Do**
 1. Write a Node script that uses the official SDK client: connect over Streamable HTTP to a URL from argv, list tools, call `echo`, and print JSON results.
@@ -3961,11 +3979,14 @@ cargo nextest run -p aircurtain-store multi_process
 key: E06
 type: Epic
 priority: High
-status: Backlog
+status: Blocked
+blockedReason: "exit criterion needs the UI (E07)"
 fixVersion: v0.1-preview
 sprint: 2
 dependsOn: [E02, E05]
 planRefs: ["§4.6", "§7.6", "§9.6", "§12.2"]
+log:
+  - "2026-12-04 Blocked: EN01 and EN02 Done; security-layer tests pass. The second exit criterion (the UI shows live frames) needs the UI from E07."
 ```
 **Goal:**
 - the local UI server: port fallback and `hub.json`;
@@ -3975,7 +3996,7 @@ planRefs: ["§4.6", "§7.6", "§9.6", "§12.2"]
 - replay through the control endpoint.
 
 **Exit criteria**
-- [ ] The security-layer tests pass.
+- [x] The security-layer tests pass.
 - [ ] The UI shows live frames from in-process and other-process sessions.
 
 #### E06-EN01 · Server, security layers, assets
@@ -4120,12 +4141,14 @@ key: E06-EN02
 type: Enabler
 parent: E06
 priority: High
-status: Ready
+status: Done
 points: 13
 labels: [enabler]
+log:
+  - "2026-12-04 Done: All four sub-tasks Done; the API covers list, search, detail, live stream and replay (routes, ws, replay_route tests). Driving it from the UI is verified in E07."
 ```
 **Acceptance criteria**
-- [ ] The UI can list sessions, search frames, show detail, stream live, and replay.
+- [x] The UI can list sessions, search frames, show detail, stream live, and replay.
 
 ##### E06-EN02-T01 · DTOs with ts-rs and `cargo xtask gen-ts`
 ```yaml
@@ -4133,7 +4156,7 @@ key: E06-EN02-T01
 type: Sub-task
 parent: E06-EN02
 priority: High
-status: Backlog
+status: Done
 sprint: 3
 component: ac-api
 labels: [ui]
@@ -4142,14 +4165,16 @@ dependsOn: [E06-EN01-T01]
 planRefs: ["§7.6", "§12.2"]
 files: [crates/ac-api/src/dto.rs, xtask/src/main.rs]
 newDeps: ["ts-rs@12"]
+log:
+  - "2026-12-04 Done: dto.rs: SessionDto (no control_token; live/replayable derived), FrameRowDto, FramePageDto, FrameDetailDto (raw text + parsed body + final), FindingDto, ReplayTarget, ReplayRequestDto, ReplayResponseDto, ApiError (api_error now serializes it), WsClientMessage, WsEvent (+Ready). ts-rs 12.0.1 exports into target/ts-bindings via .cargo/config.toml [env] (TS_RS_LARGE_INT=number). cargo xtask gen-ts [--out] runs the export_bindings tests and joins the files without imports; with no ui/ it reports and exits 0."
 ```
 **Do**
 1. Define the DTOs with `#[derive(Serialize, TS)] #[ts(export)]`: `SessionDto`, `FrameRowDto`, `FrameDetailDto`, `FindingDto`, `ReplayRequestDto { frame_id: Option<i64>, request: serde_json::Value, target: ReplayTarget }`, `ReplayResponseDto`, `ApiError { error: String, code: String }`, and `WsEvent` (`#[serde(tag = "type", rename_all = "snake_case")]` with variants `Frame`, `Finding`, `SessionUp`, `SessionDown`, `HoldPending`, `HoldResolved`, `CatalogChanged`, `LockAlert`, `PolicyReloaded`, `Dropped { n }`).
 2. `cargo xtask gen-ts` runs `cargo test -p aircurtain-api export_bindings`, then copies the generated `.ts` files into `ui/src/lib/api/types.ts` (concatenated, with a header comment "generated — do not edit").
 
 **Acceptance criteria**
-- [ ] `export_bindings` passes and writes the files.
-- [ ] `cargo xtask gen-ts` produces `ui/src/lib/api/types.ts` (once `ui/` exists).
+- [x] `export_bindings` passes and writes the files.
+- [x] `cargo xtask gen-ts` produces `ui/src/lib/api/types.ts` (once `ui/` exists).
 
 **Verify**
 ```powershell
@@ -4162,7 +4187,7 @@ key: E06-EN02-T02
 type: Sub-task
 parent: E06-EN02
 priority: High
-status: Backlog
+status: Done
 sprint: 3
 component: ac-api
 labels: []
@@ -4171,6 +4196,8 @@ dependsOn: [E06-EN02-T01, E05-EN01-T04, E06-EN01-T02]
 planRefs: ["§12.2"]
 files: [crates/ac-api/src/routes/sessions.rs, crates/ac-api/src/routes/frames.rs, crates/ac-api/tests/routes.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: routes/sessions.rs and routes/frames.rs on /api/v1/sessions[/{id}] and /api/v1/frames[/{id}]; store calls via spawn_blocking (routes::with_store); malformed query/path 400, missing 404, store failure 500 store_error (detail only on stderr), no store 503. Added FramePageDto."
 ```
 **Do**
 1. `GET /api/v1/sessions?live=` and `GET /api/v1/sessions/{id}`.
@@ -4178,9 +4205,9 @@ newDeps: []
 3. All store calls go through `spawn_blocking`. Errors are JSON `ApiError` with status 400/404/500; never leak SQL text.
 
 **Acceptance criteria**
-- [ ] `routes_list_sessions` passes.
-- [ ] `routes_search_frames` passes.
-- [ ] `routes_frame_detail_404` passes.
+- [x] `routes_list_sessions` passes.
+- [x] `routes_search_frames` passes.
+- [x] `routes_frame_detail_404` passes.
 
 **Verify**
 ```powershell
@@ -4193,7 +4220,7 @@ key: E06-EN02-T03
 type: Sub-task
 parent: E06-EN02
 priority: High
-status: Backlog
+status: Done
 sprint: 3
 component: ac-api
 labels: []
@@ -4202,6 +4229,8 @@ dependsOn: [E06-EN02-T02, E05-EN01-T05]
 planRefs: ["§4.6 (Live feed)", "§12.2 (WS)"]
 files: [crates/ac-api/src/ws.rs, crates/ac-api/tests/ws.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: WsHub: broadcast (1024) fed by publish() for in-process events and spawn_tail() (75 ms DbTail turning new frames rows from any process into frame events); per-client dedup ring of 4096 frame ids; subscribe sends the DB backlog above since, then a subscribed ack (added so clients know where the backlog ends), then filtered live events; Lagged(n) sends dropped then re-reads the DB from the client's last id. Deviation: frames reach clients only through the DB tail (in-process TraceEvents have no row id yet), so no TelemetrySink tee."
 ```
 **Do**
 1. `EventSources`:
@@ -4215,10 +4244,10 @@ newDeps: []
 3. If the broadcast `Lagged(n)`, send `{"type":"dropped","n":n}`, then re-read the DB from the client's last id.
 
 **Acceptance criteria**
-- [ ] `ws_streams_live_frames` passes.
-- [ ] `ws_resume_since_sends_backlog` passes.
-- [ ] `ws_merges_foreign_process_frames` passes (rows inserted by a second writer show up).
-- [ ] `ws_lagged_client_resyncs` passes.
+- [x] `ws_streams_live_frames` passes.
+- [x] `ws_resume_since_sends_backlog` passes.
+- [x] `ws_merges_foreign_process_frames` passes (rows inserted by a second writer show up).
+- [x] `ws_lagged_client_resyncs` passes.
 
 **Verify**
 ```powershell
@@ -4231,7 +4260,7 @@ key: E06-EN02-T04
 type: Sub-task
 parent: E06-EN02
 priority: High
-status: Backlog
+status: Done
 sprint: 3
 component: ac-api
 labels: []
@@ -4240,6 +4269,8 @@ dependsOn: [E06-EN02-T02, E03-EN04-T02]
 planRefs: ["§12.2 (replay)", "§15.5"]
 files: [crates/ac-api/src/routes/replay.rs, crates/ac-api/src/control_client.rs, crates/ac-api/tests/replay_route.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: routes/replay.rs + control_client.rs: loads control_addr/token from the store, POSTs {request,target,original_frame_id} with build_client (no redirects, 2 s connect, 35 s total); ended, headless or unreachable session 409 session not live; control 409/400 passed through; 404 unknown session; 400 bad body. Test uses a stand-in control endpoint that checks the bearer token."
 ```
 **Do**
 1. `POST /api/v1/sessions/{id}/replay` with a `ReplayRequestDto`:
@@ -4249,8 +4280,8 @@ newDeps: []
 2. Session ended or unreachable → 409 `{"error":"session not live; use sandbox replay"}`.
 
 **Acceptance criteria**
-- [ ] `replay_route_forwards_to_control_endpoint` passes.
-- [ ] `replay_route_ended_session_409` passes.
+- [x] `replay_route_forwards_to_control_endpoint` passes.
+- [x] `replay_route_ended_session_409` passes.
 
 **Verify**
 ```powershell

@@ -35,8 +35,12 @@ serde_json = { workspace = true }
 subtle = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true, features = ["rt", "macros", "net", "time", "sync", "io-util"] }
+ts-rs = { workspace = true }
 
 [dev-dependencies]
+axum = { workspace = true }
+aircurtain-proto = { path = "../ac-proto" }
+bytes = { workspace = true }
 tempfile = { workspace = true }
 tokio = { workspace = true, features = ["rt", "rt-multi-thread", "macros", "net", "time", "sync", "io-util"] }
 tokio-tungstenite = { workspace = true }
