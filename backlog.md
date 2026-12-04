@@ -2607,15 +2607,17 @@ key: E03-EN03
 type: Enabler
 parent: E03
 priority: Highest
-status: Ready
+status: Done
 points: 34
 labels: [enabler]
+log:
+  - "2026-12-04 Done: Passthrough is byte-identical, holds don't block, synthetic replies never reach the host, and cold start works in both eras (session, cancel_crash, cold_start and supervisor suites)."
 ```
 **Acceptance criteria**
-- [ ] Passthrough is byte-identical.
-- [ ] Holds don't block other frames.
-- [ ] Synthetic responses never reach the host.
-- [ ] Cold start works in both eras.
+- [x] Passthrough is byte-identical.
+- [x] Holds don't block other frames.
+- [x] Synthetic responses never reach the host.
+- [x] Cold start works in both eras.
 
 ##### E03-EN03-T01 · `IdMux`
 ```yaml
