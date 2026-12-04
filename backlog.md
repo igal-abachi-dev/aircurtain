@@ -3180,12 +3180,14 @@ key: E04-EN01
 type: Enabler
 parent: E04
 priority: High
-status: Ready
+status: Done
 points: 21
 labels: [enabler]
+log:
+  - "2026-12-04 Done: Both eras work against ac-fixture --transport http: SSE replies with progress, MRTR, listen streams, cancellation per era, redirects as -32014, HeaderSync, legacy sessions + GET stream + DELETE (17 tests)."
 ```
 **Acceptance criteria**
-- [ ] Both eras work against `ac-fixture --transport http`, including SSE replies, MRTR, listen streams and cancellation.
+- [x] Both eras work against `ac-fixture --transport http`, including SSE replies, MRTR, listen streams and cancellation.
 
 ##### E04-EN01-T01 · Outbound HTTP client builder (no redirects)
 ```yaml
@@ -3391,7 +3393,7 @@ key: E04-EN01-T06
 type: Sub-task
 parent: E04-EN01
 priority: Medium
-status: Backlog
+status: Done
 sprint: 3
 component: ac-proxy
 labels: [security]
@@ -3400,15 +3402,17 @@ dependsOn: [E04-EN01-T03]
 planRefs: ["§4.5 (bridge)", "§8.6", "§9.6 (Telemetry hygiene)"]
 files: [crates/ac-proxy/src/http/static_headers.rs, crates/ac-engine/src/floor/xmcp_filter.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: Added http/static_headers.rs: StaticHeaders::parse(raw, env) / from_env handles 'Name: value' (repeatable) and ${env:NAME} expansion (several per value). MissingEnv names the variable, never the value; EXIT_CODE = 2 for the CLI (E08). Values are HeaderValue::set_sensitive; Debug redacts them; names() feeds the store Redactor (wired by the CLI in E08); into_pairs() goes to HttpUpConfig.headers, sent on every POST/GET/DELETE. Added ac-engine floor/xmcp_filter.rs: XMcpHeaderFilter (FloorPre, server tools/list results, active only when SessionView.transport is Http and the era is modern; the session now sets transport from the upstream kind instead of always Stdio). Tools failing mirrored_params are removed via Mutate, each with a Medium 'invalid_x_mcp_header' finding (detail: tool, reason); added to floor::standard(). Tests passed, plus static_header_sent_on_every_request and xmcp_filter_only_for_modern_http."
 ```
 **Do**
 1. Parse `--header "Name: value"` (repeatable). Expand `${env:NAME}` at startup; a missing variable → refuse to start (exit 2) with a message naming the variable. Store the values as secrets: never log them, and redact them in telemetry. The store's Redactor gets their names.
 2. Add an `XMcpHeaderFilter` interceptor (`FloorPre`, server→host `tools/list`, active only when the upstream is HTTP in the modern era). Tools whose `inputSchema` fails `mirrored_params` are removed from the list, with a `Medium` finding `invalid_x_mcp_header` naming the tool and the reason.
 
 **Acceptance criteria**
-- [ ] `static_header_env_expansion` passes.
-- [ ] `missing_env_refuses_start` passes.
-- [ ] `invalid_x_mcp_header_tool_removed` passes.
+- [x] `static_header_env_expansion` passes.
+- [x] `missing_env_refuses_start` passes.
+- [x] `invalid_x_mcp_header_tool_removed` passes.
 
 **Verify**
 ```powershell
