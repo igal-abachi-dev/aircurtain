@@ -18,10 +18,12 @@
     )
 )]
 
+pub mod control;
 pub mod era;
 pub mod mux;
 pub mod process;
 pub mod refresh;
+pub mod replay;
 pub mod session;
 pub mod stdio;
 pub mod supervisor;
