@@ -191,6 +191,22 @@ pub enum StoreRecord {
         /// The upstream's exit code.
         exit_code: Option<i64>,
     },
+    /// A catalog item definition as observed (plan §9.2: full snapshots live in the
+    /// store for the UI diff and `aircurtain lock`).
+    CatalogSnapshot {
+        /// The server name.
+        server: String,
+        /// `tool`, `prompt`, `resource` or `resource_template`.
+        kind: String,
+        /// The item name or URI.
+        item: String,
+        /// Hex SHA-256 of the canonical form.
+        sha256: String,
+        /// The canonical (RFC 8785) JSON.
+        canonical: String,
+        /// Microseconds since the epoch.
+        ts_us: i64,
+    },
     /// One upstream stderr line.
     ServerLog {
         /// The session.

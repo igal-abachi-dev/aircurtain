@@ -1,0 +1,8 @@
+---
+source: crates/ac-cli/tests/e2e_install.rs
+expression: "normalize(&installed, &sandbox)"
+---
+# Codex fixture
+[mcp_servers.demo]
+command = "<AIRCURTAIN>" # Keep the command comment.
+args = ["wrap", "--name", "demo", "--", "node", "demo.mjs", "workspace"]

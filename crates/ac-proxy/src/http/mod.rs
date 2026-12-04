@@ -7,6 +7,6 @@ pub mod static_headers;
 pub mod up;
 
 pub use client::{ClientOpts, UpstreamError, build_client};
-pub use down::{HttpDownConfig, SessionFactory};
+pub use down::{ClientToken, HttpDownConfig, SessionFactory};
 pub use static_headers::{StaticHeaderError, StaticHeaders};
 pub use up::{HttpUp, HttpUpConfig};

@@ -15,19 +15,26 @@ bytes = { workspace = true }
 dunce = { workspace = true }
 futures = { workspace = true }
 globset = { workspace = true }
+hex = { workspace = true }
 http = { workspace = true }
 indexmap = { workspace = true }
 rand = { workspace = true }
 regex = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+serde_jcs = { workspace = true }
+sha2 = { workspace = true }
 smallvec = { workspace = true }
 tempfile = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true, features = ["sync", "time", "macros", "rt"] }
 ulid = { workspace = true }
+unicode-normalization = { workspace = true }
+unicode-security = { workspace = true }
 
 [dev-dependencies]
+proptest = { workspace = true }
+dhat = { workspace = true }
 insta = { workspace = true }
 tokio = { workspace = true, features = ["sync", "time", "macros", "rt", "rt-multi-thread", "test-util"] }
 

@@ -10,6 +10,21 @@ use support::down::{Upstream, initialize, modern, open, send, start};
 #[tokio::test]
 async fn modern_client_disconnect_cancels_upstream() {
     let mut down = start(Upstream::Stdio(&["--era", "modern"])).await;
+    // Warm the catalog first. On a cold catalog the call target guard parks the call
+    // while it refreshes, and a cancel for a parked call is handled locally (the
+    // upstream never saw the request), so under load the cancel would never reach it.
+    let warm = send(
+        &down,
+        "POST",
+        &[],
+        Some(&modern(
+            json!(4),
+            "tools/call",
+            json!({"name":"echo","arguments":{"text":"warm"}}),
+        )),
+    )
+    .await;
+    assert_eq!(warm.message()["result"]["content"][0]["text"], "warm");
     let body = modern(
         json!(5),
         "tools/call",

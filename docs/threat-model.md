@@ -47,7 +47,7 @@ This document tracks the threat model and WAF bypass checklist from [plan §10](
 | 21 | Indirect prompt injection in tool results | Callout/Sanitizer | Heuristics + annotate/block (best effort, documented) | TBD (E11-EN01-T02) |
 | 22 | Data exfiltration via markdown images/links | Callout/Sanitizer | Neutralize | TBD (E11-EN01-T02) |
 | 23 | MRTR tampering (keys, method swap on retry) | Floor/AskCorrelation | Match original + issued keys | TBD (E10-EN03-T06) |
-| 24 | DNS rebinding against the UI or proxy | UI/API | Host + Origin + token | `guard_checks_host_and_origin`, `rejects_foreign_host_header`, `rejects_foreign_origin`, `requires_token_for_api`, `ws_requires_auth_message`; `http_down_rejects_bad_origin_403`, `http_down_rejects_foreign_host_403`; e2e spoof test TBD (E04-EN03-T05) |
+| 24 | DNS rebinding against the UI or proxy | UI/API | Host + Origin + token | `guard_checks_host_and_origin`, `rejects_foreign_host_header`, `rejects_foreign_origin`, `requires_token_for_api`, `ws_requires_auth_message`; `http_down_rejects_bad_origin_403`, `http_down_rejects_foreign_host_403`, `http_down_client_token_required`; e2e: `e2e_proxy_spoofed_host_origin_403` (real `aircurtain proxy`) |
 | 25 | CSRF or clickjacking on Approve | UI/API | Header token, no cookies, `X-Frame-Options` | `requires_token_for_api`, `no_cors_headers`, `security_headers_present` |
 | 26 | Secrets in traces | Store/Redactor | Redact before write | `ac-store` tests `redacts_*`, `does_not_redact_benign_text`, `forwarded_frame_unchanged_by_redaction` (E05-EN01-T03) |
 | 27 | Policy weakening via YAML (`allow: "*"`) | Floor | Floor immune; `--unsafe-*` only from the CLI | TBD (E09-EN02-T07) |

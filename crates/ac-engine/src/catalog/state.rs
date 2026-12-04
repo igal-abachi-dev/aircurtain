@@ -190,14 +190,19 @@ fn diff(old: &Items, new: &Items) -> ListDiff {
 /// Why an item is withheld from the host.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum BlockReason {
-    /// Its definition no longer matches the lock file.
-    RugPull,
+    /// Its definition no longer matches the lock file (a rug pull).
+    LockMismatch {
+        /// The significant fields that changed (`(other)` when only others did).
+        fields_changed: Vec<String>,
+    },
     /// Locked mode and the item isn't pinned.
     Unpinned,
     /// Hidden by policy.
     Hidden,
     /// Its `x-mcp-header` annotations are invalid (HTTP clients must exclude it).
     InvalidHeaders,
+    /// Its text is unsafe (hidden tag characters, an invalid name); the rule says which.
+    UnsafeText(String),
 }
 
 /// What the host sees, plus what was withheld and why.

@@ -301,6 +301,28 @@ impl Store {
         })
     }
 
+    /// The most recently seen definition of every catalog item (of `server`, or of every
+    /// server), ordered by server, kind and item: the default source of `aircurtain lock`.
+    pub fn latest_snapshots(&self, server: Option<&str>) -> Result<Vec<SnapshotRow>, StoreError> {
+        self.pool.with_conn(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT server, kind, item, sha256, canonical, first_seen, last_seen FROM catalog_snapshots s                  WHERE (?1 IS NULL OR server = ?1) AND id = (                    SELECT id FROM catalog_snapshots t                    WHERE t.server = s.server AND t.kind = s.kind AND t.item = s.item                    ORDER BY t.last_seen DESC, t.id DESC LIMIT 1)                  ORDER BY server, kind, item",
+            )?;
+            let rows = stmt.query_map((server,), |r| {
+                Ok(SnapshotRow {
+                    server: r.get(0)?,
+                    kind: r.get(1)?,
+                    item: r.get(2)?,
+                    sha256: r.get(3)?,
+                    canonical: r.get(4)?,
+                    first_seen: r.get(5)?,
+                    last_seen: r.get(6)?,
+                })
+            })?;
+            Ok(rows.collect::<Result<_, _>>()?)
+        })
+    }
+
     /// Every recorded version of one catalog item, oldest first.
     pub fn catalog_history(
         &self,

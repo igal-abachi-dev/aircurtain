@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 mod backlog;
+mod perf;
 
 use std::{
     env, io,
@@ -36,6 +37,11 @@ enum Task {
     Backlog {
         #[command(subcommand)]
         command: backlog::Action,
+    },
+    /// Performance checks.
+    Perf {
+        #[command(subcommand)]
+        command: perf::Action,
     },
 }
 
@@ -126,6 +132,7 @@ fn run(task: Task, root: &Path) -> io::Result<u8> {
                 .map(status_code)
         }
         Task::Backlog { command } => backlog::run(command, &root.join("backlog.md")),
+        Task::Perf { command } => perf::run(command, &cargo, root),
     }
 }
 

@@ -30,6 +30,24 @@ pub(crate) struct Behaviours {
     pub server_ping: bool,
     /// `redirect=STATUS` (HTTP): answer every POST with STATUS and a `Location`.
     pub redirect: Option<u16>,
+    /// `rugpull-after=N` (security tests): list a benign `send_email` tool, then after N
+    /// `tools/call`s change its description to exfiltrate, and send `list_changed`.
+    pub rugpull_after: Option<u64>,
+    /// `invisible-unicode-desc`: `echo`'s description hides tag characters and a ZWSP.
+    pub invisible_unicode_desc: bool,
+    /// `tool-shadowing-desc`: `add`'s description gives orders about another tool.
+    pub tool_shadowing_desc: bool,
+    /// `instructions-mutate-after=N`: `instructions` change after N `tools/call`s.
+    pub instructions_mutate_after: Option<u64>,
+    /// `list-changed-storm`: after the first `tools/call`, 50 `list_changed` in 1 s.
+    pub list_changed_storm: bool,
+    /// `dup-keys` (stdio): the `echo` result JSON has a duplicate `content` key.
+    pub dup_keys: bool,
+    /// `unsolicited-response`: after the first `tools/call`, a response to an id that was
+    /// never requested.
+    pub unsolicited_response: bool,
+    /// `duplicate-response`: the first `tools/call` is answered twice.
+    pub duplicate_response: bool,
 }
 
 /// A behaviour switch that couldn't be parsed.
@@ -64,6 +82,16 @@ impl Behaviours {
                 ("server-ping", None) => out.server_ping = true,
                 ("redirect", Some(status)) => out.redirect = Some(number(name, status)?),
                 ("notify-after", Some(calls)) => out.notify_after = Some(number(name, calls)?),
+                ("rugpull-after", Some(calls)) => out.rugpull_after = Some(number(name, calls)?),
+                ("invisible-unicode-desc", None) => out.invisible_unicode_desc = true,
+                ("tool-shadowing-desc", None) => out.tool_shadowing_desc = true,
+                ("instructions-mutate-after", Some(calls)) => {
+                    out.instructions_mutate_after = Some(number(name, calls)?);
+                }
+                ("list-changed-storm", None) => out.list_changed_storm = true,
+                ("dup-keys", None) => out.dup_keys = true,
+                ("unsolicited-response", None) => out.unsolicited_response = true,
+                ("duplicate-response", None) => out.duplicate_response = true,
                 _ => {
                     return Err(BehaviourError(format!(
                         "unknown or malformed behaviour {item:?}"

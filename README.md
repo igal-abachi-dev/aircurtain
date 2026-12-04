@@ -10,20 +10,22 @@ Inspect, secure, and test Model Context Protocol traffic with one local proxy. *
 
 ## Project status
 
-> **Pre-alpha: nothing is installable yet.** The `aircurtain` command, the browser UI, and the install commands in the sections from [Get started](#get-started-planned) to [Test a server or model in CI](#test-a-server-or-model-in-ci) describe the planned release. They don't work yet.
+> **Pre-alpha: no release is published yet.** Built from source, the `aircurtain` command already wraps, inspects, replays, exports and installs into the five hosts (dev mode only). Package installs, `lock`, `policy`, `lint`, `bench`, `init`, `audit` and approvals are planned: those commands exit with code 2 and name the backlog task that will build them.
 
-What exists today is the tested core that the first release is built on:
+What exists today:
 
 | Crate | State | What works today |
 | --- | --- | --- |
 | `ac-proto` | Done | The MCP wire model for both protocol eras: frames, strict JSON, NDJSON and SSE codecs, HTTP header encoding, error builders, and fuzz targets. |
 | `ac-engine` | Done | The filtering pipeline (immutable floor, then policy, then callouts), the basic floor guards, and the server catalog with cold-start refresh. |
 | `ac-store` | Done | The local SQLite trace store (WAL): a single batching writer, a reader pool, full-text search, secret redaction, retention, and a cross-process tail. |
-| `ac-proxy` | Done (CLI wiring pending) | Sessions in both protocol eras over stdio and Streamable HTTP, in both directions: the Windows process tree (Job Object, no console windows, no orphans), request-ID multiplexing, cancellation mapped between eras, crash handling, live and sandbox replay, and a per-process control endpoint. The HTTP server side mints its own session ids and rejects foreign `Host` and `Origin` headers. The outbound HTTP client never follows redirects. |
-| `ac-api` | Done (UI pending) | The UI hub server: port fallback, `hub.json` discovery, DNS-rebinding, CSRF and clickjacking defenses, and token authentication. It also serves REST endpoints for sessions, frame search and frame detail, and a WebSocket live feed that merges frames from every process and resumes after a gap. Replay is forwarded to the owning session. TypeScript types are generated with `cargo xtask gen-ts`. |
-| `ac-testkit` | Done | `ac-fixture`, an independent MCP test server for both eras, plus recorded golden traces. |
+| `ac-proxy` | Done | Sessions in both protocol eras over stdio and Streamable HTTP, in both directions: the Windows process tree (Job Object, no console windows, no orphans), request-ID multiplexing, cancellation mapped between eras, crash handling, live and sandbox replay, and a per-process control endpoint. The HTTP server side mints its own session ids and rejects foreign `Host` and `Origin` headers. The outbound HTTP client never follows redirects. |
+| `ac-api` | Done | The UI hub server: port fallback, `hub.json` discovery, DNS-rebinding, CSRF and clickjacking defenses, and token authentication. It also serves REST endpoints for sessions, frame search and frame detail, and a WebSocket live feed that merges frames from every process and resumes after a gap. Replay is forwarded to the owning session. TypeScript types are generated with `cargo xtask gen-ts`. |
+| `ac-testkit` | Done | `ac-fixture`, an independent MCP test server for both eras, golden traces recorded from the reference `server-everything` and `server-filesystem`, and an interop client built on the official TypeScript SDK. |
+| `ac-cli` | Done (dev mode) | The `aircurtain` binary and the `ac` launcher: `wrap` (stdio, or `--url` to bridge a remote server), `proxy` (Streamable HTTP sidecar with a client token), `inspect`, `install`/`uninstall` for Claude Desktop, Claude Code, Cursor, VS Code and Codex (byte-identical restore), `replay`, `export --format jsonl`, `doctor` and `licenses`. A policy file found or named refuses to start until the policy engine lands, rather than running unprotected. |
+| `ui/` | Done | RPC Optics: Svelte 5 with bits-ui and Tailwind, embedded in the binary (under 200 KB gzipped). Sessions sidebar, a virtualized live timeline with filters, frame detail with an invisible-character reveal and a diff, and Edit & Replay (live or sandbox). |
 
-The CLI (`ac-cli`), the browser UI (`ui/`), the lockfile and policy engine, and the benchmark harness haven't started. [backlog.md](backlog.md) tracks every task with its acceptance tests.
+The lockfile and policy engine, the sanitizer, approval holds and the benchmark harness haven't started. The passthrough overhead is 170 µs at p99 on the reference machine ([docs/perf.md](docs/perf.md)). [backlog.md](backlog.md) tracks every task with its acceptance tests.
 
 | Release | Planned content |
 | --- | --- |
@@ -66,7 +68,7 @@ aircurtain install --host vscode --scope project --only filesystem --dry-run
 aircurtain install --host vscode --scope project --only filesystem
 ```
 
-The installer preserves host comments, interpolation, and unrelated settings. It writes a backup and uses an absolute path to aircurtain. To restore the original server commands, use `aircurtain uninstall --host vscode --scope project`. Remote entries require explicit opt-in and a supported static-header configuration.
+The installer changes only each entry's `command` and `args`, so host comments, interpolation, and unrelated settings stay as they were. It writes a backup and uses an absolute path to aircurtain. To restore the original server commands byte for byte, use `aircurtain uninstall --host vscode --scope project`. Remote entries are listed with the reason they were skipped; bridging static-header remote entries with `--remote` is planned.
 
 ## Inspect and replay traffic
 
@@ -164,6 +166,8 @@ cargo build --workspace
 cargo nextest run --workspace
 cargo xtask backlog check
 cargo xtask ci
+cargo xtask build-ui          # needs Node and pnpm; embeds ui/dist in the next build
+cargo xtask perf overhead     # added latency of wrap, release build
 ```
 
 The build needs no Node toolchain: without a built `ui/dist`, the hub embeds a placeholder page.

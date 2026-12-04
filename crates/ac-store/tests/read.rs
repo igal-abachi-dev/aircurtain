@@ -171,3 +171,44 @@ fn catalog_history_orders_versions() {
         "a repeated hash only touches last_seen"
     );
 }
+
+#[test]
+fn latest_snapshots_take_the_newest_definition() {
+    let (_dir, path) = db();
+    let handle = writer(&path);
+    let rows = [
+        ("srv", "tool", "echo", "aa", 1),
+        ("srv", "tool", "echo", "bb", 5),
+        ("srv", "tool", "add", "cc", 2),
+        ("other", "prompt", "greet", "dd", 3),
+    ];
+    for (server, kind, item, sha, at) in rows {
+        handle
+            .control(StoreMsg::CatalogSnapshot(ac_store::SnapshotRow {
+                server: server.into(),
+                kind: kind.into(),
+                item: item.into(),
+                sha256: sha.into(),
+                canonical: "{}".into(),
+                first_seen: at,
+                last_seen: at,
+            }))
+            .unwrap();
+    }
+    flush(&handle);
+    let store = Store::open(&path).unwrap();
+    let all = store.latest_snapshots(None).unwrap();
+    let got: Vec<_> = all
+        .iter()
+        .map(|r| (r.server.as_str(), r.item.as_str(), r.sha256.as_str()))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("other", "greet", "dd"),
+            ("srv", "add", "cc"),
+            ("srv", "echo", "bb")
+        ]
+    );
+    assert_eq!(store.latest_snapshots(Some("other")).unwrap().len(), 1);
+}

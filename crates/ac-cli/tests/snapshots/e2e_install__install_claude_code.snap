@@ -1,0 +1,16 @@
+---
+source: crates/ac-cli/tests/e2e_install.rs
+expression: "normalize(&installed, &sandbox)"
+---
+{
+  "mcpServers": {
+    "user-demo": { "type": "stdio", "command": "<AIRCURTAIN>", "args": ["wrap", "--name", "user-demo", "--", "node", "user.mjs"] }
+  },
+  "projects": {
+    "C:/workspace/sample": {
+      "mcpServers": {
+        "local-demo": { "type": "stdio", "command": "node", "args": ["local.mjs"] }
+      }
+    }
+  }
+}

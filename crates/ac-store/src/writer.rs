@@ -235,6 +235,22 @@ impl StoreWriterHandle {
                 ended_at,
                 exit_code,
             },
+            StoreRecord::CatalogSnapshot {
+                server,
+                kind,
+                item,
+                sha256,
+                canonical,
+                ts_us,
+            } => StoreMsg::CatalogSnapshot(SnapshotRow {
+                server,
+                kind,
+                item,
+                sha256,
+                canonical,
+                first_seen: ts_us,
+                last_seen: ts_us,
+            }),
             StoreRecord::ServerLog {
                 session_id,
                 ts_us,

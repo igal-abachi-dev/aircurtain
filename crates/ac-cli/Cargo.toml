@@ -5,6 +5,8 @@ license.workspace = true
 version.workspace = true
 rust-version.workspace = true
 repository.workspace = true
+description = "A local firewall, inspector and test harness for MCP servers."
+build = "build.rs"
 
 [lib]
 name = "ac_cli"
@@ -13,5 +15,45 @@ name = "ac_cli"
 name = "aircurtain"
 path = "src/main.rs"
 
+# The `ac` short name: a std-only launcher that runs the `aircurtain` next to it.
+[[bin]]
+name = "ac"
+path = "src/bin/ac.rs"
+
 [lints]
 workspace = true
+
+[dependencies]
+aircurtain-api = { path = "../ac-api" }
+aircurtain-engine = { path = "../ac-engine" }
+aircurtain-proto = { path = "../ac-proto" }
+aircurtain-proxy = { path = "../ac-proxy" }
+aircurtain-store = { path = "../ac-store" }
+axum = { workspace = true }
+bytes = { workspace = true }
+arc-swap = { workspace = true }
+clap = { workspace = true }
+directories = { workspace = true }
+dunce = { workspace = true }
+http = { workspace = true }
+jsonc-parser = { workspace = true }
+opener = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+similar = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["rt", "rt-multi-thread", "macros", "net", "time", "sync", "io-util", "io-std", "signal"] }
+toml_edit = { workspace = true }
+tracing = { workspace = true }
+tracing-appender = { workspace = true }
+tracing-subscriber = { workspace = true }
+ulid = { workspace = true }
+which = { workspace = true }
+
+[dev-dependencies]
+aircurtain-testkit = { path = "../ac-testkit" }
+insta = { workspace = true }
+proptest = { workspace = true }
+reqwest = { workspace = true }
+sysinfo = { workspace = true }
+tempfile = { workspace = true }

@@ -79,7 +79,15 @@ pub struct CatalogRefresher {
     catalog: CatalogHandle,
     inflight: Mutex<HashMap<ItemKind, SharedRefresh>>,
     timeout: Duration,
+    /// Kinds with a re-verification loop running, and whether another `list_changed`
+    /// arrived since its last refresh started.
+    reverifying: Mutex<HashMap<ItemKind, bool>>,
+    cooldown: Duration,
 }
+
+/// The minimum gap between two re-verifications of one kind (a `list_changed` storm
+/// costs one refresh per gap, never more than one at a time).
+pub const REVERIFY_COOLDOWN: Duration = Duration::from_millis(250);
 
 impl fmt::Debug for CatalogRefresher {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -97,6 +105,8 @@ impl CatalogRefresher {
             catalog,
             inflight: Mutex::new(HashMap::new()),
             timeout: DEFAULT_TIMEOUT,
+            reverifying: Mutex::new(HashMap::new()),
+            cooldown: REVERIFY_COOLDOWN,
         }
     }
 
@@ -107,9 +117,58 @@ impl CatalogRefresher {
         self
     }
 
+    /// The same refresher with another re-verification cooldown.
+    #[must_use]
+    pub fn with_cooldown(mut self, cooldown: Duration) -> Self {
+        self.cooldown = cooldown;
+        self
+    }
+
     /// The catalog it refreshes.
     pub fn catalog(&self) -> &CatalogHandle {
         &self.catalog
+    }
+
+    /// Proactive re-verification after `list_changed` (plan §9.2): refreshes `kind` in
+    /// the background right away, so the lock verifier sees the new list before the
+    /// host re-lists. Pokes that arrive while a refresh runs (or during the cooldown
+    /// after it) are coalesced into one trailing refresh. Without a Tokio runtime it
+    /// only marks the kind stale.
+    pub fn reverify(self: &Arc<Self>, kind: ItemKind, meta: Option<Value>) {
+        self.catalog.write().mark_stale(kind);
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
+            return;
+        };
+        {
+            let mut running = self
+                .reverifying
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            if let Some(dirty) = running.get_mut(&kind) {
+                *dirty = true;
+                return;
+            }
+            running.insert(kind, false);
+        }
+        let this = Arc::clone(self);
+        runtime.spawn(async move {
+            loop {
+                this.catalog.write().mark_stale(kind);
+                let _ = this.ensure_fresh(kind, meta.clone()).await;
+                tokio::time::sleep(this.cooldown).await;
+                let mut running = this
+                    .reverifying
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner);
+                match running.get_mut(&kind) {
+                    Some(dirty) if *dirty => *dirty = false,
+                    _ => {
+                        running.remove(&kind);
+                        return;
+                    }
+                }
+            }
+        });
     }
 
     /// Returns at once when `kind` is fresh. Otherwise joins the in-flight refresh of
@@ -175,6 +234,11 @@ impl RefreshHandle {
     /// A handle for frames of a session in `mode`.
     pub fn new(refresher: Arc<CatalogRefresher>, mode: PolicyMode) -> Self {
         Self { refresher, mode }
+    }
+
+    /// See [`CatalogRefresher::reverify`].
+    pub fn reverify(&self, kind: ItemKind, meta: Option<Value>) {
+        self.refresher.reverify(kind, meta);
     }
 
     /// Spawns a task that refreshes `kind`, re-checks `key` and resolves to the verdict

@@ -145,6 +145,7 @@ async fn upstream_start_failure_exits_3() {
             store_ctl: Arc::new(ac_engine::NullStore),
             catalog: ac_engine::catalog::CatalogHandle::default(),
             holds: None,
+            lock: Default::default(),
         },
     })
     .await;

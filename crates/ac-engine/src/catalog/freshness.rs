@@ -153,14 +153,19 @@ mod tests {
         virtual_
             .visible
             .shift_remove(&(ItemKind::Tool, "exec".to_owned()));
-        virtual_
-            .blocked
-            .insert((ItemKind::Tool, "exec".to_owned()), BlockReason::RugPull);
+        virtual_.blocked.insert(
+            (ItemKind::Tool, "exec".to_owned()),
+            BlockReason::LockMismatch {
+                fields_changed: vec!["description".into()],
+            },
+        );
         state.virtual_ = virtual_;
         assert_eq!(state.is_callable(ItemKind::Tool, "echo"), Callable::Yes);
         assert_eq!(
             state.is_callable(ItemKind::Tool, "exec"),
-            Callable::No(NotCallable::Blocked(BlockReason::RugPull))
+            Callable::No(NotCallable::Blocked(BlockReason::LockMismatch {
+                fields_changed: vec!["description".into()]
+            }))
         );
         assert_eq!(
             state.is_callable(ItemKind::Tool, "nope"),

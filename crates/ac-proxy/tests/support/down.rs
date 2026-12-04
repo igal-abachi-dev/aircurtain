@@ -33,6 +33,11 @@ pub struct Down {
 }
 
 pub async fn start(upstream: Upstream<'_>) -> Down {
+    start_with(upstream, |_| {}).await
+}
+
+/// [`start`] with the config adjusted first.
+pub async fn start_with(upstream: Upstream<'_>, tweak: impl FnOnce(&mut HttpDownConfig)) -> Down {
     let (logs_tx, logs) = mpsc::channel(1024);
     let (factory, fixture, http): (SessionFactory, _, _) = match upstream {
         Upstream::Stdio(args) => {
@@ -81,6 +86,7 @@ pub async fn start(upstream: Upstream<'_>) -> Down {
     let mut cfg = HttpDownConfig::for_listen(addr, &[], http);
     cfg.keepalive = Duration::from_millis(100);
     cfg.limits.max_frame_bytes = 1 << 20;
+    tweak(&mut cfg);
     let router = down::router(cfg, factory);
     tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
     Down {
@@ -102,6 +108,7 @@ fn deps(catalog: CatalogHandle) -> SessionDeps {
         store_ctl: Arc::new(VecStore::new()) as Arc<dyn StoreControl>,
         catalog,
         holds: None,
+        lock: Default::default(),
     }
 }
 

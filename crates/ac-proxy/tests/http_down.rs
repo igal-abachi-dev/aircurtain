@@ -184,3 +184,75 @@ async fn http_down_rejects_bad_requests() {
     assert!(text.starts_with("HTTP/1.1 400"), "{text}");
     assert!(text.contains("-32700"));
 }
+
+#[tokio::test]
+async fn http_down_client_token_required() {
+    use std::sync::Arc;
+
+    use ac_proxy::http::ClientToken;
+    use support::down::start_with;
+
+    let token = |forward_auth| ClientToken {
+        token: Arc::from("s3cret"),
+        forward_auth,
+    };
+    let down = start_with(Upstream::Stdio(&["--era", "modern"]), |cfg| {
+        cfg.client_token = Some(token(false));
+    })
+    .await;
+    let body = modern(json!(1), "tools/list", json!({}));
+    for headers in [
+        &[][..],
+        &[("Authorization", "Bearer wrong")],
+        &[("Authorization", "s3cret")],
+        &[("X-Aircurtain-Token", "s3cret")],
+    ] {
+        let reply = send(&down, "POST", headers, Some(&body)).await;
+        assert_eq!(reply.status, 401, "{headers:?}");
+    }
+    let ok = send(
+        &down,
+        "POST",
+        &[("Authorization", "Bearer s3cret")],
+        Some(&body),
+    )
+    .await;
+    assert_eq!(ok.status, 200, "{}", ok.body);
+    // Host/Origin checks still come first.
+    let foreign = send(
+        &down,
+        "POST",
+        &[
+            ("Authorization", "Bearer s3cret"),
+            ("Origin", "http://evil.example"),
+        ],
+        Some(&body),
+    )
+    .await;
+    assert_eq!(foreign.status, 403);
+
+    // --forward-auth: Authorization belongs to the upstream; the token moves.
+    let forwarding = start_with(Upstream::Stdio(&["--era", "modern"]), |cfg| {
+        cfg.client_token = Some(token(true));
+    })
+    .await;
+    let moved = send(
+        &forwarding,
+        "POST",
+        &[
+            ("Authorization", "Bearer upstream-token"),
+            ("X-Aircurtain-Token", "s3cret"),
+        ],
+        Some(&body),
+    )
+    .await;
+    assert_eq!(moved.status, 200, "{}", moved.body);
+    let bearer_only = send(
+        &forwarding,
+        "POST",
+        &[("Authorization", "Bearer s3cret")],
+        Some(&body),
+    )
+    .await;
+    assert_eq!(bearer_only.status, 401);
+}

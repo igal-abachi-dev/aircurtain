@@ -1,0 +1,12 @@
+{
+  "name": "aircurtain-interop",
+  "private": true,
+  "description": "Interop client: the official MCP TypeScript SDK against `aircurtain proxy` (tests only).",
+  "type": "module",
+  "scripts": {
+    "client": "node client.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2"
+  }
+}

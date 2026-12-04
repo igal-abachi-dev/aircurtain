@@ -114,8 +114,26 @@ impl CatalogState {
         let diff = self
             .upstream
             .apply_page(kind, items, is_first_page, is_last_page)?;
+        let blocked = std::mem::take(&mut self.virtual_.blocked);
         self.virtual_ = virtualize_identity(&self.upstream);
+        for id in blocked.keys() {
+            self.virtual_.visible.shift_remove(id);
+        }
+        self.virtual_.blocked = blocked;
         Some(diff)
+    }
+
+    /// Withholds `key` of `kind` from the host until [`Self::unblock`]; survives list
+    /// commits (the lock verifier decides per listing).
+    pub fn block(&mut self, kind: ItemKind, key: &str, reason: BlockReason) {
+        let id = (kind, key.to_owned());
+        self.virtual_.visible.shift_remove(&id);
+        self.virtual_.blocked.insert(id, reason);
+    }
+
+    /// Lifts a block (the item matches its pin again). Returns the reason it had.
+    pub fn unblock(&mut self, kind: ItemKind, key: &str) -> Option<BlockReason> {
+        self.virtual_.blocked.remove(&(kind, key.to_owned()))
     }
 }
 

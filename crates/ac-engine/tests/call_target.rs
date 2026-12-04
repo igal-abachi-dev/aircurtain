@@ -42,10 +42,12 @@ impl ListFetcher for Lister {
             state.commit_page(kind, &items, true, true);
             for name in blocked {
                 state.virtual_.visible.shift_remove(&(kind, name.clone()));
-                state
-                    .virtual_
-                    .blocked
-                    .insert((kind, name), BlockReason::RugPull);
+                state.virtual_.blocked.insert(
+                    (kind, name),
+                    BlockReason::LockMismatch {
+                        fields_changed: vec!["description".into()],
+                    },
+                );
             }
             state.mark_fresh(kind, None);
             Ok(())

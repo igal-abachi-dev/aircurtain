@@ -1,0 +1,17 @@
+---
+source: crates/ac-cli/tests/e2e_install.rs
+expression: "normalize(&installed, &sandbox)"
+---
+{
+  "inputs": [
+    { "id": "directory", "type": "promptString", "description": "Local demo directory" },
+  ],
+  "servers": {
+    // Local documentation server.
+    "demo": {
+      "type": "stdio",
+      "command": "<AIRCURTAIN>",
+      "args": ["wrap", "--name", "demo", "--", "node", "${input:directory}"],
+    },
+  },
+}

@@ -5,7 +5,7 @@ use std::time::Duration;
 use serde_json::Value;
 use tokio::{io::AsyncWriteExt, sync::mpsc};
 
-use super::Behaviours;
+use super::{Behaviours, server::DUP_KEYS_MARKER};
 
 /// One frame to write to stdout.
 pub(crate) struct Out(pub Value);
@@ -18,7 +18,7 @@ pub(crate) async fn write_loop(mut rx: mpsc::Receiver<Out>, behaviours: Behaviou
     let mut stdout = tokio::io::stdout();
     let mut malformed_pending = behaviours.malformed_json;
     while let Some(Out(frame)) = rx.recv().await {
-        let mut line = match serde_json::to_vec(&frame) {
+        let mut line = match encode(frame) {
             Ok(line) => line,
             Err(error) => {
                 log!("ac-fixture: cannot serialize a frame: {error}");
@@ -48,6 +48,27 @@ pub(crate) async fn write_loop(mut rx: mpsc::Receiver<Out>, behaviours: Behaviou
             return;
         }
     }
+}
+
+/// Serializes a frame. A result carrying [`DUP_KEYS_MARKER`] loses the marker and gains
+/// a duplicate `content` key (`"result":{"content":"shadow","content":[…]}`), which no
+/// JSON value can express.
+fn encode(mut frame: Value) -> serde_json::Result<Vec<u8>> {
+    let dup = frame
+        .get_mut("result")
+        .and_then(Value::as_object_mut)
+        .and_then(|result| result.remove(DUP_KEYS_MARKER))
+        .is_some();
+    let line = serde_json::to_vec(&frame)?;
+    if !dup {
+        return Ok(line);
+    }
+    let text = String::from_utf8_lossy(&line).replacen(
+        "\"result\":{",
+        "\"result\":{\"content\":\"shadow\",",
+        1,
+    );
+    Ok(text.into_bytes())
 }
 
 async fn write_all(stdout: &mut tokio::io::Stdout, bytes: &[u8]) -> std::io::Result<()> {

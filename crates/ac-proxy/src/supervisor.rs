@@ -152,9 +152,28 @@ pub struct WrapOptions {
     pub deps: SessionDeps,
 }
 
+/// A stdio `wrap` session that has started.
+#[derive(Debug)]
+pub struct StartedStdio {
+    /// The session.
+    pub session: SessionHandle,
+    /// The resolved upstream command (for sandbox replay).
+    pub command: crate::process::ResolvedCommand,
+}
+
 /// `ac wrap` over our real stdin/stdout: resolves and spawns the upstream (exit 3 when
 /// that fails), runs the session, and maps the exit code.
 pub async fn run_stdio(options: WrapOptions) -> u8 {
+    let store = options.deps.store_ctl.clone();
+    match start_stdio(options) {
+        Ok(started) => supervise(started.session, shutdown_signal(), store).await,
+        Err(code) => code,
+    }
+}
+
+/// The first half of [`run_stdio`]: resolves and spawns the upstream, wires our stdin
+/// and stdout, and spawns the session. `Err` carries the exit code (3) after a warning.
+pub fn start_stdio(options: WrapOptions) -> Result<StartedStdio, u8> {
     let WrapOptions {
         spec,
         path_env,
@@ -165,7 +184,7 @@ pub async fn run_stdio(options: WrapOptions) -> u8 {
         Ok(cmd) => cmd,
         Err(error) => {
             warn(&format!("cannot start the MCP server: {error}"));
-            return code::UPSTREAM;
+            return Err(code::UPSTREAM);
         }
     };
     let (logs_tx, logs_rx) = mpsc::channel(crate::process::stderr::LOG_CAPACITY);
@@ -179,12 +198,22 @@ pub async fn run_stdio(options: WrapOptions) -> u8 {
         Ok(up) => up,
         Err(error) => {
             warn(&format!("cannot start the MCP server: {error}"));
-            return code::UPSTREAM;
+            return Err(code::UPSTREAM);
         }
     };
-    cfg.command = Some(cmd);
+    cfg.command = Some(cmd.clone());
     cfg.logs = Some(logs_tx);
     crate::session::spawn_log_drain(logs_rx, deps.store_ctl.clone());
+    let session = spawn_over_stdio(cfg, UpLink::Stdio(up), deps);
+    Ok(StartedStdio {
+        session,
+        command: cmd,
+    })
+}
+
+/// Wires our stdin and stdout as the downstream and spawns the session over `up` (the
+/// stdio upstream of `wrap`, or the HTTP upstream of `wrap --url`).
+pub fn spawn_over_stdio(cfg: SessionConfig, up: UpLink, deps: SessionDeps) -> SessionHandle {
     let (inbox_tx, inbox) = mpsc::channel(CHANNEL_CAPACITY);
     let (out, out_rx) = mpsc::channel(CHANNEL_CAPACITY);
     spawn_down_reader(tokio::io::stdin(), cfg.limits, cfg.seq.clone(), inbox_tx);
@@ -193,7 +222,5 @@ pub async fn run_stdio(options: WrapOptions) -> u8 {
             warn(&error.to_string());
         }
     });
-    let store = deps.store_ctl.clone();
-    let session = Session::spawn(cfg, DownLink::Stdio { inbox, out }, UpLink::Stdio(up), deps);
-    supervise(session, shutdown_signal(), store).await
+    Session::spawn(cfg, DownLink::Stdio { inbox, out }, up, deps)
 }

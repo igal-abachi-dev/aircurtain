@@ -29,6 +29,7 @@ pub mod pipeline;
 pub mod policy;
 pub mod secrets;
 pub mod telemetry;
+pub mod unicode;
 pub mod verdict;
 
 pub use ctx::{FrameCtx, Origin, PendingRequest, SessionView, TagSet};

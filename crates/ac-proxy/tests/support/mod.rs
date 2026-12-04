@@ -49,6 +49,10 @@ pub struct Options {
     pub restart: bool,
     /// Serve the fixture over Streamable HTTP (`HttpUp`) instead of stdio.
     pub http: bool,
+    /// The lockfile the floor verifies against.
+    pub lock: Option<ac_engine::lock::LockSnapshot>,
+    /// Where the lock verifier reports.
+    pub lock_events: Option<Arc<dyn ac_engine::floor::LockEvents>>,
 }
 
 /// `ac-fixture --transport http` as a child process; killed on drop.
@@ -183,7 +187,17 @@ impl Harness {
         let sink = Arc::new(VecSink::new());
         let store = Arc::new(VecStore::new());
         let mut builder = Pipeline::builder().sink(sink.clone());
-        for interceptor in floor::standard().into_iter().chain(options.extra) {
+        let verifier = floor::LockVerifier::new(
+            floor::OnMismatch::HideItem,
+            options
+                .lock_events
+                .clone()
+                .unwrap_or_else(|| Arc::new(floor::NoLockEvents)),
+        );
+        for interceptor in floor::standard_with(Arc::new(verifier))
+            .into_iter()
+            .chain(options.extra)
+        {
             builder = builder.add(interceptor);
         }
         let pipeline = Arc::new(ArcSwap::from_pointee(builder.build()));
@@ -193,6 +207,7 @@ impl Harness {
             store_ctl: store.clone() as Arc<dyn StoreControl>,
             catalog: catalog.clone(),
             holds: None,
+            lock: Arc::new(options.lock.clone().unwrap_or_default()),
         };
         let handle = Session::spawn(cfg, down, up, deps);
         Self {

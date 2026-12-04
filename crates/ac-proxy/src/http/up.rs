@@ -523,7 +523,8 @@ impl Inner {
             self.legacy().version = Some(version.to_owned());
         }
         if let Some(kind) = frame.method().and_then(list_changed_kind) {
-            // E09-EN01-T06 re-verifies; until then the next call refreshes first.
+            // Stale at once, before the frame queues; the pipeline's ListChangedWatcher
+            // then re-verifies in the background.
             self.catalog.write().mark_stale(kind);
         }
         let _ = self.tx.send(UpEvent::Frame(frame)).await;

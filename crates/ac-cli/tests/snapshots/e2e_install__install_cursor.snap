@@ -1,0 +1,9 @@
+---
+source: crates/ac-cli/tests/e2e_install.rs
+expression: "normalize(&installed, &sandbox)"
+---
+{
+  "mcpServers": {
+    "demo": { "command": "<AIRCURTAIN>", "args": ["wrap", "--name", "demo", "--", "node", "demo.mjs", "${env:DEMO_DIRECTORY}"] }
+  }
+}

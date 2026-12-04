@@ -67,6 +67,64 @@ pub struct HttpDownConfig {
     pub upstream_http: bool,
     /// SSE keep-alive comment interval (also how fast a dropped client is noticed).
     pub keepalive: Duration,
+    /// Clients must present this token (`--client-token`).
+    pub client_token: Option<ClientToken>,
+}
+
+/// `--client-token` (plan §9.6): the bearer token clients must send.
+#[derive(Clone)]
+pub struct ClientToken {
+    /// The secret.
+    pub token: Arc<str>,
+    /// `--forward-auth`: `Authorization` belongs to the upstream, so the token is read
+    /// from `X-Aircurtain-Token` instead.
+    pub forward_auth: bool,
+}
+
+impl std::fmt::Debug for ClientToken {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ClientToken")
+            .field("forward_auth", &self.forward_auth)
+            .finish_non_exhaustive()
+    }
+}
+
+/// The header carrying the client token under `--forward-auth`.
+pub const TOKEN_HEADER: &str = "x-aircurtain-token";
+
+/// 401 unless the request carries the client token (compared in constant time).
+async fn client_auth(
+    State(token): State<Option<ClientToken>>,
+    request: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> Response {
+    use subtle::ConstantTimeEq as _;
+    let Some(token) = token else {
+        return next.run(request).await;
+    };
+    let presented = if token.forward_auth {
+        request
+            .headers()
+            .get(TOKEN_HEADER)
+            .and_then(|v| v.to_str().ok())
+    } else {
+        request
+            .headers()
+            .get(axum::http::header::AUTHORIZATION)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.strip_prefix("Bearer "))
+    };
+    let ok = presented.is_some_and(|p| bool::from(p.as_bytes().ct_eq(token.token.as_bytes())));
+    if ok {
+        next.run(request).await
+    } else {
+        (
+            StatusCode::UNAUTHORIZED,
+            [(axum::http::header::WWW_AUTHENTICATE, "Bearer")],
+            "missing or wrong client token",
+        )
+            .into_response()
+    }
 }
 
 impl HttpDownConfig {
@@ -87,6 +145,7 @@ impl HttpDownConfig {
             limits: Limits::default(),
             upstream_http,
             keepalive: Duration::from_secs(15),
+            client_token: None,
         }
     }
 }
@@ -194,6 +253,7 @@ impl DownState {
 pub fn router(cfg: HttpDownConfig, factory: SessionFactory) -> Router {
     let body_cap = cfg.limits.max_frame_bytes;
     let guard = HostOriginGuard::new(cfg.allowed_hosts.clone());
+    let client_token = cfg.client_token.clone();
     let state = Arc::new(DownState {
         cfg,
         factory,
@@ -206,6 +266,10 @@ pub fn router(cfg: HttpDownConfig, factory: SessionFactory) -> Router {
         .layer(axum::middleware::from_fn_with_state(
             body_cap,
             declared_length_cap,
+        ))
+        .layer(axum::middleware::from_fn_with_state(
+            client_token,
+            client_auth,
         ))
         .layer(guard)
         .with_state(state)

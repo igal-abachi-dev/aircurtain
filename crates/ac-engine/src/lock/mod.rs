@@ -1,13 +1,11 @@
-//! `mcp.lock.json` pins (plan §9.2). Phase 1 only has the empty placeholder; E06 fills
-//! this in.
+//! `mcp.lock.json` pins (plan §9.2): canonical hashing, the file model, and the
+//! snapshot the floor verifies against.
 
-/// A lock-file snapshot, pinned for a whole frame.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct LockSnapshot {}
+pub mod file;
+pub mod hash;
 
-impl LockSnapshot {
-    /// No lock file.
-    pub fn none() -> Self {
-        Self {}
-    }
-}
+pub use file::{
+    Hashing, ItemLocks, LOCKFILE_NAME, LOCKFILE_VERSION, LockFile, LockFileError, LockSnapshot,
+    ServerInfo, ServerLock, Source,
+};
+pub use hash::{DEFAULT_EXCLUDE, HashError, ItemLock, canonical_hash, instructions_hash};

@@ -120,16 +120,33 @@ pub struct ScriptedHost {
 
 impl ScriptedHost {
     /// Spawns `program` with `args`, piping all three stdio streams.
-    // Tests drive servers directly; the proxy's process rules don't apply here.
-    #[allow(clippy::disallowed_methods)]
     pub fn spawn<I, S>(program: impl AsRef<OsStr>, args: I) -> Result<Self, HostError>
     where
         I: IntoIterator<Item = S>,
         S: AsRef<OsStr>,
     {
+        Self::spawn_with_env(program, args, std::iter::empty::<(&str, &str)>())
+    }
+
+    /// [`spawn`](Self::spawn) with extra environment variables.
+    // Tests drive servers directly; the proxy's process rules don't apply here.
+    #[allow(clippy::disallowed_methods)]
+    pub fn spawn_with_env<I, S, E, K, V>(
+        program: impl AsRef<OsStr>,
+        args: I,
+        env: E,
+    ) -> Result<Self, HostError>
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<OsStr>,
+        E: IntoIterator<Item = (K, V)>,
+        K: AsRef<OsStr>,
+        V: AsRef<OsStr>,
+    {
         let program = program.as_ref();
         let mut child = Command::new(program)
             .args(args)
+            .envs(env)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())

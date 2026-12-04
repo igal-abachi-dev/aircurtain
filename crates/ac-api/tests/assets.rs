@@ -88,5 +88,24 @@ async fn builds_without_ui_dist() {
     if !built {
         assert!(reply.body.contains("UI not built"), "{}", reply.body);
         assert!(reply.body.contains("cargo xtask build-ui"));
+        return;
     }
+    // The real bundle: its entry script is embedded and served too.
+    assert!(reply.body.contains("RPC Optics"), "{}", reply.body);
+    let script = reply
+        .body
+        .split("src=\"./")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .expect("an entry script");
+    let js = support::request(
+        hub.addr,
+        "GET",
+        &format!("/{script}"),
+        &support::host(&hub),
+        &[],
+    )
+    .await;
+    assert_eq!(js.status, 200, "{script}");
+    assert!(js.headers["content-type"].contains("javascript"));
 }

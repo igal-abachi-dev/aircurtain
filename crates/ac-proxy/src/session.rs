@@ -183,6 +183,8 @@ pub struct SessionDeps {
     pub catalog: CatalogHandle,
     /// The approval broker, when there is one.
     pub holds: Option<Arc<dyn HoldBroker>>,
+    /// The lockfile the floor verifies against (`LockSnapshot::none()` without one).
+    pub lock: Arc<ac_engine::lock::LockSnapshot>,
 }
 
 impl fmt::Debug for SessionDeps {
@@ -678,6 +680,7 @@ impl Actor {
             self.deps.catalog.clone(),
         );
         cx.refresh = Some(self.refresh.clone());
+        cx.lock = self.deps.lock.clone();
         cx
     }
 

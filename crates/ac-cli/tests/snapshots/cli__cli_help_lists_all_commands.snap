@@ -1,0 +1,34 @@
+---
+source: crates/ac-cli/tests/cli.rs
+expression: help
+---
+A local firewall, inspector and test harness for MCP servers.
+
+Usage: aircurtain [OPTIONS] <COMMAND>
+
+Commands:
+  wrap       stdio proxy around an MCP server (or a bridge to an HTTP one)
+  proxy      Streamable HTTP firewall in front of a server (sidecar)
+  inspect    Standalone UI hub over the trace database and live sessions
+  install    Wrap the servers in a host's MCP config
+  uninstall  Restore a host's MCP config entries exactly
+  lock       Generate, verify, diff and re-pin mcp.lock.json
+  policy     Validate, explain and scaffold policies
+  lint       Schema, bloat and security lint
+  bench      Chaos and model benchmarks
+  audit      Lint and chaos smoke over many servers into a report
+  replay     Replay a recorded request
+  approve    Approve a held call
+  deny       Deny a held call
+  export     Export a session's trace
+  init       Scaffold the policy, bench suite and CI workflow
+  doctor     Check the environment and host configs
+  licenses   Print the license and third-party notices
+  help       Print this message or the help of the given subcommand(s)
+
+Options:
+  -v, --verbose...       More log output on stderr (-v debug, -vv trace)
+      --log-file <PATH>  Also log to this file
+      --db <PATH>        The trace database (default: <data dir>/traces.db) [env: AIRCURTAIN_DB=]
+  -h, --help             Print help
+  -V, --version          Print version
