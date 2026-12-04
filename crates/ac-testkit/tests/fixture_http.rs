@@ -82,7 +82,7 @@ impl Fixture {
             self.seen.push(line);
         }
         let _ = self.child.wait();
-        self.seen
+        std::mem::take(&mut self.seen)
     }
 }
 
