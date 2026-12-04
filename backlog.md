@@ -1099,7 +1099,8 @@ key: E00-EN04-T04
 type: Sub-task
 parent: E00-EN04
 priority: Medium
-status: Backlog
+status: Blocked
+blockedReason: "Recording server-everything and server-filesystem runs npx, which downloads and executes third-party packages. The executor session was not permitted to run it, so the owner must run the commands in crates/ac-testkit/golden/README.md."
 sprint: 0
 component: ac-testkit
 labels: [e2e, windows]
@@ -1108,6 +1109,8 @@ dependsOn: [E00-EN04-T03]
 planRefs: ["§17 (golden traces)"]
 files: [crates/ac-testkit/src/bin/record-golden.rs, "crates/ac-testkit/golden/*.jsonl", crates/ac-testkit/tests/golden.rs]
 newDeps: []
+log:
+  - "2026-12-04 Blocked: Added record-golden (handshake, paginated lists, scripted read-only calls, scrubbing) and tests/golden.rs. The recorder self-test against ac-fixture passed in both eras, and golden_traces_parse passed with no real traces yet. Recording needs the npx commands in crates/ac-testkit/golden/README.md."
 ```
 **Do**
 1. Write a small binary `record-golden <name> -- <cmd...>`. It uses `ScriptedHost` to run: initialize (or discover), every list method, and one call of each read-only tool, with safe arguments from a small per-server script. It writes `golden/<name>.jsonl`, one JSON object per frame: `{"dir":"c2s"|"s2c","t_ms":<offset>,"frame":<json>}`.
