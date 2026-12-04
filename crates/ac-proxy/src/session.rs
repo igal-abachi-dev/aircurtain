@@ -651,7 +651,10 @@ impl Actor {
             era: self.era.era(),
             client_info: self.client_info.clone(),
             server_info: self.server_info.clone(),
-            transport: Transport::Stdio,
+            transport: match self.up {
+                Upstream::Stdio(_) => Transport::Stdio,
+                Upstream::Http(_) => Transport::Http,
+            },
             origin,
             policy_mode: self.cfg.policy_mode,
             inflight: self.mux.inflight(),

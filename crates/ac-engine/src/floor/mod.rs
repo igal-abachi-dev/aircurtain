@@ -6,12 +6,14 @@ pub mod catalog_commit;
 pub mod frame_guard;
 pub mod inflight_guard;
 pub mod response_correlation;
+pub mod xmcp_filter;
 
 pub use call_target::CallTargetGuard;
 pub use catalog_commit::CatalogCommit;
 pub use frame_guard::FrameGuard;
 pub use inflight_guard::InflightGuard;
 pub use response_correlation::ResponseCorrelation;
+pub use xmcp_filter::XMcpHeaderFilter;
 
 use std::sync::Arc;
 
@@ -24,6 +26,7 @@ pub fn standard() -> Vec<Arc<dyn Interceptor>> {
         Arc::new(FrameGuard),
         Arc::new(InflightGuard::default()),
         Arc::new(ResponseCorrelation),
+        Arc::new(XMcpHeaderFilter),
         Arc::new(CallTargetGuard),
         Arc::new(CatalogCommit),
     ]

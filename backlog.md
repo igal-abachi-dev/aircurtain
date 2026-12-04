@@ -3272,7 +3272,7 @@ key: E04-EN01-T03
 type: Sub-task
 parent: E04-EN01
 priority: High
-status: Backlog
+status: Done
 sprint: 3
 component: ac-proxy
 labels: []
@@ -3281,6 +3281,8 @@ dependsOn: [E04-EN01-T01, E04-EN01-T02, E01-EN03-T02, E01-EN02-T02, E03-EN03-T03
 planRefs: ["§3.1", "§7.3 (HttpUp)", "§8.5", "§8.6"]
 files: [crates/ac-proxy/src/http/up.rs, crates/ac-proxy/tests/http_up_modern.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: Added http/up.rs, HttpUp::new(HttpUpConfig, CatalogHandle). send(frame, era) spawns one abortable task per POST with Content-Type, Accept, and modern_headers (HeaderSync from the final body + upstream catalog schema via mirrored_params / header_value_for_json / encode_value) plus static headers. 202 means nothing to deliver; JSON gives one frame; SSE goes through SseDecoder with each data event a frame (comments ignored, oversize reported). 3xx returns Redirect; a non-2xx JSON-RPC body is forwarded; other failures become a -32014 error response for the request id (also when a stream ends without answering). cancel() aborts the task, dropping the stream; in the modern era notifications/cancelled is not POSTed. The first modern request is detected from its _meta, before the era is known. UpLink::Http was added; the actor gets a private Upstream enum (recv/send/stop/pid), and the row has up_transport=http and a redacted URL. Deviation: send(frame, era) replaces post(frame, catalog) (the catalog is held at construction). Bug fixed in E03 code, found here: host answers to server requests were dropped as unsolicited_response because the session never set cx.correlated for them; on_host_frame now correlates them from the mux AskSummary. Tests passed (fixture sse-replies now applies to both eras)."
 ```
 **Do**
 1. `HttpUp::post(frame: Frame, catalog: &CatalogHandle) -> Result<(), UpstreamError>` spawns one task per request. Headers:
@@ -3303,12 +3305,12 @@ newDeps: []
 5. Add an `UpLink::Http` variant and wire it into the session.
 
 **Acceptance criteria**
-- [ ] `http_up_modern_json_reply` passes.
-- [ ] `http_up_modern_sse_reply_with_progress` passes.
-- [ ] `http_up_modern_mrtr_roundtrip` passes.
-- [ ] `http_up_sends_mcp_headers` passes (the fixture validates them).
-- [ ] `http_up_cancel_closes_stream` passes (the fixture logs `CANCELLED`).
-- [ ] `http_up_redirect_surfaces_32014` passes.
+- [x] `http_up_modern_json_reply` passes.
+- [x] `http_up_modern_sse_reply_with_progress` passes.
+- [x] `http_up_modern_mrtr_roundtrip` passes.
+- [x] `http_up_sends_mcp_headers` passes (the fixture validates them).
+- [x] `http_up_cancel_closes_stream` passes (the fixture logs `CANCELLED`).
+- [x] `http_up_redirect_surfaces_32014` passes.
 
 **Verify**
 ```powershell
@@ -3321,7 +3323,7 @@ key: E04-EN01-T04
 type: Sub-task
 parent: E04-EN01
 priority: High
-status: Backlog
+status: Done
 sprint: 3
 component: ac-proxy
 labels: []
@@ -3330,6 +3332,8 @@ dependsOn: [E04-EN01-T03]
 planRefs: ["§3.1", "§8.5"]
 files: [crates/ac-proxy/src/http/up.rs, crates/ac-proxy/tests/http_up_legacy.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: The Mcp-Session-Id from the initialize response is sent on later requests, plus MCP-Protocol-Version from the initialize result. After notifications/initialized is accepted, a GET stream opens (405 means no stream); its frames reach the session. Legacy cancel is the POSTed notification (streams stay open). shutdown() sends DELETE with the session id (2 s timeout). A 404 with a session id returns -32014 'upstream session expired; restart the host'. Tests passed, plus http_up_legacy_expired_session_is_32014."
 ```
 **Do**
 1. Capture `Mcp-Session-Id` from the initialize response headers and send it on every later request. Send `MCP-Protocol-Version` after initialize (≥ 2025-06-18).
@@ -3339,10 +3343,10 @@ newDeps: []
 5. A 404 on a request that carries a session id → error `-32014` with the message "upstream session expired; restart the host".
 
 **Acceptance criteria**
-- [ ] `http_up_legacy_session_header_roundtrip` passes.
-- [ ] `http_up_legacy_get_stream_delivers_server_requests` passes.
-- [ ] `http_up_legacy_cancel_posts_notification` passes.
-- [ ] `http_up_legacy_delete_on_shutdown` passes.
+- [x] `http_up_legacy_session_header_roundtrip` passes.
+- [x] `http_up_legacy_get_stream_delivers_server_requests` passes.
+- [x] `http_up_legacy_cancel_posts_notification` passes.
+- [x] `http_up_legacy_delete_on_shutdown` passes.
 
 **Verify**
 ```powershell
@@ -3355,7 +3359,7 @@ key: E04-EN01-T05
 type: Sub-task
 parent: E04-EN01
 priority: Medium
-status: Backlog
+status: Done
 sprint: 3
 component: ac-proxy
 labels: []
@@ -3364,6 +3368,8 @@ dependsOn: [E04-EN01-T03]
 planRefs: ["§3.1 (Change notifications)"]
 files: [crates/ac-proxy/src/http/up.rs, crates/ac-proxy/tests/http_listen.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: subscriptions/listen is a request whose SSE response is relayed until cancelled (not flagged as unanswered when it ends). Host notifications/cancelled for the listen id aborts the stream (the fixture logs LISTEN_CLOSED). tools/prompts/resources list_changed marks that catalog kind stale in HttpUp. Tests passed."
 ```
 **Do**
 1. A host-sent `subscriptions/listen` request keeps its POST response stream open indefinitely. Every notification on it (tagged with `subscriptionId`) is forwarded to the host as a server→host frame.
@@ -3371,8 +3377,8 @@ newDeps: []
 3. `list_changed` notifications also mark the catalog stale; E09-EN01-T06 adds the re-verification on top.
 
 **Acceptance criteria**
-- [ ] `listen_stream_forwards_notifications` passes.
-- [ ] `listen_cancel_closes_stream` passes.
+- [x] `listen_stream_forwards_notifications` passes.
+- [x] `listen_cancel_closes_stream` passes.
 
 **Verify**
 ```powershell
