@@ -50,12 +50,15 @@ fn main() -> ExitCode {
         let _ = writeln!(std::io::stderr(), "flush failed: {error}");
         return ExitCode::from(1);
     }
-    let mut out = std::io::stdout().lock();
-    #[allow(
-        clippy::print_stdout,
-        clippy::disallowed_methods,
-        reason = "this example reports on stdout"
-    )]
-    let _ = writeln!(out, "WROTE={n} DROPPED={}", handle.dropped());
+    report(&format!("WROTE={n} DROPPED={}", handle.dropped()));
     ExitCode::SUCCESS
+}
+
+/// This example is not an MCP process: its stdout is a report the test parses.
+#[allow(
+    clippy::disallowed_methods,
+    reason = "the example's stdout is its report, not an MCP channel"
+)]
+fn report(line: &str) {
+    let _ = writeln!(std::io::stdout().lock(), "{line}");
 }
