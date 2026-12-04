@@ -127,13 +127,9 @@
       aria-label="Request JSON"
       spellcheck="false"
       rows="12"
-      class="w-full rounded border border-slate-300 bg-transparent p-2 font-mono text-xs dark:border-slate-700"
-    ></textarea>
+      class="w-full rounded border border-input bg-transparent p-2 font-mono text-xs"></textarea>
   {:else}
-    <div
-      bind:this={host}
-      class="max-h-96 overflow-auto rounded border border-slate-300 text-xs dark:border-slate-700"
-    ></div>
+    <div bind:this={host} class="max-h-96 overflow-auto rounded border border-input text-xs"></div>
   {/if}
   {#if !parsed.ok}
     <p class="json-error text-xs text-rose-600" role="alert">Invalid JSON: {parsed.error}</p>
@@ -161,14 +157,20 @@
     >
       {#if busy}<span class="spinner inline-block animate-spin">◌</span> Replaying…{:else}Replay{/if}
     </button>
-    {#if liveBlocked}<span class="text-xs text-muted-foreground">Live disabled: {liveBlocked}</span>{/if}
+    {#if liveBlocked}<span class="text-xs text-muted-foreground">
+        Live disabled: {liveBlocked}
+      </span>{/if}
   </div>
   {#if failure}<p class="text-sm text-rose-600" role="alert">{failure}</p>{/if}
   {#if result}
     <div class="grid grid-cols-2 gap-3" data-testid="replay-compare">
       <div>
-        <h4 class="mb-1 text-xs font-semibold text-muted-foreground uppercase">Original response</h4>
-        {#if original === undefined}<p class="text-xs text-muted-foreground">none recorded</p>{:else}
+        <h4 class="mb-1 text-xs font-semibold text-muted-foreground uppercase">
+          Original response
+        </h4>
+        {#if original === undefined}<p class="text-xs text-muted-foreground">
+            none recorded
+          </p>{:else}
           <JsonView value={original} />{/if}
       </div>
       <div>

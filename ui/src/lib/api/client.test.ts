@@ -25,11 +25,23 @@ describe('token', () => {
     expect(replaceState).toHaveBeenCalledWith(null, '', '/#/frames/7');
     // The bare form the terminal prints.
     const replace = vi.fn();
-    expect(extractToken({ hash: '#t=abc', pathname: '/', search: '' }, { replaceState: replace, state: null }, store)).toBe('abc');
+    expect(
+      extractToken(
+        { hash: '#t=abc', pathname: '/', search: '' },
+        { replaceState: replace, state: null },
+        store,
+      ),
+    ).toBe('abc');
     expect(replace).toHaveBeenCalledWith(null, '', '/');
     // Later loads in the same tab use the stored token and leave the URL alone.
     const untouched = vi.fn();
-    expect(extractToken({ hash: '#/policy', pathname: '/', search: '' }, { replaceState: untouched, state: null }, store)).toBe('abc');
+    expect(
+      extractToken(
+        { hash: '#/policy', pathname: '/', search: '' },
+        { replaceState: untouched, state: null },
+        store,
+      ),
+    ).toBe('abc');
     expect(untouched).not.toHaveBeenCalled();
   });
 
@@ -42,8 +54,11 @@ describe('token', () => {
 
 describe('api client', () => {
   it('sends the bearer token and parses ApiError', async () => {
-    const fetcher = vi.fn(async () =>
-      new Response(JSON.stringify({ error: 'no such frame', code: 'not_found' }), { status: 404 }),
+    const fetcher = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ error: 'no such frame', code: 'not_found' }), {
+          status: 404,
+        }),
     );
     const api = new ApiClient(() => 'tok', fetcher as unknown as typeof fetch);
     const failure = await api.frame(9).catch((e: unknown) => e);
@@ -63,7 +78,7 @@ describe('api client', () => {
   });
 
   it('encodes frame search parameters', async () => {
-    const fetcher = vi.fn(async () => new Response('{"items":[],"next_before":null}'));
+    const fetcher = vi.fn(async (_url: string) => new Response('{"items":[],"next_before":null}'));
     const api = new ApiClient(() => null, fetcher as unknown as typeof fetch);
     await api.frames({ session: 'a b', q: 'x', before: 10, method: '' });
     expect(fetcher.mock.calls[0]?.[0]).toBe('/api/v1/frames?session=a+b&q=x&before=10');

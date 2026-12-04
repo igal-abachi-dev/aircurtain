@@ -77,12 +77,12 @@
 
 <div class="flex h-full min-h-0 flex-col text-sm">
   <div
-    class="grid grid-cols-[7rem_2rem_minmax(8rem,1fr)_minmax(6rem,1fr)_5rem_6rem_5rem_5rem] gap-2 border-b border-slate-200 px-3 py-1 text-xs font-semibold text-muted-foreground dark:border-slate-800"
+    class="grid grid-cols-[7rem_2rem_minmax(8rem,1fr)_minmax(6rem,1fr)_5rem_6rem_5rem_5rem] gap-2 border-b border-border px-3 py-1 text-xs font-semibold text-muted-foreground"
     role="row"
   >
-    <span>time</span><span></span><span>method</span><span>tool / name</span><span>id</span><span
-      >status</span
-    ><span class="text-right">latency</span><span class="text-right">size</span>
+    <span>time</span><span></span><span>method</span><span>tool / name</span><span>id</span><span>
+      status
+    </span><span class="text-right">latency</span><span class="text-right">size</span>
   </div>
   <div bind:this={scroller} {onscroll} class="min-h-0 flex-1 overflow-y-auto" role="grid">
     {#if store.groups.length === 0}

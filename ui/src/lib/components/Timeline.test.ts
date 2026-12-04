@@ -9,7 +9,13 @@ describe('timeline', () => {
   it('pairs_request_and_response', () => {
     const request = row({ id: 10 });
     const notification = row({ id: 11, kind: 'notification', method: 'notifications/progress' });
-    const response = row({ id: 12, kind: 'response', direction: 'server_to_host', pair_id: 10, latency_us: 900 });
+    const response = row({
+      id: 12,
+      kind: 'response',
+      direction: 'server_to_host',
+      pair_id: 10,
+      latency_us: 900,
+    });
     // The request arrived before its response was linked: still one group.
     const groups = groupRows([response, notification, request]);
     expect(groups).toHaveLength(2);
@@ -41,7 +47,12 @@ describe('timeline', () => {
     expect(colors[2]).toBe('red');
     expect(Object.keys(STATUS_CLASSES)).toEqual(expect.arrayContaining(statuses));
     expect(
-      groupStatus({ key: 1, request: row({ status: 'allowed' }), response: row({ status: 'denied' }), other: null }),
+      groupStatus({
+        key: 1,
+        request: row({ status: 'allowed' }),
+        response: row({ status: 'denied' }),
+        other: null,
+      }),
     ).toBe('denied');
   });
 

@@ -70,7 +70,7 @@ export class ApiClient {
       throw new ApiFailure(401, 'unauthorized', EXPIRED_MESSAGE);
     }
     const text = await response.text();
-    let parsed: unknown = undefined;
+    let parsed: unknown;
     try {
       parsed = text ? JSON.parse(text) : undefined;
     } catch {

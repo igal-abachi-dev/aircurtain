@@ -46,10 +46,14 @@
         type="button"
         class="text-muted-foreground"
         aria-expanded={open}
-        onclick={() => (toggled = !open)}>{open ? '▾' : '▸'}</button
+        onclick={() => (toggled = !open)}
       >
+        {open ? '▾' : '▸'}
+      </button>
     {/if}
-    {#if label !== null}<span class="text-sky-700 dark:text-sky-300"><Reveal text={label} /></span>:{/if}
+    {#if label !== null}<span class="text-sky-700 dark:text-sky-300">
+        <Reveal text={label} />
+      </span>:{/if}
     {#if kind === 'array'}
       <span class="text-muted-foreground">[{entries.length}]</span>
     {:else if kind === 'object'}
@@ -60,14 +64,20 @@
       <span class="text-violet-700 dark:text-violet-300">{scalar(value)}</span>
     {/if}
     <span class="invisible flex gap-1 group-hover:visible">
-      <button type="button" class="text-muted-foreground hover:text-foreground" onclick={() => copy(path)}
-        >copy path</button
-      >
       <button
         type="button"
         class="text-muted-foreground hover:text-foreground"
-        onclick={() => copy(JSON.stringify(value, null, 2) ?? String(value))}>copy value</button
+        onclick={() => copy(path)}
       >
+        copy path
+      </button>
+      <button
+        type="button"
+        class="text-muted-foreground hover:text-foreground"
+        onclick={() => copy(JSON.stringify(value, null, 2) ?? String(value))}
+      >
+        copy value
+      </button>
     </span>
   </div>
   {#if open}

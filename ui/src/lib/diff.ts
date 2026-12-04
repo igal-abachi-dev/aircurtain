@@ -20,8 +20,10 @@ function join(path: string, key: string, inArray: boolean): string {
 function walk(delta: unknown, path: string, out: Change[]): void {
   if (Array.isArray(delta)) {
     if (delta.length === 1) out.push({ path, kind: 'added', after: delta[0] });
-    else if (delta.length === 2) out.push({ path, kind: 'changed', before: delta[0], after: delta[1] });
-    else if (delta.length === 3 && delta[2] === 0) out.push({ path, kind: 'removed', before: delta[0] });
+    else if (delta.length === 2)
+      out.push({ path, kind: 'changed', before: delta[0], after: delta[1] });
+    else if (delta.length === 3 && delta[2] === 0)
+      out.push({ path, kind: 'removed', before: delta[0] });
     return;
   }
   if (delta === null || typeof delta !== 'object') return;

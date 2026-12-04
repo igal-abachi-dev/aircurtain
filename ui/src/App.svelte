@@ -1,7 +1,12 @@
 <!-- The app shell: sessions sidebar, top bar (mode badge, hub status), main area. -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api as sharedApi, authProblem, type ApiClient, type FrameSearch } from './lib/api/client';
+  import {
+    api as sharedApi,
+    authProblem,
+    type ApiClient,
+    type FrameSearch,
+  } from './lib/api/client';
   import { LiveFeed, streamUrl, type FeedStatus } from './lib/api/ws';
   import FilterBar from './lib/components/FilterBar.svelte';
   import FrameDetail from './lib/components/FrameDetail.svelte';
@@ -33,8 +38,7 @@
 
   onMount(() => {
     void sessions.load(api);
-    const live =
-      feed ?? (token ? new LiveFeed({ url: streamUrl(), token: () => token }) : null);
+    const live = feed ?? (token ? new LiveFeed({ url: streamUrl(), token: () => token }) : null);
     if (!live) return;
     const offEvents = live.onEvent((event) => {
       sessions.apply(event);
@@ -70,17 +74,26 @@
 </script>
 
 <div class="flex h-screen flex-col bg-background text-foreground">
-  <header class="flex items-center gap-3 border-b border-slate-200 px-4 py-2 dark:border-slate-800">
-    <a href={href({ name: 'home' })} class="font-semibold">aircurtain <span class="font-normal text-muted-foreground">· RPC Optics</span></a>
+  <header class="flex items-center gap-3 border-b border-border px-4 py-2">
+    <a href={href({ name: 'home' })} class="font-semibold">
+      aircurtain <span class="font-normal text-muted-foreground">· RPC Optics</span>
+    </a>
     {#if selected}<ModeBadge mode={selected.policy_mode} />{/if}
     <span class="flex-1"></span>
     <span class="hub-status flex items-center gap-1 text-xs text-muted-foreground" role="status">
-      <span class="inline-block h-2 w-2 rounded-full {status === 'live' ? 'bg-emerald-500' : 'bg-amber-500'}"></span>
+      <span
+        class="inline-block h-2 w-2 rounded-full {status === 'live'
+          ? 'bg-emerald-500'
+          : 'bg-amber-500'}"
+      ></span>
       hub {STATUS_TEXT[status]}
     </span>
   </header>
   {#if $authProblem || !token}
-    <div class="bg-amber-100 px-4 py-1 text-sm text-amber-900 dark:bg-amber-900/60 dark:text-amber-100" role="alert">
+    <div
+      class="bg-amber-100 px-4 py-1 text-sm text-amber-900 dark:bg-amber-900/60 dark:text-amber-100"
+      role="alert"
+    >
       {$authProblem ?? 'No API token: open the UI from the URL the terminal printed.'}
     </div>
   {/if}
@@ -90,8 +103,21 @@
     </aside>
     <main class="flex min-w-0 flex-1 flex-col">
       {#if current.name === 'frame'}
-        <div class="px-4 pt-2 text-xs"><a href="#/" onclick={(e) => { e.preventDefault(); history.back(); }} class="text-primary">← back</a></div>
-        <div class="min-h-0 flex-1"><FrameDetail id={current.id} {api} sessionOf={(id) => sessions.find(id)} /></div>
+        <div class="px-4 pt-2 text-xs">
+          <a
+            href="#/"
+            onclick={(e) => {
+              e.preventDefault();
+              history.back();
+            }}
+            class="text-primary"
+          >
+            ← back
+          </a>
+        </div>
+        <div class="min-h-0 flex-1">
+          <FrameDetail id={current.id} {api} sessionOf={(id) => sessions.find(id)} />
+        </div>
       {:else if COMING[current.name]}
         <p class="p-6 text-muted-foreground">Coming in {COMING[current.name]}.</p>
       {:else if current.name === 'not_found'}

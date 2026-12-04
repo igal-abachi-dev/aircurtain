@@ -99,10 +99,12 @@
   <p class="p-4 text-muted-foreground">Loading frame {id}…</p>
 {:else}
   <article class="flex h-full min-h-0 flex-col">
-    <header class="flex flex-wrap items-center gap-3 border-b border-slate-200 px-4 py-2 dark:border-slate-800">
+    <header class="flex flex-wrap items-center gap-3 border-b border-border px-4 py-2">
       <h2 class="font-mono text-sm font-semibold">
         <Reveal text={detail.frame.method ?? detail.frame.kind} />
-        {#if detail.frame.name}<span class="text-muted-foreground"> · <Reveal text={detail.frame.name} /></span>{/if}
+        {#if detail.frame.name}<span class="text-muted-foreground">
+            · <Reveal text={detail.frame.name} />
+          </span>{/if}
       </h2>
       <StatusBadge status={detail.frame.status} />
       <span class="text-xs text-muted-foreground">
@@ -113,20 +115,26 @@
       {#if request}
         <button
           type="button"
-          class="rounded border border-slate-300 px-2 py-0.5 text-xs dark:border-slate-700"
-          onclick={() => (editing = !editing)}>{editing ? 'Close editor' : 'Edit & Replay'}</button
+          class="rounded border border-input px-2 py-0.5 text-xs"
+          onclick={() => (editing = !editing)}
         >
+          {editing ? 'Close editor' : 'Edit & Replay'}
+        </button>
         <button
           type="button"
-          class="rounded border border-slate-300 px-2 py-0.5 text-xs dark:border-slate-700"
-          onclick={copyCli}>Copy as CLI</button
+          class="rounded border border-input px-2 py-0.5 text-xs"
+          onclick={copyCli}
         >
-        {#if copied}<span class="text-xs text-emerald-600" role="status">copied <code>{copied}</code></span>{/if}
+          Copy as CLI
+        </button>
+        {#if copied}<span class="text-xs text-emerald-600" role="status">
+            copied <code>{copied}</code>
+          </span>{/if}
       {/if}
     </header>
 
     {#if editing && request}
-      <div class="border-b border-slate-200 p-4 dark:border-slate-800">
+      <div class="border-b border-border p-4">
         <ReplayEditor
           request={body(request)}
           frameId={request.frame.id}
@@ -139,15 +147,16 @@
     {/if}
 
     <Tabs.Root bind:value={tab} class="flex min-h-0 flex-1 flex-col">
-      <Tabs.List class="flex gap-1 border-b border-slate-200 px-4 dark:border-slate-800">
+      <Tabs.List class="flex gap-1 border-b border-border px-4">
         {#each TABS as t (t.id)}
           <Tabs.Trigger
             value={t.id}
             class="border-b-2 border-transparent px-2 py-1.5 text-sm data-[state=active]:border-primary data-[state=active]:font-semibold"
-            >{t.label}{t.id === 'findings' && detail.findings.length
-              ? ` (${detail.findings.length})`
-              : ''}</Tabs.Trigger
           >
+            {t.label}{t.id === 'findings' && detail.findings.length
+              ? ` (${detail.findings.length})`
+              : ''}
+          </Tabs.Trigger>
         {/each}
       </Tabs.List>
       <div class="min-h-0 flex-1 overflow-auto p-4">
@@ -168,7 +177,9 @@
             <p class="text-muted-foreground">
               The bytes differ but the JSON is equal (formatting only), or a payload isn't JSON.
             </p>
-            <pre class="mt-2 font-mono text-xs whitespace-pre-wrap"><Reveal text={detail.final} /></pre>
+            <pre class="mt-2 font-mono text-xs whitespace-pre-wrap"><Reveal
+                text={detail.final}
+              /></pre>
           {:else}
             <table class="diff w-full font-mono text-xs">
               <thead class="text-left text-muted-foreground">
@@ -178,12 +189,12 @@
                 {#each changes as change (change.path)}
                   <tr class="align-top" data-kind={change.kind}>
                     <td class="pr-3"><Reveal text={change.path} /></td>
-                    <td class="pr-3 text-rose-700 dark:text-rose-300"
-                      ><Reveal text={change.kind === 'added' ? '' : show(change.before)} /></td
-                    >
-                    <td class="text-emerald-700 dark:text-emerald-300"
-                      ><Reveal text={change.kind === 'removed' ? '' : show(change.after)} /></td
-                    >
+                    <td class="pr-3 text-rose-700 dark:text-rose-300">
+                      <Reveal text={change.kind === 'added' ? '' : show(change.before)} />
+                    </td>
+                    <td class="text-emerald-700 dark:text-emerald-300">
+                      <Reveal text={change.kind === 'removed' ? '' : show(change.after)} />
+                    </td>
                   </tr>
                 {/each}
               </tbody>

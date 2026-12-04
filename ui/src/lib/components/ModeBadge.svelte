@@ -13,5 +13,7 @@
   class="mode-badge inline-block rounded px-1.5 text-[11px] font-semibold uppercase ring-1 {CLASSES[
     mode
   ] ?? CLASSES.monitor}"
-  data-mode={mode}>{mode}</span
+  data-mode={mode}
 >
+  {mode}
+</span>

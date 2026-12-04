@@ -5,7 +5,7 @@ import { LiveFeed } from './ws';
 class MockSocket {
   static all: MockSocket[] = [];
   sent: unknown[] = [];
-  readyState = 0;
+  readyState: 0 | 1 | 2 | 3 = 0;
   onopen: ((ev: Event) => unknown) | null = null;
   onmessage: ((ev: MessageEvent) => unknown) | null = null;
   onclose: ((ev: CloseEvent) => unknown) | null = null;
@@ -36,9 +36,20 @@ function frame(id: number) {
   return {
     type: 'frame',
     frame: {
-      id, session_id: 's', seq: id, ts_us: 0, direction: 'host_to_server', kind: 'request',
-      method: 'tools/call', rpc_id: String(id), name: null, status: 'allowed', origin: 'live',
-      pair_id: null, latency_us: null, size: 1,
+      id,
+      session_id: 's',
+      seq: id,
+      ts_us: 0,
+      direction: 'host_to_server',
+      kind: 'request',
+      method: 'tools/call',
+      rpc_id: String(id),
+      name: null,
+      status: 'allowed',
+      origin: 'live',
+      pair_id: null,
+      latency_us: null,
+      size: 1,
     },
   };
 }

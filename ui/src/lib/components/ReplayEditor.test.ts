@@ -5,7 +5,12 @@ import { cliCommand } from '../cli';
 import { session } from '../test-data';
 import ReplayEditor from './ReplayEditor.svelte';
 
-const call = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'echo', arguments: { text: 'hi' } } };
+const call = {
+  jsonrpc: '2.0',
+  id: 1,
+  method: 'tools/call',
+  params: { name: 'echo', arguments: { text: 'hi' } },
+};
 
 function api(fetcher = vi.fn()): ApiClient {
   return new ApiClient(() => 't', fetcher as unknown as typeof fetch);
@@ -14,18 +19,29 @@ function api(fetcher = vi.fn()): ApiClient {
 describe('ReplayEditor', () => {
   it('replay_button_disabled_for_invalid_json', async () => {
     render(ReplayEditor, {
-      props: { request: call, frameId: 1, session: session(), api: api(), plain: true, initialText: '{"jsonrpc":' },
+      props: {
+        request: call,
+        frameId: 1,
+        session: session(),
+        api: api(),
+        plain: true,
+        initialText: '{"jsonrpc":',
+      },
     });
     const button = screen.getByRole('button', { name: 'Replay' }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     expect(screen.getByRole('alert').textContent).toContain('Invalid JSON');
-    await fireEvent.input(screen.getByLabelText('Request JSON'), { target: { value: JSON.stringify(call) } });
+    await fireEvent.input(screen.getByLabelText('Request JSON'), {
+      target: { value: JSON.stringify(call) },
+    });
     expect(button.disabled).toBe(false);
   });
 
   it('live_target_disabled_for_initialize', () => {
     const initialize = { jsonrpc: '2.0', id: 0, method: 'initialize', params: {} };
-    render(ReplayEditor, { props: { request: initialize, frameId: 1, session: session(), api: api(), plain: true } });
+    render(ReplayEditor, {
+      props: { request: initialize, frameId: 1, session: session(), api: api(), plain: true },
+    });
     const live = screen.getByLabelText('Live') as HTMLInputElement;
     const sandbox = screen.getByLabelText('Sandbox') as HTMLInputElement;
     expect(live.disabled).toBe(true);
@@ -35,14 +51,31 @@ describe('ReplayEditor', () => {
 
   it('live target disabled for an ended session', () => {
     render(ReplayEditor, {
-      props: { request: call, frameId: 1, session: session({ live: false, replayable: false }), api: api(), plain: true },
+      props: {
+        request: call,
+        frameId: 1,
+        session: session({ live: false, replayable: false }),
+        api: api(),
+        plain: true,
+      },
     });
     expect((screen.getByLabelText('Live') as HTMLInputElement).disabled).toBe(true);
   });
 
   it('shows_result_side_by_side', async () => {
-    const fetcher = vi.fn(async () =>
-      new Response(JSON.stringify({ synthetic_id: 'ac-replay-1', response: { jsonrpc: '2.0', id: 'ac-replay-1', result: { content: [{ type: 'text', text: 'edited!' }] } }, pid: null })),
+    const fetcher = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            synthetic_id: 'ac-replay-1',
+            response: {
+              jsonrpc: '2.0',
+              id: 'ac-replay-1',
+              result: { content: [{ type: 'text', text: 'edited!' }] },
+            },
+            pid: null,
+          }),
+        ),
     );
     render(ReplayEditor, {
       props: {
@@ -66,7 +99,9 @@ describe('ReplayEditor', () => {
   });
 
   it('mounts CodeMirror', async () => {
-    const { container } = render(ReplayEditor, { props: { request: call, frameId: 1, session: session(), api: api() } });
+    const { container } = render(ReplayEditor, {
+      props: { request: call, frameId: 1, session: session(), api: api() },
+    });
     await vi.waitFor(() => expect(container.querySelector('.cm-editor')).toBeTruthy());
   });
 });

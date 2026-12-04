@@ -10,12 +10,16 @@ describe('SessionsSidebar', () => {
     const sessions = ['dev', 'policy', 'locked', 'monitor'].map((mode, i) =>
       session({ id: `s${i}`, name: `server-${mode}`, policy_mode: mode }),
     );
-    const { container } = render(SessionsSidebar, { props: { sessions, selected: 's1', dropped: 3 } });
+    const { container } = render(SessionsSidebar, {
+      props: { sessions, selected: 's1', dropped: 3 },
+    });
     const badges = [...container.querySelectorAll<HTMLElement>('.mode-badge')];
     expect(badges.map((b) => b.dataset.mode)).toEqual(['dev', 'policy', 'locked', 'monitor']);
     expect(badges[0]?.className).toContain('amber');
     expect(badges[1]?.className).not.toContain('amber');
-    expect(screen.getByText('server-policy').closest('a')?.getAttribute('aria-current')).toBe('page');
+    expect(screen.getByText('server-policy').closest('a')?.getAttribute('aria-current')).toBe(
+      'page',
+    );
     expect(screen.getByText('server-dev').closest('a')?.getAttribute('href')).toBe('#/sessions/s0');
     expect(container.querySelector('.dropped-count')?.textContent).toBe('3');
     expect(container.textContent).toContain('stdio → stdio · legacy 2025-11-25');

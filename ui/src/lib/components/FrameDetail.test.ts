@@ -38,7 +38,9 @@ describe('FrameDetail', () => {
 
   it('reveals invisible characters in the raw tab', async () => {
     const raw = '{"jsonrpc":"2.0","id":1,"result":{"text":"hi\u{E0041}"}}';
-    const api = apiWith({ 6: detail({ frame: row({ id: 6, kind: 'response' }), raw, body: JSON.parse(raw) }) });
+    const api = apiWith({
+      6: detail({ frame: row({ id: 6, kind: 'response' }), raw, body: JSON.parse(raw) }),
+    });
     const { container } = render(FrameDetail, { props: { id: 6, api, initialTab: 'raw' } });
     // Both the Response tree and the Raw tab mark it.
     expect((await screen.findAllByText('⟦U+E0041⟧')).length).toBe(2);

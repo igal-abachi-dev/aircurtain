@@ -46,7 +46,8 @@ export function parseFilter(query: string): ParsedFilter {
   const params: FrameSearch = {};
   for (const token of tokenize(query)) {
     const colon = token.indexOf(':');
-    const key = colon > 0 && !token.startsWith('"') ? KEYS[token.slice(0, colon).toLowerCase()] : undefined;
+    const key =
+      colon > 0 && !token.startsWith('"') ? KEYS[token.slice(0, colon).toLowerCase()] : undefined;
     const value = colon > 0 ? unquote(token.slice(colon + 1)) : '';
     if (key && value) {
       chips.push({ key, value });

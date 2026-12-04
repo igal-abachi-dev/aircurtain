@@ -39,8 +39,7 @@
           href={href({ name: 'session', id: session.id })}
           aria-current={selected === session.id ? 'page' : undefined}
           data-session={session.id}
-          class="block border-l-2 px-3 py-2 hover:bg-accent {selected ===
-          session.id
+          class="block border-l-2 px-3 py-2 hover:bg-accent {selected === session.id
             ? 'border-primary bg-accent'
             : 'border-transparent'}"
         >
@@ -52,9 +51,9 @@
               aria-label={session.live ? 'live' : 'ended'}
               title={session.live ? 'live' : 'ended'}
             ></span>
-            <span class="min-w-0 flex-1 truncate text-sm font-medium"
-              ><Reveal text={session.name ?? session.id} /></span
-            >
+            <span class="min-w-0 flex-1 truncate text-sm font-medium">
+              <Reveal text={session.name ?? session.id} />
+            </span>
             <ModeBadge mode={session.policy_mode} />
           </div>
           <div class="mt-0.5 truncate pl-4 text-xs text-muted-foreground">
@@ -66,7 +65,7 @@
       </li>
     {/each}
   </ul>
-  <footer class="border-t border-slate-200 px-3 py-2 text-xs text-muted-foreground dark:border-slate-800">
+  <footer class="border-t border-border px-3 py-2 text-xs text-muted-foreground">
     Dropped telemetry: <span class="dropped-count font-mono">{dropped}</span>
   </footer>
 </nav>

@@ -12,7 +12,7 @@ export function stripToken(hash: string): { hash: string; token: string | null }
   const match = TOKEN_PARAM.exec(body);
   if (!match) return { hash, token: null };
   const token = decodeURIComponent(match[2] ?? '');
-  let rest = body.slice(0, match.index) + (match[1] === '?' ? '?' : match[1] ?? '');
+  let rest = body.slice(0, match.index) + (match[1] === '?' ? '?' : (match[1] ?? ''));
   rest += body.slice(match.index + match[0].length).replace(/^&/, '');
   rest = rest.replace(/[?&]$/, '');
   return { hash: rest ? `#${rest}` : '', token: token || null };

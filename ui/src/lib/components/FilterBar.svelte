@@ -20,18 +20,18 @@
   });
 </script>
 
-<div class="flex flex-wrap items-center gap-2 border-b border-slate-200 px-3 py-2 dark:border-slate-800">
+<div class="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
   <input
     type="search"
     bind:value={text}
-    placeholder={'method:tools/call tool:query status:denied "free text"'}
+    placeholder="method:tools/call tool:query status:denied "free text""
     aria-label="Filter frames"
     spellcheck="false"
-    class="min-w-64 flex-1 rounded border border-slate-300 bg-transparent px-2 py-1 font-mono text-sm dark:border-slate-700"
+    class="min-w-64 flex-1 rounded border border-input bg-transparent px-2 py-1 font-mono text-sm"
   />
   {#each parsed.chips as chip, i (i)}
-    <span class="chip rounded-full bg-muted px-2 py-0.5 text-xs" data-key={chip.key}
-      >{chip.key === 'text' ? `“${chip.value}”` : `${chip.key}: ${chip.value}`}</span
-    >
+    <span class="chip rounded-full bg-muted px-2 py-0.5 text-xs" data-key={chip.key}>
+      {chip.key === 'text' ? `“${chip.value}”` : `${chip.key}: ${chip.value}`}
+    </span>
   {/each}
 </div>

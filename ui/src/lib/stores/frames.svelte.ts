@@ -15,7 +15,8 @@ export function matches(frame: FrameRowDto, filter: FrameSearch): boolean {
   if (filter.status && frame.status !== filter.status) return false;
   if (filter.q) {
     // Full-text search runs in the store; for live rows, match the listing columns.
-    const haystack = `${frame.method ?? ''} ${frame.name ?? ''} ${frame.rpc_id ?? ''}`.toLowerCase();
+    const haystack =
+      `${frame.method ?? ''} ${frame.name ?? ''} ${frame.rpc_id ?? ''}`.toLowerCase();
     return filter.q
       .toLowerCase()
       .split(/\s+/)
@@ -31,7 +32,10 @@ export class FrameStore {
   hasOlder = $state(true);
   error = $state<string | null>(null);
   filter: FrameSearch = {};
+  // Lookup indexes only: `groups` is the reactive state.
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
   private index = new Map<number, RowGroup>();
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
   private ids = new Set<number>();
   private oldest: number | null = null;
 
