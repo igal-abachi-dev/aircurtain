@@ -3193,7 +3193,7 @@ key: E04-EN01-T01
 type: Sub-task
 parent: E04-EN01
 priority: High
-status: Ready
+status: Done
 sprint: 3
 component: ac-proxy
 labels: [security]
@@ -3202,6 +3202,8 @@ dependsOn: [E00-EN01-T02]
 planRefs: ["§8.6 (No redirects)", "§10 #36", "D10"]
 files: [crates/ac-proxy/src/http/mod.rs, crates/ac-proxy/src/http/client.rs, crates/ac-proxy/tests/http_client.rs]
 newDeps: ["reqwest@0.13 (default-features = false, rustls TLS feature, stream, json; check names with `cargo info reqwest@0.13`)"]
+log:
+  - "2026-12-04 Done: Added http/client.rs: build_client(ClientOpts) with Policy::none(), rustls (aws-lc-rs), 10 s connect timeout, no overall timeout, no_proxy, UA aircurtain/version. It returns Result (TLS init can fail; expect is denied). reject_redirect maps 3xx to UpstreamError::Redirect with the specified message. clippy.toml bans reqwest::Client::new/builder and ClientBuilder::new elsewhere. reqwest 0.13 features: rustls, http2, stream, json (system-proxy is off). deny.toml allows CDLA-Permissive-2.0 for webpki-root-certs. Threat row 36 updated. Tests passed for 301/302/303/307/308."
 ```
 **Do**
 1. `pub fn build_client(opts: ClientOpts) -> reqwest::Client` with:
@@ -3214,8 +3216,8 @@ newDeps: ["reqwest@0.13 (default-features = false, rustls TLS feature, stream, j
 3. Map a 3xx response to `UpstreamError::Redirect { status, location }` with the message "upstream answered <status> redirect to <location>; update the server URL (aircurtain never follows redirects)".
 
 **Acceptance criteria**
-- [ ] `client_does_not_follow_redirects` passes: server A answers `307 Location: http://127.0.0.1:<B>/mcp` and server B counts requests; B's count stays 0, and the caller gets `Redirect { status: 307 }`.
-- [ ] Update `docs/threat-model.md` row #36 with this test name.
+- [x] `client_does_not_follow_redirects` passes: server A answers `307 Location: http://127.0.0.1:<B>/mcp` and server B counts requests; B's count stays 0, and the caller gets `Redirect { status: 307 }`.
+- [x] Update `docs/threat-model.md` row #36 with this test name.
 
 **Verify**
 ```powershell

@@ -6,8 +6,15 @@ version.workspace = true
 rust-version.workspace = true
 repository.workspace = true
 
+build = "build.rs"
+
 [lib]
 name = "ac_api"
+
+[features]
+default = ["embed-ui"]
+# Embed ui/dist (or a placeholder page when it hasn't been built) into the binary.
+embed-ui = ["dep:rust-embed"]
 
 [lints]
 workspace = true
@@ -19,7 +26,10 @@ aircurtain-store = { path = "../ac-store" }
 axum = { workspace = true }
 futures = { workspace = true }
 hex = { workspace = true }
+mime_guess = { workspace = true }
 rand = { workspace = true }
+reqwest = { workspace = true }
+rust-embed = { workspace = true, optional = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 subtle = { workspace = true }

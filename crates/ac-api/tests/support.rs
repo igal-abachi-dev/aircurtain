@@ -13,9 +13,13 @@ pub struct Hub {
 }
 
 pub async fn start() -> Hub {
+    start_with(ac_api::assets::AssetSource::Embedded).await
+}
+
+pub async fn start_with(assets: ac_api::assets::AssetSource) -> Hub {
     // Port 0 is never "in use", so this binds an ephemeral port on the first try.
     let (listener, port) = bind_hub(0).unwrap();
-    let state = AppState::new(port);
+    let state = AppState::new(port).with_assets(assets);
     let (stop, stopped) = tokio::sync::oneshot::channel();
     tokio::spawn(serve(listener, router(state.clone()), async move {
         let _ = stopped.await;

@@ -28,6 +28,8 @@ allow = [
     "CC0-1.0",
     "BSL-1.0",
     "MPL-2.0",
+    # webpki-root-certs (Mozilla CA roots as data), via reqwest -> rustls-platform-verifier.
+    "CDLA-Permissive-2.0",
 ]
 
 [sources]

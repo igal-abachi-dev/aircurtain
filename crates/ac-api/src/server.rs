@@ -11,7 +11,7 @@ use axum::{Json, Router, middleware, response::IntoResponse, routing::get};
 use serde_json::json;
 use tokio::net::TcpListener;
 
-use crate::{security, ws};
+use crate::{assets, assets::AssetSource, security, ws};
 
 /// The preferred port.
 pub const DEFAULT_PORT: u16 = 6274;
@@ -81,6 +81,8 @@ pub struct AppState {
     pub token: Arc<str>,
     /// The bound port.
     pub port: u16,
+    /// Where the UI's files come from.
+    pub assets: Arc<AssetSource>,
 }
 
 impl AppState {
@@ -89,7 +91,15 @@ impl AppState {
         Self {
             token: Arc::from(security::new_token()),
             port,
+            assets: Arc::new(AssetSource::from_env()),
         }
+    }
+
+    /// Serves the UI from `assets` instead.
+    #[must_use]
+    pub fn with_assets(mut self, assets: AssetSource) -> Self {
+        self.assets = Arc::new(assets);
+        self
     }
 
     /// The URL the CLI prints and opens.
@@ -110,11 +120,12 @@ async fn health() -> impl IntoResponse {
 /// (in-band auth), then the security layers around everything.
 pub fn router(state: AppState) -> Router {
     let api = Router::new()
-        .route("/api/v1/health", get(health))
-        .route("/api/v1/stream", get(ws::stream))
+        .route("/v1/health", get(health))
+        .route("/v1/stream", get(ws::stream))
         .fallback(security::not_found);
+    let app = Router::new().nest("/api", api).fallback(assets::spa);
     // Outermost last: security headers wrap everything, including the guard's 403s.
-    api.layer(middleware::from_fn_with_state(
+    app.layer(middleware::from_fn_with_state(
         state.clone(),
         security::token_auth,
     ))

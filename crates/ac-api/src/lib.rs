@@ -18,6 +18,7 @@
     )
 )]
 
+pub mod assets;
 pub mod hub_file;
 pub mod security;
 pub mod server;

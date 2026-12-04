@@ -5,4 +5,7 @@ disallowed-methods = [
     { path = "tokio::io::stdout", reason = "stdout is the MCP channel; use ac_proxy::stdio::StdoutWriter or ac_cli::output", allow-invalid = true },
     { path = "std::process::Command::new", reason = "spawn upstream servers via ac_proxy::process::CommandResolver/ProcessTree" },
     { path = "tokio::process::Command::new", reason = "spawn upstream servers via ac_proxy::process::CommandResolver/ProcessTree", allow-invalid = true },
+    { path = "reqwest::Client::new", reason = "build HTTP clients with ac_proxy::http::client::build_client (no redirects)", allow-invalid = true },
+    { path = "reqwest::Client::builder", reason = "build HTTP clients with ac_proxy::http::client::build_client (no redirects)", allow-invalid = true },
+    { path = "reqwest::ClientBuilder::new", reason = "build HTTP clients with ac_proxy::http::client::build_client (no redirects)", allow-invalid = true },
 ]
