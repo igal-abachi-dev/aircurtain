@@ -1016,7 +1016,7 @@ key: E00-EN04-T02
 type: Sub-task
 parent: E00-EN04
 priority: Highest
-status: Backlog
+status: Done
 sprint: 0
 component: ac-testkit
 labels: [enabler, e2e]
@@ -1025,6 +1025,8 @@ dependsOn: [E00-EN04-T01]
 planRefs: ["§3.1", "§8.2", "§8.3"]
 files: ["crates/ac-testkit/src/fixture/*.rs", crates/ac-testkit/tests/fixture_modern.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: Implemented the modern era: _meta version check (-32022), server/discover, resultType/ttlMs/cacheScope, the MRTR ask tool, subscriptions/listen and notify-after. 17 fixture tests passed on Windows, clippy passed, and solo self-review (§0.6) found no issues."
 ```
 **Do**
 1. With `--era modern`:
@@ -1039,10 +1041,10 @@ newDeps: []
 4. Legacy era: `server/discover` sent **before** `initialize` returns `-32601` (this makes the era probe fall back).
 
 **Acceptance criteria**
-- [ ] `fixture_modern_discover` passes.
-- [ ] `fixture_modern_rejects_missing_meta` passes.
-- [ ] `fixture_modern_mrtr_roundtrip` passes.
-- [ ] `fixture_legacy_rejects_discover_before_initialize` passes.
+- [x] `fixture_modern_discover` passes.
+- [x] `fixture_modern_rejects_missing_meta` passes.
+- [x] `fixture_modern_mrtr_roundtrip` passes.
+- [x] `fixture_legacy_rejects_discover_before_initialize` passes.
 
 **Verify**
 ```powershell
