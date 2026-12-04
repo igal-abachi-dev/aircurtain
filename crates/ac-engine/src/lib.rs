@@ -27,6 +27,7 @@ pub mod interceptor;
 pub mod lock;
 pub mod pipeline;
 pub mod policy;
+pub mod secrets;
 pub mod telemetry;
 pub mod verdict;
 

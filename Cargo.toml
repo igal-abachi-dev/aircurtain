@@ -32,6 +32,10 @@ dunce = "1"
 rand = "0.9"
 indexmap = "2"
 futures = { version = "0.3", default-features = false, features = ["std"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
+crossbeam-channel = "0.5"
+regex = "1"
+directories = "6"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

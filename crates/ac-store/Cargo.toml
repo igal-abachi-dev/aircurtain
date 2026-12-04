@@ -9,5 +9,24 @@ repository.workspace = true
 [lib]
 name = "ac_store"
 
+[dependencies]
+aircurtain-engine = { path = "../ac-engine" }
+aircurtain-proto = { path = "../ac-proto" }
+bytes = { workspace = true }
+http = { workspace = true }
+crossbeam-channel = { workspace = true }
+directories = { workspace = true }
+regex = { workspace = true }
+rusqlite = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["sync"] }
+ulid = { workspace = true }
+
+[dev-dependencies]
+escargot = { workspace = true }
+tempfile = { workspace = true }
+
 [lints]
 workspace = true
