@@ -1,6 +1,7 @@
 //! Request handling for both protocol eras.
 
 use std::{
+    collections::HashSet,
     future::Future,
     pin::Pin,
     sync::{Arc, Mutex, PoisonError},
@@ -21,6 +22,16 @@ const PARSE_ERROR: i64 = -32700;
 const METHOD_NOT_FOUND: i64 = -32601;
 const INVALID_PARAMS: i64 = -32602;
 const NOT_INITIALIZED: i64 = -32002;
+const UNSUPPORTED_PROTOCOL_VERSION: i64 = -32022;
+
+/// The only modern protocol version.
+const MODERN_VERSION: &str = "2026-07-28";
+/// `_meta` key carrying the protocol version on every modern request.
+const META_PROTOCOL_VERSION: &str = "io.modelcontextprotocol/protocolVersion";
+/// `_meta` key tagging notifications that belong to a `subscriptions/listen` stream.
+const META_SUBSCRIPTION_ID: &str = "io.modelcontextprotocol/subscriptionId";
+/// `ttlMs` on modern list and discover results.
+const TTL_MS: u64 = 60_000;
 
 /// What the reader loop should do after dispatching one line.
 pub(crate) enum Dispatch {
@@ -33,6 +44,16 @@ pub(crate) enum Dispatch {
 #[derive(Default)]
 struct State {
     initialized: bool,
+    /// `tools/call` requests seen so far (for `notify-after`).
+    calls: u64,
+    /// A `list_changed` notification is due after the current reply.
+    list_changed_due: bool,
+    /// Counter for minted MRTR `requestState` values.
+    next_request_state: u64,
+    /// Issued, not yet consumed `requestState` values.
+    request_states: HashSet<String>,
+    /// Ids of open `subscriptions/listen` requests (their subscription ids).
+    listens: Vec<Value>,
 }
 
 /// The fixture server state.
@@ -50,6 +71,8 @@ enum Reply {
     Error(i64, String, Option<Value>),
     /// Slow work whose reply is produced later.
     Deferred(Pin<Box<dyn Future<Output = Reply> + Send + 'static>>),
+    /// No reply (a long-lived `subscriptions/listen` request).
+    Silent,
 }
 
 impl Server {
@@ -100,18 +123,47 @@ impl Server {
             self.notification(method, &params);
             return Dispatch::Done;
         };
-        match self.request(method, &params) {
+        let reply = match self.era {
+            Era::Legacy => self.legacy_request(method, &params),
+            Era::Modern => self.modern_request(method, &id, &params),
+        };
+        match reply {
             Reply::Deferred(future) => {
                 let server = Arc::clone(self);
                 Dispatch::Spawn(Box::pin(async move {
                     let reply = future.await;
                     server.answer(&id, reply);
+                    server.flush_list_changed();
                 }))
             }
             reply => {
                 self.answer(&id, reply);
+                self.flush_list_changed();
                 Dispatch::Done
             }
+        }
+    }
+
+    /// Sends `notifications/tools/list_changed` if `notify-after` made one due: once per
+    /// open listen stream (tagged with its subscription id), or untagged when none is open.
+    fn flush_list_changed(&self) {
+        let listens = {
+            let mut state = self.state();
+            if !std::mem::take(&mut state.list_changed_due) {
+                return;
+            }
+            state.listens.clone()
+        };
+        if listens.is_empty() || self.era == Era::Legacy {
+            self.send(json!({"jsonrpc": "2.0", "method": "notifications/tools/list_changed"}));
+            return;
+        }
+        for subscription in listens {
+            self.send(json!({
+                "jsonrpc": "2.0",
+                "method": "notifications/tools/list_changed",
+                "params": {"_meta": {META_SUBSCRIPTION_ID: subscription}},
+            }));
         }
     }
 
@@ -126,6 +178,7 @@ impl Server {
             Reply::Deferred(_) => {
                 self.send(error_frame(id, -32603, "nested deferred reply", None));
             }
+            Reply::Silent => {}
         }
     }
 
@@ -142,46 +195,132 @@ impl Server {
         }
     }
 
-    fn request(&self, method: &str, params: &Value) -> Reply {
-        if self.era == Era::Modern {
-            return Reply::Error(METHOD_NOT_FOUND, "modern era not served yet".into(), None);
-        }
+    /// Legacy era: `initialize` first; `server/discover` is unknown (so an era probe falls
+    /// back to `initialize`).
+    fn legacy_request(&self, method: &str, params: &Value) -> Reply {
         if method == "initialize" {
             return self.initialize(params);
         }
-        let known = matches!(
-            method,
-            "ping"
-                | "tools/list"
-                | "tools/call"
-                | "prompts/list"
-                | "prompts/get"
-                | "resources/list"
-                | "resources/read"
-        );
-        if !known {
-            return Reply::Error(
-                METHOD_NOT_FOUND,
-                format!("method not found: {method}"),
-                None,
-            );
+        if method != "ping" && !is_common(method) {
+            return not_found(method);
         }
         if method != "ping" && !self.state().initialized {
             return Reply::Error(NOT_INITIALIZED, "not initialized".into(), None);
         }
+        if method == "ping" {
+            return Reply::Result(json!({}));
+        }
+        self.common(method, params)
+    }
+
+    /// Modern era (2026-07-28): no handshake, `_meta` version on every request, and
+    /// `resultType` on every result.
+    fn modern_request(&self, method: &str, id: &Value, params: &Value) -> Reply {
+        let version = params
+            .pointer("/_meta")
+            .and_then(|meta| meta.get(META_PROTOCOL_VERSION))
+            .and_then(Value::as_str);
+        if version != Some(MODERN_VERSION) {
+            return Reply::Error(
+                UNSUPPORTED_PROTOCOL_VERSION,
+                "UnsupportedProtocolVersion".into(),
+                Some(json!({"supported": [MODERN_VERSION]})),
+            );
+        }
+        let reply = match method {
+            "server/discover" => Reply::Result(json!({
+                "supportedVersions": [MODERN_VERSION],
+                "capabilities": capabilities(),
+                "serverInfo": server_info(),
+                "instructions": "fixture server",
+            })),
+            "subscriptions/listen" => {
+                self.state().listens.push(id.clone());
+                self.send(json!({
+                    "jsonrpc": "2.0",
+                    "method": "notifications/subscriptions/acknowledged",
+                    "params": {"_meta": {META_SUBSCRIPTION_ID: id}},
+                }));
+                return Reply::Silent;
+            }
+            "tools/call" if params.get("name").and_then(Value::as_str) == Some("ask") => {
+                self.ask(params)
+            }
+            method if is_common(method) => self.common(method, params),
+            _ => return not_found(method),
+        };
+        let cacheable = method.ends_with("/list") || method == "server/discover";
+        modern_result(reply, cacheable)
+    }
+
+    /// Methods served identically in both eras.
+    fn common(&self, method: &str, params: &Value) -> Reply {
         match method {
-            "ping" => Reply::Result(json!({})),
             "tools/list" => self.tools_list(params),
             "tools/call" => self.tools_call(params),
             "prompts/list" => Reply::Result(json!({"prompts": [greet_prompt()]})),
             "prompts/get" => prompts_get(params),
             "resources/list" => Reply::Result(json!({"resources": [readme_resource()]})),
             "resources/read" => resources_read(params),
-            _ => Reply::Error(
-                METHOD_NOT_FOUND,
-                format!("method not found: {method}"),
-                None,
-            ),
+            _ => not_found(method),
+        }
+    }
+
+    /// The MRTR `ask` tool: the first call asks for a name; a retry carrying the answer
+    /// and the same `requestState` greets.
+    fn ask(&self, params: &Value) -> Reply {
+        self.count_call();
+        let Some(responses) = params.get("inputResponses") else {
+            let request_state = {
+                let mut state = self.state();
+                state.next_request_state += 1;
+                let request_state = format!("rs-{}", state.next_request_state);
+                state.request_states.insert(request_state.clone());
+                request_state
+            };
+            return Reply::Result(json!({
+                "resultType": "input_required",
+                "inputRequests": {
+                    "name": {
+                        "method": "elicitation/create",
+                        "params": {
+                            "mode": "form",
+                            "message": "Your name?",
+                            "requestedSchema": {
+                                "type": "object",
+                                "properties": {"name": {"type": "string"}},
+                                "required": ["name"],
+                            },
+                        },
+                    },
+                },
+                "requestState": request_state,
+            }));
+        };
+        let issued = params
+            .get("requestState")
+            .and_then(Value::as_str)
+            .is_some_and(|rs| self.state().request_states.remove(rs));
+        if !issued {
+            return Reply::Error(INVALID_PARAMS, "unknown requestState".into(), None);
+        }
+        let answer = responses.get("name");
+        let name = answer
+            .and_then(|a| a.pointer("/content/name"))
+            .or(answer)
+            .and_then(Value::as_str);
+        match name {
+            Some(name) => Reply::Result(text_result(&format!("hello {name}"))),
+            None => Reply::Error(INVALID_PARAMS, "inputResponses.name missing".into(), None),
+        }
+    }
+
+    /// Counts a `tools/call`; marks a `list_changed` notification due after `notify-after`.
+    fn count_call(&self) {
+        let mut state = self.state();
+        state.calls += 1;
+        if self.behaviours.notify_after == Some(state.calls) {
+            state.list_changed_due = true;
         }
     }
 
@@ -200,7 +339,7 @@ impl Server {
     }
 
     fn tools(&self) -> Vec<Value> {
-        vec![
+        let mut tools = vec![
             tool(
                 "echo",
                 "Echo the text back",
@@ -220,7 +359,11 @@ impl Server {
                 &["ms"],
             ),
             tool("fail", "Always fails", json!({}), &[]),
-        ]
+        ];
+        if self.era == Era::Modern {
+            tools.push(tool("ask", "Ask for a name (MRTR)", json!({}), &[]));
+        }
+        tools
     }
 
     fn tools_list(&self, params: &Value) -> Reply {
@@ -254,6 +397,7 @@ impl Server {
             .get("arguments")
             .cloned()
             .unwrap_or_else(|| json!({}));
+        self.count_call();
         if self.behaviours.crash_on.as_deref() == Some(name) {
             log!("ac-fixture: crash-on={name}");
             std::process::exit(3);
@@ -296,6 +440,43 @@ impl Server {
             })),
             other => Reply::Error(INVALID_PARAMS, format!("unknown tool: {other}"), None),
         }
+    }
+}
+
+fn is_common(method: &str) -> bool {
+    matches!(
+        method,
+        "tools/list"
+            | "tools/call"
+            | "prompts/list"
+            | "prompts/get"
+            | "resources/list"
+            | "resources/read"
+    )
+}
+
+fn not_found(method: &str) -> Reply {
+    Reply::Error(METHOD_NOT_FOUND, format!("method not found: {method}"), None)
+}
+
+/// Adds `resultType: "complete"` (unless set) and, for cacheable results, `ttlMs` and
+/// `cacheScope`.
+fn modern_result(reply: Reply, cacheable: bool) -> Reply {
+    match reply {
+        Reply::Result(Value::Object(mut result)) => {
+            result
+                .entry("resultType")
+                .or_insert_with(|| json!("complete"));
+            if cacheable {
+                result.insert("ttlMs".into(), json!(TTL_MS));
+                result.insert("cacheScope".into(), json!("public"));
+            }
+            Reply::Result(Value::Object(result))
+        }
+        Reply::Deferred(future) => {
+            Reply::Deferred(Box::pin(async move { modern_result(future.await, cacheable) }))
+        }
+        other => other,
     }
 }
 

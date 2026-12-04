@@ -19,6 +19,8 @@ pub(crate) struct Behaviours {
     pub spawn_grandchild: bool,
     /// `ignore-eof`: keep running after stdin reaches EOF.
     pub ignore_eof: bool,
+    /// `notify-after=N`: send `notifications/tools/list_changed` after N `tools/call`s.
+    pub notify_after: Option<u64>,
 }
 
 /// A behaviour switch that couldn't be parsed.
@@ -48,6 +50,7 @@ impl Behaviours {
                 ("stderr-noise", None) => out.stderr_noise = true,
                 ("spawn-grandchild", None) => out.spawn_grandchild = true,
                 ("ignore-eof", None) => out.ignore_eof = true,
+                ("notify-after", Some(calls)) => out.notify_after = Some(number(name, calls)?),
                 _ => {
                     return Err(BehaviourError(format!(
                         "unknown or malformed behaviour {item:?}"
