@@ -23,6 +23,13 @@ pub(crate) struct Behaviours {
     pub notify_after: Option<u64>,
     /// `count-lists`: log `LIST_COUNT=<n>` to stderr after each `*/list` request.
     pub count_lists: bool,
+    /// `sse-replies` (HTTP, legacy): answer POSTs as SSE, with a progress notification
+    /// before the result when the request has a progress token.
+    pub sse_replies: bool,
+    /// `server-ping` (HTTP, legacy): send a `ping` request on each GET stream.
+    pub server_ping: bool,
+    /// `redirect=STATUS` (HTTP): answer every POST with STATUS and a `Location`.
+    pub redirect: Option<u16>,
 }
 
 /// A behaviour switch that couldn't be parsed.
@@ -53,6 +60,9 @@ impl Behaviours {
                 ("spawn-grandchild", None) => out.spawn_grandchild = true,
                 ("ignore-eof", None) => out.ignore_eof = true,
                 ("count-lists", None) => out.count_lists = true,
+                ("sse-replies", None) => out.sse_replies = true,
+                ("server-ping", None) => out.server_ping = true,
+                ("redirect", Some(status)) => out.redirect = Some(number(name, status)?),
                 ("notify-after", Some(calls)) => out.notify_after = Some(number(name, calls)?),
                 _ => {
                     return Err(BehaviourError(format!(

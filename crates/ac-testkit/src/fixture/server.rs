@@ -33,6 +33,18 @@ const META_SUBSCRIPTION_ID: &str = "io.modelcontextprotocol/subscriptionId";
 /// `ttlMs` on modern list and discover results.
 const TTL_MS: u64 = 60_000;
 
+/// The outcome of [`Server::handle`].
+pub(crate) enum Handled {
+    /// A notification or a response: nothing to answer.
+    Ignored,
+    /// The reply frame.
+    Now(Value),
+    /// Slow work; the future yields the reply frame.
+    Later(Pin<Box<dyn Future<Output = Value> + Send + 'static>>),
+    /// A `subscriptions/listen` request: no reply, the stream stays open.
+    Listen,
+}
+
 /// What the reader loop should do after dispatching one line.
 pub(crate) enum Dispatch {
     /// The line was handled inline.
@@ -65,6 +77,8 @@ pub(crate) struct Server {
     behaviours: Behaviours,
     out: mpsc::Sender<Out>,
     state: Mutex<State>,
+    /// Served over HTTP (adds the `locate` tool, which mirrors a header).
+    http: bool,
 }
 
 /// A handler's answer: a result or a JSON-RPC error.
@@ -83,6 +97,7 @@ impl Server {
         page_size: usize,
         behaviours: Behaviours,
         out: mpsc::Sender<Out>,
+        http: bool,
     ) -> Self {
         Self {
             era,
@@ -90,7 +105,16 @@ impl Server {
             behaviours,
             out,
             state: Mutex::new(State::default()),
+            http,
         }
+    }
+
+    /// The `inputSchema` of tool `name`.
+    pub(crate) fn tool_schema(&self, name: &str) -> Option<Value> {
+        self.tools()
+            .into_iter()
+            .find(|tool| tool.get("name").and_then(Value::as_str) == Some(name))
+            .and_then(|tool| tool.get("inputSchema").cloned())
     }
 
     fn state(&self) -> std::sync::MutexGuard<'_, State> {
@@ -116,14 +140,39 @@ impl Server {
                 return Dispatch::Done;
             }
         };
+        match self.handle(&message) {
+            Handled::Ignored | Handled::Listen => Dispatch::Done,
+            Handled::Now(frame) => {
+                self.send(frame);
+                self.flush_list_changed();
+                Dispatch::Done
+            }
+            Handled::Later(future) => {
+                let server = Arc::clone(self);
+                Dispatch::Spawn(Box::pin(async move {
+                    let frame = future.await;
+                    server.send(frame);
+                    server.flush_list_changed();
+                }))
+            }
+        }
+    }
+
+    /// Handles one parsed message and returns its reply frame (if any). Out-of-band
+    /// frames (listen acknowledgements) still go to the output channel; the caller sends
+    /// the reply, then calls [`Self::flush_list_changed`].
+    pub(crate) fn handle(self: &Arc<Self>, message: &Value) -> Handled {
         let Some(method) = message.get("method").and_then(Value::as_str) else {
             // A response to something we asked, or garbage: nothing to answer.
-            return Dispatch::Done;
+            if let Some(id) = message.get("id") {
+                log!("PONG={id}");
+            }
+            return Handled::Ignored;
         };
         let params = message.get("params").cloned().unwrap_or(Value::Null);
         let Some(id) = message.get("id").cloned() else {
             self.notification(method, &params);
-            return Dispatch::Done;
+            return Handled::Ignored;
         };
         let reply = match self.era {
             Era::Legacy => self.legacy_request(method, &params),
@@ -138,25 +187,23 @@ impl Server {
             log!("LIST_COUNT={count}");
         }
         match reply {
-            Reply::Deferred(future) => {
-                let server = Arc::clone(self);
-                Dispatch::Spawn(Box::pin(async move {
-                    let reply = future.await;
-                    server.answer(&id, reply);
-                    server.flush_list_changed();
-                }))
-            }
-            reply => {
-                self.answer(&id, reply);
-                self.flush_list_changed();
-                Dispatch::Done
-            }
+            Reply::Deferred(future) => Handled::Later(Box::pin(async move {
+                let reply = future.await;
+                reply_frame(&id, reply)
+            })),
+            Reply::Silent => Handled::Listen,
+            reply => Handled::Now(reply_frame(&id, reply)),
         }
+    }
+
+    /// Forgets a closed `subscriptions/listen` stream.
+    pub(crate) fn end_listen(&self, id: &Value) {
+        self.state().listens.retain(|listen| listen != id);
     }
 
     /// Sends `notifications/tools/list_changed` if `notify-after` made one due: once per
     /// open listen stream (tagged with its subscription id), or untagged when none is open.
-    fn flush_list_changed(&self) {
+    pub(crate) fn flush_list_changed(&self) {
         let listens = {
             let mut state = self.state();
             if !std::mem::take(&mut state.list_changed_due) {
@@ -177,22 +224,7 @@ impl Server {
         }
     }
 
-    fn answer(&self, id: &Value, reply: Reply) {
-        match reply {
-            Reply::Result(result) => {
-                self.send(json!({"jsonrpc": "2.0", "id": id, "result": result}));
-            }
-            Reply::Error(code, message, data) => {
-                self.send(error_frame(id, code, &message, data));
-            }
-            Reply::Deferred(_) => {
-                self.send(error_frame(id, -32603, "nested deferred reply", None));
-            }
-            Reply::Silent => {}
-        }
-    }
-
-    fn send(&self, frame: Value) {
+    pub(crate) fn send(&self, frame: Value) {
         if self.out.try_send(Out(frame)).is_err() {
             log!("ac-fixture: output queue full or closed; frame dropped");
         }
@@ -372,6 +404,17 @@ impl Server {
         ];
         if self.era == Era::Modern {
             tools.push(tool("ask", "Ask for a name (MRTR)", json!({}), &[]));
+            if self.http {
+                tools.push(tool(
+                    "locate",
+                    "Find something in a region (mirrors Mcp-Param-Region)",
+                    json!({
+                        "region": {"type": "string", "x-mcp-header": "Region"},
+                        "query": {"type": "string"},
+                    }),
+                    &["region"],
+                ));
+            }
         }
         tools
     }
@@ -444,6 +487,10 @@ impl Server {
                     Reply::Result(text_result("done"))
                 }))
             }
+            "locate" => match args.get("region").and_then(Value::as_str) {
+                Some(region) => Reply::Result(text_result(&format!("found in {region}"))),
+                None => Reply::Error(INVALID_PARAMS, "locate needs region".into(), None),
+            },
             "fail" => Reply::Result(json!({
                 "content": [{"type": "text", "text": "tool failed"}],
                 "isError": true,
@@ -496,7 +543,17 @@ fn modern_result(reply: Reply, cacheable: bool) -> Reply {
     }
 }
 
-fn error_frame(id: &Value, code: i64, message: &str, data: Option<Value>) -> Value {
+fn reply_frame(id: &Value, reply: Reply) -> Value {
+    match reply {
+        Reply::Result(result) => json!({"jsonrpc": "2.0", "id": id, "result": result}),
+        Reply::Error(code, message, data) => error_frame(id, code, &message, data),
+        Reply::Deferred(_) | Reply::Silent => {
+            error_frame(id, -32603, "nested deferred reply", None)
+        }
+    }
+}
+
+pub(crate) fn error_frame(id: &Value, code: i64, message: &str, data: Option<Value>) -> Value {
     let mut error = json!({"code": code, "message": message});
     if let (Some(data), Some(object)) = (data, error.as_object_mut()) {
         object.insert("data".into(), data);

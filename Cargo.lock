@@ -136,8 +136,11 @@ dependencies = [
 name = "aircurtain-testkit"
 version = "0.0.1"
 dependencies = [
+ "axum",
+ "base64 0.22.1",
  "clap",
  "escargot",
+ "futures",
  "serde_json",
  "thiserror",
  "tokio",

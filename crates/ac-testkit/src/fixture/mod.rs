@@ -14,6 +14,7 @@ macro_rules! log {
 }
 
 mod behaviour;
+mod http;
 mod io;
 mod server;
 
@@ -39,6 +40,8 @@ pub(crate) enum Era {
 pub(crate) enum Transport {
     /// Newline-delimited JSON over stdin/stdout.
     Stdio,
+    /// Streamable HTTP on `127.0.0.1:<port>/mcp` (runs until stdin closes).
+    Http,
 }
 
 /// Command-line arguments.
@@ -51,6 +54,9 @@ pub(crate) struct Args {
     /// Transport.
     #[arg(long, value_enum, default_value = "stdio")]
     transport: Transport,
+    /// HTTP port (0 = random); the bound port is logged as `LISTENING=<port>`.
+    #[arg(long, default_value_t = 0)]
+    port: u16,
     /// Items per `tools/list` page; 0 disables pagination.
     #[arg(long, default_value_t = 0)]
     page_size: usize,
@@ -97,6 +103,9 @@ async fn run(args: Args) -> ExitCode {
     if behaviours.spawn_grandchild {
         behaviour::spawn_grandchild();
     }
+    if args.transport == Transport::Http {
+        return http::serve(args.era, args.page_size, behaviours, args.port).await;
+    }
 
     let (tx, rx) = mpsc::channel::<io::Out>(256);
     let writer = tokio::spawn(io::write_loop(rx, behaviours.clone()));
@@ -105,6 +114,7 @@ async fn run(args: Args) -> ExitCode {
         args.page_size,
         behaviours.clone(),
         tx,
+        false,
     ));
     let mut tasks = JoinSet::new();
 

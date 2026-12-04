@@ -18,8 +18,11 @@ path = "src/bin/ac-fixture.rs"
 workspace = true
 
 [dependencies]
+axum = { workspace = true }
+base64 = { workspace = true }
 clap = { workspace = true }
+futures = { workspace = true }
 escargot = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
-tokio = { workspace = true, features = ["rt", "macros", "io-util", "io-std", "time", "sync", "process"] }
+tokio = { workspace = true, features = ["rt", "macros", "io-util", "io-std", "time", "sync", "process", "net"] }

@@ -2,17 +2,39 @@
 
 Inspect, secure, and test Model Context Protocol traffic with one local proxy. **aircurtain** sits between an MCP host and its servers so you can see what happened, control what goes through, and test whether a change is ready to ship.
 
-> **Project status:** This README describes the v1 release. The current checkout is pre-alpha and contains the workspace and foundation experiments. The product installation and CLI examples below describe the planned release workflows.
-
 | Capability | What you can do |
 | --- | --- |
 | **RPC Optics** | Follow live requests and responses, inspect each frame, compare payloads, edit and replay calls, record mocks, and export traces. |
 | **Security Gateway** | Pin server catalogs, control tool access, lock parameters, apply CEL rules, and approve sensitive calls locally. |
 | **Chaos Harness** | Lint tool schemas, test server behavior under reproducible faults, measure model routing reliability, and enforce CI thresholds. |
 
-## Get started
+## Project status
 
-Windows 10 and 11 are the primary platforms, with Linux and macOS support. A release uses a single `aircurtain` executable with the browser UI embedded. Install the signed Windows release through winget or Scoop, download a platform binary from GitHub Releases, or use one of the package commands below.
+> **Pre-alpha: nothing is installable yet.** The `aircurtain` command, the browser UI, and the install commands in the sections from [Get started](#get-started-planned) to [Test a server or model in CI](#test-a-server-or-model-in-ci) describe the planned release. They don't work yet.
+
+What exists today is the tested core that the first release is built on:
+
+| Crate | State | What works today |
+| --- | --- | --- |
+| `ac-proto` | Done | The MCP wire model for both protocol eras: frames, strict JSON, NDJSON and SSE codecs, HTTP header encoding, error builders, and fuzz targets. |
+| `ac-engine` | Done | The filtering pipeline (immutable floor, then policy, then callouts), the basic floor guards, and the server catalog with cold-start refresh. |
+| `ac-store` | Done | The local SQLite trace store (WAL): a single batching writer, a reader pool, full-text search, secret redaction, retention, and a cross-process tail. |
+| `ac-proxy` | Stdio done, HTTP in progress | Stdio sessions in both eras: the Windows process tree (Job Object, no console windows, no orphans), request-ID multiplexing, cancellation and crash handling, live and sandbox replay, and a per-process control endpoint. The outbound HTTP client never follows redirects. The Streamable HTTP transports are in progress. |
+| `ac-api` | In progress | The UI hub server: port fallback, `hub.json` discovery, DNS-rebinding, CSRF and clickjacking defenses, token authentication, and the embedded single-page app. The REST and WebSocket endpoints are next. |
+| `ac-testkit` | Done | `ac-fixture`, an independent MCP test server for both eras, plus recorded golden traces. |
+
+The CLI (`ac-cli`), the browser UI (`ui/`), the lockfile and policy engine, and the benchmark harness haven't started. [backlog.md](backlog.md) tracks every task with its acceptance tests.
+
+| Release | Planned content |
+| --- | --- |
+| v0.1-preview | Transparent proxy, the RPC Optics inspector, and `install` for five hosts, shipped as an unsigned Windows preview |
+| v0.2-gateway | Lockfile, policy engine, sanitizer, approval holds, and `proxy` mode |
+| v0.3-harness | Linter, `bench chaos`, `bench llm`, and a GitHub Action |
+| v1.0 | Hardening, signed packages, and documentation |
+
+## Get started (planned)
+
+Windows 10 and 11 are the primary platforms, with Linux and macOS support. A release will be a single `aircurtain` executable with the browser UI embedded. It will be available as a signed Windows release through winget or Scoop, as platform binaries on GitHub Releases, and through the package commands below.
 
 ```powershell
 npx aircurtain --help
@@ -135,13 +157,16 @@ See the [architecture overview](docs/architecture.md) and [implementation plan](
 
 ## Build and contribute
 
-Use the Rust toolchain pinned in [rust-toolchain.toml](rust-toolchain.toml). The following commands run against this checkout.
+Use the Rust toolchain pinned in [rust-toolchain.toml](rust-toolchain.toml). These commands work on this checkout today.
 
 ```powershell
 cargo build --workspace
+cargo nextest run --workspace
 cargo xtask backlog check
 cargo xtask ci
 ```
+
+The build needs no Node toolchain: without a built `ui/dist`, the hub embeds a placeholder page.
 
 `cargo xtask ci` uses `cargo-nextest` and `cargo-deny`. The `windows` and `linux` jobs must be required checks under branch protection. macOS CI is non-blocking.
 
