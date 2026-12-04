@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "user-demo": { "type": "stdio", "command": "node", "args": ["user.mjs"] }
+  },
+  "projects": {
+    "C:/workspace/sample": {
+      "mcpServers": {
+        "local-demo": { "type": "stdio", "command": "node", "args": ["local.mjs"] }
+      }
+    }
+  }
+}

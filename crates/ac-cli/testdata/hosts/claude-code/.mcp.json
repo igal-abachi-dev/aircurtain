@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "demo": { "type": "stdio", "command": "node", "args": ["demo.mjs", "${DEMO_DIRECTORY:-workspace}"] }
+  }
+}

@@ -1,0 +1,13 @@
+[package]
+name = "aircurtain-store"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lib]
+name = "ac_store"
+
+[lints]
+workspace = true

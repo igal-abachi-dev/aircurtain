@@ -1,0 +1,13 @@
+{
+  "inputs": [
+    { "id": "directory", "type": "promptString", "description": "Local demo directory" },
+  ],
+  "servers": {
+    // Local documentation server.
+    "demo": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["${input:directory}"],
+    },
+  },
+}

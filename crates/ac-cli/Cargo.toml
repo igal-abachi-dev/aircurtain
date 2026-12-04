@@ -1,0 +1,17 @@
+[package]
+name = "aircurtain"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lib]
+name = "ac_cli"
+
+[[bin]]
+name = "aircurtain"
+path = "src/main.rs"
+
+[lints]
+workspace = true

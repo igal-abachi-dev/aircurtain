@@ -1,0 +1,4 @@
+# Codex fixture
+[mcp_servers.demo]
+command = "node" # Keep the command comment.
+args = ["demo.mjs", "workspace"]
