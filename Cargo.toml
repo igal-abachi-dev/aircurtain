@@ -18,6 +18,12 @@ serde_json = { version = "1", features = ["preserve_order", "raw_value"] }
 tokio = { version = "1.54" }
 thiserror = "2"
 escargot = "1"
+bytes = "1"
+http = "1"
+tokio-util = { version = "0.7.20", features = ["codec"] }
+base64 = "0.22"
+smallvec = "1"
+proptest = "1"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

@@ -288,12 +288,14 @@ fixVersion: v0.0-foundations
 sprint: 0
 dependsOn: []
 planRefs: ["§19 Phase 0", "§5", "§6", "§17", "§18.1"]
+log:
+  - "2026-12-04 Backlog: Exit criterion 3 holds: the fixture speaks both eras and ScriptedHost drives it. Remaining items are the hosted CI run, the human EN03 tasks, the E00-EN02-T01/T06 host checks and the E00-EN04-T04 recordings."
 ```
 **Goal:** a compiling workspace with lints, CI (Windows and Linux required), license tooling, the backlog tool, every Phase 0 spike answered as an ADR, and a fixture MCP server that speaks both protocol eras.
 **Exit criteria**
 - [ ] CI is green on Windows and Linux (macOS runs non-blocking).
 - [ ] ADR-0001…ADR-0008 are committed in `docs/adr/` with decisions.
-- [ ] `ac-fixture` speaks legacy and modern MCP over stdio; `ScriptedHost` drives it.
+- [x] `ac-fixture` speaks legacy and modern MCP over stdio; `ScriptedHost` drives it.
 - [ ] `cargo xtask backlog check` passes on this file.
 
 #### E00-EN01 · Repository & workspace scaffold
@@ -944,13 +946,16 @@ key: E00-EN04
 type: Enabler
 parent: E00
 priority: Highest
-status: Ready
+status: Blocked
+blockedReason: "E00-EN04-T04 needs real-server golden traces recorded by the owner (npx)."
 points: 13
 labels: [enabler]
+log:
+  - "2026-12-04 Blocked: T01, T02, T03 and T05 are Done. ac-fixture speaks both eras and ScriptedHost drives it. T04 awaits the owner's npx recording."
 ```
 The fixture server is an **independent oracle**: it uses `serde_json` directly, not `ac-proto`, so bugs in our protocol code can't hide behind the same bugs in the test server.
 **Acceptance criteria**
-- [ ] `ac-fixture` serves legacy and modern MCP over stdio, and `ScriptedHost` can drive it from tests.
+- [x] `ac-fixture` serves legacy and modern MCP over stdio, and `ScriptedHost` can drive it from tests.
 
 ##### E00-EN04-T01 · `ac-fixture`: legacy-era stdio server
 ```yaml
@@ -1132,7 +1137,7 @@ key: E00-EN04-T05
 type: Sub-task
 parent: E00-EN04
 priority: Medium
-status: Ready
+status: Done
 sprint: 0
 component: docs
 labels: [docs, security]
@@ -1141,14 +1146,16 @@ dependsOn: [E00-EN01-T06]
 planRefs: ["§10"]
 files: [docs/threat-model.md]
 newDeps: []
+log:
+  - "2026-12-04 Done: Wrote docs/threat-model.md with the adversaries, trust boundaries B1-B5 and all 36 checklist rows. Each in-scope row names its test-owning backlog key, derived from backlog planRefs and the guard owners. Solo self-review (§0.6) passed."
 ```
 **Do**
 1. Copy the adversaries, trust boundaries and the 36-row checklist from plan §10.
 2. Add a column `Test(s)`, holding the exact test names that will prove each row. Fill it as rows get implemented; leave `TBD (<backlog key>)` for now.
 
 **Acceptance criteria**
-- [ ] All 36 rows are present.
-- [ ] Each row names the backlog key expected to deliver its test.
+- [x] All 36 rows are present.
+- [x] Each row names the backlog key expected to deliver its test.
 
 ### E01 · Wire protocol core (`ac-proto`)
 ```yaml
@@ -3095,7 +3102,7 @@ key: E04-EN01-T02
 type: Sub-task
 parent: E04-EN01
 priority: High
-status: Backlog
+status: Ready
 sprint: 3
 component: ac-testkit
 labels: [e2e]
@@ -5148,7 +5155,7 @@ key: E09-EN01-T03
 type: Sub-task
 parent: E09-EN01
 priority: Highest
-status: Backlog
+status: Ready
 sprint: 4
 component: ac-testkit
 labels: [security, e2e]
