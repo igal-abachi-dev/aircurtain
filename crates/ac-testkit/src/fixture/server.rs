@@ -456,7 +456,11 @@ fn is_common(method: &str) -> bool {
 }
 
 fn not_found(method: &str) -> Reply {
-    Reply::Error(METHOD_NOT_FOUND, format!("method not found: {method}"), None)
+    Reply::Error(
+        METHOD_NOT_FOUND,
+        format!("method not found: {method}"),
+        None,
+    )
 }
 
 /// Adds `resultType: "complete"` (unless set) and, for cacheable results, `ttlMs` and
@@ -474,7 +478,9 @@ fn modern_result(reply: Reply, cacheable: bool) -> Reply {
             Reply::Result(Value::Object(result))
         }
         Reply::Deferred(future) => {
-            Reply::Deferred(Box::pin(async move { modern_result(future.await, cacheable) }))
+            Reply::Deferred(Box::pin(
+                async move { modern_result(future.await, cacheable) },
+            ))
         }
         other => other,
     }

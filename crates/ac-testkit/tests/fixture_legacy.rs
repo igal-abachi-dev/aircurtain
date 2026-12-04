@@ -1,76 +1,17 @@
 //! Legacy-era (`initialize`-based) behaviour of `ac-fixture` over stdio.
 #![allow(clippy::disallowed_methods)] // tests spawn the fixture directly
 
+mod support;
+
 use std::{
-    io::Write,
-    process::{Command, Output, Stdio},
+    process::{Command, Stdio},
     sync::mpsc,
     thread,
     time::Duration,
 };
 
 use serde_json::{Value, json};
-
-/// Runs the fixture with `args`, writes `input` lines to stdin, closes stdin and
-/// collects the output (failing the test after 20 s).
-fn run_fixture(args: &[&str], input: &[Value]) -> Output {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_ac-fixture"))
-        .args(args)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("spawn ac-fixture");
-    let mut stdin = child.stdin.take().expect("stdin");
-    for line in input {
-        let mut bytes = serde_json::to_vec(line).expect("serialize");
-        bytes.push(b'\n');
-        stdin.write_all(&bytes).expect("write stdin");
-    }
-    drop(stdin);
-    let (tx, rx) = mpsc::channel();
-    thread::spawn(move || {
-        let _ = tx.send(child.wait_with_output());
-    });
-    rx.recv_timeout(Duration::from_secs(20))
-        .expect("fixture did not exit within 20 s")
-        .expect("wait for fixture")
-}
-
-fn stdout_frames(output: &Output) -> Vec<Value> {
-    String::from_utf8(output.stdout.clone())
-        .expect("stdout is UTF-8")
-        .lines()
-        .map(|line| serde_json::from_str(line).expect("stdout line is JSON"))
-        .collect()
-}
-
-fn response(frames: &[Value], id: i64) -> &Value {
-    frames
-        .iter()
-        .find(|frame| frame["id"] == json!(id))
-        .unwrap_or_else(|| panic!("no response with id {id} in {frames:#?}"))
-}
-
-fn request(id: i64, method: &str, params: Value) -> Value {
-    json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params})
-}
-
-fn initialize(id: i64) -> Value {
-    request(
-        id,
-        "initialize",
-        json!({
-            "protocolVersion": "2025-06-18",
-            "capabilities": {},
-            "clientInfo": {"name": "test", "version": "0"},
-        }),
-    )
-}
-
-fn initialized() -> Value {
-    json!({"jsonrpc": "2.0", "method": "notifications/initialized"})
-}
+use support::{initialize, initialized, request, response, run_fixture, stdout_frames};
 
 #[test]
 fn fixture_legacy_initialize_roundtrip() {
