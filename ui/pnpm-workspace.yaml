@@ -1,0 +1,4 @@
+minimumReleaseAgeExclude:
+  - '@tanstack/svelte-virtual@3.13.58'
+  - '@tanstack/virtual-core@3.19.17'
+  - svelte@5.60.2
