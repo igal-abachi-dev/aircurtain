@@ -71,6 +71,7 @@ dependencies = [
  "arc-swap",
  "axum",
  "bytes",
+ "dunce",
  "futures",
  "hex",
  "http",
