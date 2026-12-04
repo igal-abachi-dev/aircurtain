@@ -137,7 +137,10 @@ mod tests {
         assert_eq!(names, ["good", "plain"]);
         assert_eq!(frame.value()["id"], 3);
         assert_eq!(frame.value()["result"]["resultType"], "complete");
-        let removed: Vec<_> = findings.iter().filter(|f| f.rule.as_str() == RULE).collect();
+        let removed: Vec<_> = findings
+            .iter()
+            .filter(|f| f.rule.as_str() == RULE)
+            .collect();
         assert_eq!(removed.len(), 2);
         assert!(removed.iter().all(|f| f.severity == Severity::Medium));
         assert_eq!(removed[0].detail.as_ref().unwrap()["tool"], "nested");
@@ -158,7 +161,10 @@ mod tests {
             let Outcome::Forward(frame) = outcome else {
                 panic!()
             };
-            assert_eq!(frame.value()["result"]["tools"].as_array().unwrap().len(), 4);
+            assert_eq!(
+                frame.value()["result"]["tools"].as_array().unwrap().len(),
+                4
+            );
             assert!(findings.is_empty());
         }
     }
