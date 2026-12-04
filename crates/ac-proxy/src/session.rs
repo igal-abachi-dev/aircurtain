@@ -107,6 +107,13 @@ pub enum DownLink {
         /// Bytes for our stdout writer.
         out: mpsc::Sender<Bytes>,
     },
+    /// An `HttpDown` client (or clients): the router feeds and drains the channels.
+    Http {
+        /// Decoded client frames.
+        inbox: mpsc::Receiver<Inbound>,
+        /// Frames for the router's dispatcher.
+        out: mpsc::Sender<Bytes>,
+    },
 }
 
 impl DownLink {
@@ -499,7 +506,10 @@ impl Session {
             CatalogRefresher::new(fetcher, deps.catalog.clone()).with_timeout(cfg.refresh_timeout),
         );
         let refresh = RefreshHandle::new(refresher, cfg.policy_mode);
-        let DownLink::Stdio { inbox, out } = down;
+        let (inbox, out, down_transport) = match down {
+            DownLink::Stdio { inbox, out } => (inbox, out, "stdio"),
+            DownLink::Http { inbox, out } => (inbox, out, "http"),
+        };
         let (up, up_transport, upstream) = match up {
             UpLink::Stdio(up) => (
                 Upstream::Stdio(up),
@@ -518,7 +528,7 @@ impl Session {
             name: Some(cfg.name.to_string()),
             mode: cfg.mode.clone(),
             policy_mode: policy_mode_str(cfg.policy_mode).into(),
-            down_transport: Some("stdio".into()),
+            down_transport: Some(down_transport.into()),
             up_transport: Some(up_transport.into()),
             upstream,
             pid: pid.map(i64::from),
