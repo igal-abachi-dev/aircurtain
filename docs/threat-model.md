@@ -33,14 +33,14 @@ This document tracks the threat model and WAF bypass checklist from [plan §10](
 | 7 | Homoglyph tool names colliding with a trusted server's names | Floor + Lint | Name charset rule; confusable-skeleton collision across servers | TBD (E09-EN02-T01) |
 | 8 | LLM supplies a locked parameter | Policy/ParamLock | Deny or overwrite | TBD (E10-EN03-T03) |
 | 9 | Case/Unicode-variant key override (`Tenant_ID`) | Policy/ParamLock | Variant scan → deny | TBD (E10-EN03-T03) |
-| 10 | Duplicate JSON keys (parser differential) | Floor/FrameGuard | Strict parse rejects | TBD (E01-EN01-T02) |
+| 10 | Duplicate JSON keys (parser differential) | Floor/FrameGuard | Strict parse rejects | `strict_json_rejects_duplicate_keys`, `strict_json_reports_path_of_duplicate`, `frame_strict_parse_errors_are_errors`, fuzz `strict_json`; `-32700` reply TBD (E03-EN02) |
 | 11 | Hidden-param smuggling through `additionalProperties` | Policy | `strict_args` | TBD (E10-EN03-T03) |
-| 12 | Calling hidden or unlisted tools by name | Floor/CallTarget | Verified virtual catalog | TBD (E02-EN03-T04, E09-EN02-T05) |
+| 12 | Calling hidden or unlisted tools by name | Floor/CallTarget | Verified virtual catalog | `cold_call_blocked_item_denied_after_refresh`, `policy_mode_unlisted_tool_denied`, `dev_mode_unknown_tool_allowed_with_finding`; hidden items TBD (E09-EN02-T05) |
 | 13 | Header/body mismatch (route on header, execute body) | Floor/HeaderGuard + HeaderSync | Reject; recompute after mutation | TBD (E09-EN02-T06) |
 | 14 | SSRF via args (encoded IPs, IPv6-mapped, metadata endpoint) | Floor/Egress | Literal checks; optional resolve | TBD (E09-EN02-T02) |
 | 15 | Path traversal (`..`, encodings, UNC, ADS, device paths) | Floor/Egress | Normalize paths and enforce allowlists (Windows-aware) | TBD (E09-EN02-T03) |
-| 16 | Oversized frames, deep nesting, huge arrays | Floor/FrameGuard | Caps | TBD (E01-EN01-T02, E01-EN02-T01) |
-| 17 | Unsolicited or duplicate responses; synthetic-response leaks | Floor + IdMux | Correlation; synthetic routing | TBD (E02-EN02-T03, E03-EN03-T01) |
+| 16 | Oversized frames, deep nesting, huge arrays | Floor/FrameGuard | Caps | `strict_json_rejects_too_deep`, `strict_json_rejects_too_large`, `ndjson_oversize_emits_once_then_resyncs`, `sse_oversize_skips_event`, fuzz `strict_json`/`ndjson_decode`/`sse_decode`, `inflight_guard_denies_over_cap`; link-level `-32012` reply TBD (E03-EN02) |
+| 17 | Unsolicited or duplicate responses; synthetic-response leaks | Floor + IdMux | Correlation; synthetic routing | `response_correlation_drops_unsolicited`, `response_correlation_allows_correlated`, `inflight_guard_denies_duplicates`; synthetic routing TBD (E03-EN03-T01) |
 | 18 | Sampling abuse (server spends the host's LLM, exfiltrates context) | Policy/ServerAsk + CapabilityFilter | Deny by default; `includeContext: none` | TBD (E10-EN03-T06) |
 | 19 | URL-elicitation phishing | Policy/ServerAsk | Deny or allowlist | TBD (E10-EN03-T06) |
 | 20 | Roots over-exposure | Policy/RootsFilter | Expose an allowlist | TBD (E10-EN03-T06) |
@@ -51,12 +51,12 @@ This document tracks the threat model and WAF bypass checklist from [plan §10](
 | 25 | CSRF or clickjacking on Approve | UI/API | Header token, no cookies, `X-Frame-Options` | TBD (E06-EN01-T02) |
 | 26 | Secrets in traces | Store/Redactor | Redact before write | TBD (E05-EN01-T03) |
 | 27 | Policy weakening via YAML (`allow: "*"`) | Floor | Floor immune; `--unsafe-*` only from the CLI | TBD (E09-EN02-T07) |
-| 28 | ReDoS or CEL DoS (CVE-2025-62162 class) | Engine | `regex` crate (linear); cel ≥ 0.11.4; deadline; `catch_unwind`; fuzz | TBD (E10-EN02-T01) |
-| 29 | Batch smuggling | Floor | Split, or reject outside 2025-03-26 | TBD (E01-EN02-T03, E02-EN02-T01) |
+| 28 | ReDoS or CEL DoS (CVE-2025-62162 class) | Engine | `regex` crate (linear); cel ≥ 0.11.4; deadline; `catch_unwind`; fuzz | `panic_in_interceptor_becomes_internal_deny` (catch_unwind); CEL TBD (E10-EN02-T01) |
+| 29 | Batch smuggling | Floor | Split, or reject outside 2025-03-26 | `batch_split_preserves_order`, `batch_empty_is_error`, `batch_allowed_only_2025_03_26`, `frame_guard_rejects_batch_outside_2025_03_26` |
 | 30 | stdout pollution / protocol desync | Proxy | Single writer; lint ban | TBD (E03-EN02-T01, E03-S01-T01) |
 | 31 | Terminal log injection (ANSI) | CLI | Strip control characters | TBD (E03-EN01-T04) |
 | 32 | Bypass by editing the host config to skip the proxy | Out of scope | `doctor` lists unwrapped servers; docs: a guardrail, not a sandbox | — (`doctor` reporting: E08-S03-T01) |
 | 33 | Malicious server process attacking the machine directly | Out of scope | Future: sandboxing hook (plan §20) | — |
 | 34 | Policy silently absent: the host spawns from another directory, `mcp-policy.yaml` isn't found, and the user believes the WAF is on | Engine/CLI | `install` writes `--policy`/`--workspace` explicitly; a missing `--policy` refuses to start; dev mode shows a banner and stores `policy_mode` on the session | TBD (E08-S01-T01, E10-EN01-T01) |
-| 35 | Cold-start false deny, or a stale-catalog allow, when the host calls from a cached tool list | Floor/CallTarget | `Unknown ≠ No`; a single-flight verified refresh before evaluating (plan §8.9); expiry from `ttlMs` | TBD (E02-EN03-T04, E03-EN03-T06) |
+| 35 | Cold-start false deny, or a stale-catalog allow, when the host calls from a cached tool list | Floor/CallTarget | `Unknown ≠ No`; a single-flight verified refresh before evaluating (plan §8.9); expiry from `ttlMs` | `cold_call_parks_and_allows_after_refresh`, `refresh_failure_denies_with_32014`, `concurrent_ensure_fresh_calls_fetch_once`, `expired_catalog_is_unknown`, `ttl_capped_by_max_age`, `catalog_commit_marks_fresh_with_ttl`; synthetic-list fetcher TBD (E03-EN03-T06) |
 | 36 | Auth headers (`Authorization`, `X-API-Key`, `Mcp-Param-*`) or request bodies leak through an upstream 3xx redirect | Proxy/HttpUp | `redirect::Policy::none()` on every outbound client; a 3xx becomes `-32014` | TBD (E04-EN01-T01) |

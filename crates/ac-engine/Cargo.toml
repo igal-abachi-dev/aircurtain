@@ -9,5 +9,26 @@ repository.workspace = true
 [lib]
 name = "ac_engine"
 
+[dependencies]
+aircurtain-proto = { path = "../ac-proto" }
+bytes = { workspace = true }
+dunce = { workspace = true }
+futures = { workspace = true }
+globset = { workspace = true }
+http = { workspace = true }
+indexmap = { workspace = true }
+rand = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+smallvec = { workspace = true }
+tempfile = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["sync", "time", "macros", "rt"] }
+ulid = { workspace = true }
+
+[dev-dependencies]
+insta = { workspace = true }
+tokio = { workspace = true, features = ["sync", "time", "macros", "rt", "rt-multi-thread", "test-util"] }
+
 [lints]
 workspace = true

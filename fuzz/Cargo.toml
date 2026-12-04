@@ -1,0 +1,53 @@
+[package]
+name = "aircurtain-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "BSD-3-Clause"
+
+[package.metadata]
+cargo-fuzz = true
+
+# Excluded from the main workspace (see the root Cargo.toml); its own workspace root.
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+bytes = "1"
+tokio-util = { version = "0.7.20", features = ["codec"] }
+aircurtain-proto = { path = "../crates/ac-proto" }
+
+[[bin]]
+name = "strict_json"
+path = "fuzz_targets/strict_json.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "frame_decode"
+path = "fuzz_targets/frame_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ndjson_decode"
+path = "fuzz_targets/ndjson_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sse_decode"
+path = "fuzz_targets/sse_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "header_decode"
+path = "fuzz_targets/header_decode.rs"
+test = false
+doc = false
+bench = false

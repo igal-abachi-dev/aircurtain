@@ -1,0 +1,169 @@
+//! Trace events and sinks (plan §7.2, §4.1 rule 4).
+
+use std::sync::{Arc, Mutex, PoisonError};
+
+use ac_proto::{Direction, Kind};
+use bytes::Bytes;
+
+use crate::{ctx::Origin, finding::Finding};
+
+/// What finally happened to a frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum FrameStatus {
+    /// Forwarded unchanged.
+    Allowed,
+    /// Forwarded with a mutated body.
+    Mutated,
+    /// Answered with a deny (error or tool error) instead of being forwarded.
+    Denied,
+    /// Still parked (only reported by sinks that record holds separately).
+    Held,
+    /// Answered by a `Respond` verdict (a mock).
+    Mocked,
+    /// A frame aircurtain synthesized itself.
+    Synthetic,
+    /// Dropped without a reply.
+    Dropped,
+}
+
+/// One record per frame, emitted exactly once when the pipeline finishes with it.
+#[derive(Clone, Debug)]
+pub struct TraceEvent {
+    /// The session id.
+    pub session: Arc<str>,
+    /// Per-session sequence number.
+    pub seq: u64,
+    /// Wall-clock time in microseconds since the Unix epoch.
+    pub ts_us: i64,
+    /// Direction of the ingress frame.
+    pub dir: Direction,
+    /// Kind of the ingress frame.
+    pub kind: Kind,
+    /// The method (for responses: of the correlated request).
+    pub method: Option<String>,
+    /// The JSON-RPC id, as JSON text.
+    pub rpc_id: Option<String>,
+    /// The target name (tool, prompt or resource), when known.
+    pub name: Option<String>,
+    /// The exact ingress bytes.
+    pub raw: Bytes,
+    /// The bytes actually sent, when they differ from `raw` (mutation or reply).
+    pub final_: Option<Bytes>,
+    /// What happened.
+    pub status: FrameStatus,
+    /// Where the frame came from.
+    pub origin: Origin,
+    /// Every finding.
+    pub findings: Vec<Finding>,
+    /// For responses: microseconds since the request was forwarded.
+    pub latency_us: Option<i64>,
+    /// A hint for pairing requests and responses in the UI.
+    pub pair_hint: Option<String>,
+}
+
+/// Receives trace events. Implementations **must never block** the caller: the pipeline
+/// emits on the frame path, so a slow sink would add latency to every frame. Use
+/// `try_send` into a bounded channel and count drops instead.
+pub trait TelemetrySink: Send + Sync {
+    /// Records one event.
+    fn emit(&self, ev: TraceEvent);
+}
+
+/// Discards everything.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct NullSink;
+
+impl TelemetrySink for NullSink {
+    fn emit(&self, _ev: TraceEvent) {}
+}
+
+/// Collects events in memory, for tests.
+#[derive(Debug, Default)]
+pub struct VecSink(Mutex<Vec<TraceEvent>>);
+
+impl VecSink {
+    /// An empty sink.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// A copy of the events so far.
+    pub fn events(&self) -> Vec<TraceEvent> {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// The number of events so far.
+    pub fn len(&self) -> usize {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).len()
+    }
+
+    /// True when nothing was emitted.
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+}
+
+impl TelemetrySink for VecSink {
+    fn emit(&self, ev: TraceEvent) {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(ev);
+    }
+}
+
+/// Forwards every event to each inner sink, in order.
+#[derive(Clone, Default)]
+pub struct TeeSink(pub Vec<Arc<dyn TelemetrySink>>);
+
+impl TelemetrySink for TeeSink {
+    fn emit(&self, ev: TraceEvent) {
+        let Some((last, rest)) = self.0.split_last() else {
+            return;
+        };
+        for sink in rest {
+            sink.emit(ev.clone());
+        }
+        last.emit(ev);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn event(seq: u64) -> TraceEvent {
+        TraceEvent {
+            session: Arc::from("s"),
+            seq,
+            ts_us: 0,
+            dir: Direction::HostToServer,
+            kind: Kind::Notification,
+            method: None,
+            rpc_id: None,
+            name: None,
+            raw: Bytes::new(),
+            final_: None,
+            status: FrameStatus::Allowed,
+            origin: Origin::Live,
+            findings: Vec::new(),
+            latency_us: None,
+            pair_hint: None,
+        }
+    }
+
+    #[test]
+    fn tee_sink_forwards_to_all() {
+        let a = Arc::new(VecSink::new());
+        let b = Arc::new(VecSink::new());
+        let tee = TeeSink(vec![a.clone(), Arc::new(NullSink), b.clone()]);
+        tee.emit(event(1));
+        tee.emit(event(2));
+        assert_eq!(a.events().iter().map(|e| e.seq).collect::<Vec<_>>(), [1, 2]);
+        assert_eq!(b.len(), 2);
+        TeeSink::default().emit(event(3));
+    }
+}

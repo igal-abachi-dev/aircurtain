@@ -1,6 +1,8 @@
+# allow-invalid: the tokio paths only exist when a crate enables tokio's io-std / process
+# features; where they are absent they cannot be called, so the ban still holds.
 disallowed-methods = [
     { path = "std::io::stdout", reason = "stdout is the MCP channel; use ac_proxy::stdio::StdoutWriter or ac_cli::output" },
-    { path = "tokio::io::stdout", reason = "stdout is the MCP channel; use ac_proxy::stdio::StdoutWriter or ac_cli::output" },
+    { path = "tokio::io::stdout", reason = "stdout is the MCP channel; use ac_proxy::stdio::StdoutWriter or ac_cli::output", allow-invalid = true },
     { path = "std::process::Command::new", reason = "spawn upstream servers via ac_proxy::process::CommandResolver/ProcessTree" },
-    { path = "tokio::process::Command::new", reason = "spawn upstream servers via ac_proxy::process::CommandResolver/ProcessTree" },
+    { path = "tokio::process::Command::new", reason = "spawn upstream servers via ac_proxy::process::CommandResolver/ProcessTree", allow-invalid = true },
 ]

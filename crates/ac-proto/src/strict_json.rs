@@ -3,6 +3,9 @@
 //! Rejects duplicate object keys at any depth (a parser-differential defence), nesting
 //! deeper than [`Limits::max_depth`], frames larger than [`Limits::max_frame_bytes`]
 //! (checked before parsing), invalid UTF-8 and trailing bytes.
+//!
+//! ac-proto enables serde_json's `float_roundtrip` feature, so floats parse exactly and a
+//! mutated frame re-serializes untouched numbers bit-for-bit.
 
 use std::{cell::RefCell, fmt};
 

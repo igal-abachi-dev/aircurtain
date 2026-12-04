@@ -192,21 +192,41 @@ mod tests {
             serde_json::from_str::<RpcId>(&i64::MAX.to_string()).unwrap(),
             RpcId::Num(i64::MAX)
         );
-        assert_eq!(serde_json::from_str::<RpcId>(r#""abc""#).unwrap(), RpcId::from("abc"));
+        assert_eq!(
+            serde_json::from_str::<RpcId>(r#""abc""#).unwrap(),
+            RpcId::from("abc")
+        );
         assert_eq!(RpcId::from_value(&json!("x")), Some(RpcId::from("x")));
         assert_eq!(RpcId::from_value(&json!(5)), Some(RpcId::Num(5)));
     }
 
     #[test]
     fn rpc_id_rejects_null_float_bool() {
-        for bad in ["null", "1.5", "1.0", "true", "[1]", r#"{"a":1}"#, "18446744073709551615"] {
+        for bad in [
+            "null",
+            "1.5",
+            "1.0",
+            "true",
+            "[1]",
+            r#"{"a":1}"#,
+            "18446744073709551615",
+        ] {
             let error = serde_json::from_str::<RpcId>(bad).expect_err(bad);
             assert!(
-                error.to_string().contains("integer that fits in i64, or a string"),
+                error
+                    .to_string()
+                    .contains("integer that fits in i64, or a string"),
                 "{bad}: {error}"
             );
         }
-        for bad in [json!(null), json!(1.5), json!(true), json!([]), json!({}), json!(u64::MAX)] {
+        for bad in [
+            json!(null),
+            json!(1.5),
+            json!(true),
+            json!([]),
+            json!({}),
+            json!(u64::MAX),
+        ] {
             assert_eq!(RpcId::from_value(&bad), None, "{bad}");
         }
     }

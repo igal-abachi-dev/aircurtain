@@ -17,3 +17,23 @@
         clippy::unreachable
     )
 )]
+
+pub mod catalog;
+pub mod ctx;
+pub mod finding;
+pub mod floor;
+pub mod fsutil;
+pub mod interceptor;
+pub mod lock;
+pub mod pipeline;
+pub mod policy;
+pub mod telemetry;
+pub mod verdict;
+
+pub use ctx::{FrameCtx, Origin, PendingRequest, SessionView, TagSet};
+pub use finding::{Action, Finding, Layer, RuleId, Severity};
+pub use interceptor::{Hook, HookSet, Interceptor, Interest, MethodFilter, Stage};
+pub use pipeline::{Outcome, Parked, Pipeline, PipelineBuilder, Step};
+pub use policy::{CompiledPolicy, PolicyMode};
+pub use telemetry::{FrameStatus, NullSink, TeeSink, TelemetrySink, TraceEvent, VecSink};
+pub use verdict::{Deny, DenyStyle, Hold, HoldId, HoldReason, Resolution, Verdict};

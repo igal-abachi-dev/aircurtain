@@ -1162,11 +1162,13 @@ log:
 key: E01
 type: Epic
 priority: Highest
-status: Backlog
+status: In Progress
 fixVersion: v0.1-preview
 sprint: 1
 dependsOn: [E00]
 planRefs: ["§7.1", "§8.1", "§8.3", "§8.6", "§8.8", "§4.1"]
+log:
+  - "2026-12-04 In Progress: EN01, EN02 and EN03 are Done. EN04 is In Review: the fuzz CI is pending hosted CI. The ac-proto deny attributes plus clippy -D warnings enforce the no-unwrap/expect/panic/indexing rule."
 ```
 **Goal:** a pure, fuzzable crate with no process or network IO:
 - strict JSON parsing and the `Frame` type;
@@ -1177,7 +1179,7 @@ planRefs: ["§7.1", "§8.1", "§8.3", "§8.6", "§8.8", "§4.1"]
 
 **Exit criteria**
 - [ ] Every sub-task's tests pass. The fuzz targets build and run for 60 s each on Linux CI without a crash.
-- [ ] No `unwrap`/`expect`/`panic`/indexing in non-test code (clippy enforces this).
+- [x] No `unwrap`/`expect`/`panic`/indexing in non-test code (clippy enforces this).
 
 #### E01-EN01 · Core JSON-RPC model
 ```yaml
@@ -1185,12 +1187,14 @@ key: E01-EN01
 type: Enabler
 parent: E01
 priority: Highest
-status: Ready
+status: Done
 points: 13
 labels: [enabler]
+log:
+  - "2026-12-04 Done: All six sub-tasks are Done. frame_encode_clean_returns_identical_bytes proves the byte-identical round trip."
 ```
 **Acceptance criteria**
-- [ ] `Frame::decode` + `encode` round-trip byte-identically when the frame isn't mutated.
+- [x] `Frame::decode` + `encode` round-trip byte-identically when the frame isn't mutated.
 
 ##### E01-EN01-T01 · `RpcId`, `Direction`, `Kind`, `Limits`
 ```yaml
@@ -1198,7 +1202,7 @@ key: E01-EN01-T01
 type: Sub-task
 parent: E01-EN01
 priority: Highest
-status: Ready
+status: Done
 sprint: 1
 component: ac-proto
 labels: []
@@ -1207,6 +1211,8 @@ dependsOn: [E00-EN01-T02]
 planRefs: ["§7.1"]
 files: [crates/ac-proto/src/lib.rs, crates/ac-proto/src/id.rs, crates/ac-proto/src/limits.rs]
 newDeps: ["serde@1 (derive)", "serde_json@1 (preserve_order, raw_value)", "bytes@1", "thiserror@2"]
+log:
+  - "2026-12-04 Done: Added RpcId (typed serde, rejects null/float/bool), Direction, Kind/InvalidReason and Limits. 6 unit tests passed on Windows, clippy passed, and solo self-review (§0.6) found no issues."
 ```
 **Do**
 1. `pub enum RpcId { Num(i64), Str(Arc<str>) }`, deriving `Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord`. Implement `Serialize` (a number stays a number, a string stays a string) and a hand-written `Deserialize` that accepts an integer that fits in `i64`, or a string, and **rejects** `null`, floats, bools, arrays and objects with a clear message. Add `Display` (strings are quoted).
@@ -1215,9 +1221,9 @@ newDeps: ["serde@1 (derive)", "serde_json@1 (preserve_order, raw_value)", "bytes
 4. Re-export everything from `lib.rs`.
 
 **Acceptance criteria**
-- [ ] `rpc_id_accepts_int_and_string` passes.
-- [ ] `rpc_id_rejects_null_float_bool` passes.
-- [ ] `rpc_id_roundtrip_preserves_type` passes (`1` stays `1`, `"1"` stays `"1"`).
+- [x] `rpc_id_accepts_int_and_string` passes.
+- [x] `rpc_id_rejects_null_float_bool` passes.
+- [x] `rpc_id_roundtrip_preserves_type` passes (`1` stays `1`, `"1"` stays `"1"`).
 
 **Verify**
 ```powershell
@@ -1230,7 +1236,7 @@ key: E01-EN01-T02
 type: Sub-task
 parent: E01-EN01
 priority: Highest
-status: Backlog
+status: Done
 sprint: 1
 component: ac-proto
 labels: [security]
@@ -1239,6 +1245,8 @@ dependsOn: [E01-EN01-T01, E00-EN02-T04]
 planRefs: ["§4.1 rule 2", "§7.1", "§10 #10 #16", "ADR-0004"]
 files: [crates/ac-proto/src/strict_json.rs, crates/ac-proto/tests/strict_json.rs]
 newDeps: ["proptest@1 (dev)"]
+log:
+  - "2026-12-04 Done: Added the strict visitor (ADR-0004) with zero-cost duplicate paths. serde_json stops at 127 levels, so its limit is disabled (unbounded_depth feature), max_depth is enforced in the visitor and HARD_MAX_DEPTH is 256. float_roundtrip is enabled so mutated frames keep exact floats. 11 tests passed, including proptests."
 ```
 **Do**
 1. `pub fn parse(bytes: &[u8], lim: &Limits) -> Result<serde_json::Value, StrictError>`. Check `bytes.len() > lim.max_frame_bytes` **before** parsing.
@@ -1247,12 +1255,12 @@ newDeps: ["proptest@1 (dev)"]
 4. `StrictError` variants: `TooLarge { len, max }`, `TooDeep { max }`, `DuplicateKey { key, path }`, `Syntax { line, column, message }` (invalid UTF-8 surfaces here).
 
 **Acceptance criteria**
-- [ ] `strict_json_rejects_duplicate_keys` passes (top-level, nested object, and object inside an array).
-- [ ] `strict_json_reports_path_of_duplicate` passes (the error mentions `/params/arguments`).
-- [ ] `strict_json_rejects_too_deep` (129 nested arrays) and `strict_json_accepts_128_deep` pass.
-- [ ] `strict_json_rejects_too_large` and `strict_json_rejects_invalid_utf8` pass.
-- [ ] `strict_json_rejects_trailing_garbage` passes.
-- [ ] `strict_json_matches_serde_json_on_valid_input` passes (proptest: any `Value`, serialized and parsed again, is equal).
+- [x] `strict_json_rejects_duplicate_keys` passes (top-level, nested object, and object inside an array).
+- [x] `strict_json_reports_path_of_duplicate` passes (the error mentions `/params/arguments`).
+- [x] `strict_json_rejects_too_deep` (129 nested arrays) and `strict_json_accepts_128_deep` pass.
+- [x] `strict_json_rejects_too_large` and `strict_json_rejects_invalid_utf8` pass.
+- [x] `strict_json_rejects_trailing_garbage` passes.
+- [x] `strict_json_matches_serde_json_on_valid_input` passes (proptest: any `Value`, serialized and parsed again, is equal).
 
 **Verify**
 ```powershell
@@ -1266,7 +1274,7 @@ key: E01-EN01-T03
 type: Sub-task
 parent: E01-EN01
 priority: Highest
-status: Backlog
+status: Done
 sprint: 1
 component: ac-proto
 labels: []
@@ -1275,6 +1283,8 @@ dependsOn: [E01-EN01-T02, E01-EN01-T04]
 planRefs: ["§7.1", "§4.1 rule 1"]
 files: [crates/ac-proto/src/frame.rs, crates/ac-proto/tests/frame.rs]
 newDeps: ["http@1"]
+log:
+  - "2026-12-04 Done: Added Frame, Head, FrameMeta and Transport, with decode, classify, encode and with_body. Clean frames re-encode byte-identically. Frame::from_value covers synthesized replies. The invalid-shape table has 16 cases. Tests passed, and clippy and self-review passed."
 ```
 **Do**
 1. `pub struct Frame { raw: Bytes, value: Value, head: Head, dir: Direction, meta: FrameMeta, dirty: bool }` and `pub struct Head { pub kind: Kind, pub id: Option<RpcId>, pub method: Option<Method> }`.
@@ -1293,11 +1303,11 @@ newDeps: ["http@1"]
 5. Add accessors `kind()`, `id()`, `method()`, `params()`, `result()`, `error()`, `value()`, `raw()`, `is_dirty()`, `dir()`, `meta()`.
 
 **Acceptance criteria**
-- [ ] `frame_classifies_request_notification_response_error` passes.
-- [ ] `frame_encode_clean_returns_identical_bytes` passes (input with odd whitespace and key order comes out byte-identical).
-- [ ] `frame_with_body_marks_dirty_and_reserializes` passes.
-- [ ] `frame_error_response_with_null_id_is_allowed` passes.
-- [ ] `frame_invalid_shapes_are_kind_invalid` passes (table of at least 6 cases).
+- [x] `frame_classifies_request_notification_response_error` passes.
+- [x] `frame_encode_clean_returns_identical_bytes` passes (input with odd whitespace and key order comes out byte-identical).
+- [x] `frame_with_body_marks_dirty_and_reserializes` passes.
+- [x] `frame_error_response_with_null_id_is_allowed` passes.
+- [x] `frame_invalid_shapes_are_kind_invalid` passes (table of at least 6 cases).
 
 **Verify**
 ```powershell
@@ -1310,7 +1320,7 @@ key: E01-EN01-T04
 type: Sub-task
 parent: E01-EN01
 priority: Highest
-status: Backlog
+status: Done
 sprint: 1
 component: ac-proto
 labels: []
@@ -1319,6 +1329,8 @@ dependsOn: [E01-EN01-T01]
 planRefs: ["§7.1", "§3.1"]
 files: [crates/ac-proto/src/method.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: Added the Method enum with all 34 wire names, an infallible case-sensitive parse, as_str and the helpers. Tests passed on Windows, clippy passed, and solo self-review (§0.6) found no issues. is_list_changed excludes roots/list_changed (host roots, not the catalog)."
 ```
 **Do**
 1. Implement the enum from plan §7.1 with `from_str` (infallible: unknown names become `Other`) and `as_str`. The exact wire names are:
@@ -1327,9 +1339,9 @@ newDeps: []
 2. Add the helpers `is_list()` (the 4 list methods + `server/discover`), `is_lifecycle()` (initialize, initialized, server/discover), `is_list_changed()`, `ask_kind() -> Option<AskKind>` (sampling, elicitation, roots) and `target_name_field() -> Option<&'static str>` (`tools/call` and `prompts/get` → `"name"`; `resources/read` → `"uri"`).
 
 **Acceptance criteria**
-- [ ] `method_roundtrip_all_known` passes (table of all names).
-- [ ] `method_unknown_is_other` passes.
-- [ ] `method_names_are_case_sensitive` passes (`Tools/List` → `Other`).
+- [x] `method_roundtrip_all_known` passes (table of all names).
+- [x] `method_unknown_is_other` passes.
+- [x] `method_names_are_case_sensitive` passes (`Tools/List` → `Other`).
 
 **Verify**
 ```powershell
@@ -1342,7 +1354,7 @@ key: E01-EN01-T05
 type: Sub-task
 parent: E01-EN01
 priority: Highest
-status: Backlog
+status: Done
 sprint: 1
 component: ac-proto
 labels: []
@@ -1351,6 +1363,8 @@ dependsOn: [E01-EN01-T04]
 planRefs: ["§3.1", "§7.1", "§8.2"]
 files: [crates/ac-proto/src/version.rs, crates/ac-proto/src/meta.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: Added ProtocolVersion (date-ordered is_modern), Era, the _meta constants and accessors, set_client_caps, progress_token and result_type. Tests passed on Windows, and clippy and self-review passed."
 ```
 **Do**
 1. `ProtocolVersion::parse(&str)` maps the known dates to variants. Unknown strings become `Unknown(Arc<str>)`. `is_modern()` is true for `V2026_07_28`, or for an `Unknown` value shaped like a `YYYY-MM-DD` date that sorts at or after `2026-07-28`.
@@ -1370,10 +1384,10 @@ newDeps: []
    - `result_type(result) -> ResultType::{Complete, InputRequired, Other(String)}`, which returns `Complete` when the field is absent.
 
 **Acceptance criteria**
-- [ ] `version_parse_known` passes.
-- [ ] `version_unknown_modern_by_date` passes.
-- [ ] `meta_reads_protocol_version_from_params_meta` passes.
-- [ ] `result_type_defaults_to_complete` passes.
+- [x] `version_parse_known` passes.
+- [x] `version_unknown_modern_by_date` passes.
+- [x] `meta_reads_protocol_version_from_params_meta` passes.
+- [x] `result_type_defaults_to_complete` passes.
 
 **Verify**
 ```powershell
@@ -1386,7 +1400,7 @@ key: E01-EN01-T06
 type: Sub-task
 parent: E01-EN01
 priority: Highest
-status: Backlog
+status: Done
 sprint: 1
 component: ac-proto
 labels: []
@@ -1395,6 +1409,8 @@ dependsOn: [E01-EN01-T01]
 planRefs: ["§8.8"]
 files: [crates/ac-proto/src/errors.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: Added the JSON-RPC constants, AcCode -32010..-32015 with names, error_response, result_response, tool_error_result and ac_data. Tests passed on Windows, and clippy and self-review passed."
 ```
 **Do**
 1. Standard JSON-RPC constants: `PARSE_ERROR = -32700`, `INVALID_REQUEST = -32600`, `METHOD_NOT_FOUND = -32601`, `INVALID_PARAMS = -32602`, `INTERNAL_ERROR = -32603`, `HEADER_MISMATCH = -32020`.
@@ -1405,9 +1421,9 @@ newDeps: []
    - `ac_data(rule, layer, finding_id) -> Value` = `{"aircurtain":{"rule":…,"layer":…,"finding":…}}`.
 
 **Acceptance criteria**
-- [ ] `error_codes_match_plan_table` passes (asserts every number in plan §8.8).
-- [ ] `tool_error_result_shape` passes.
-- [ ] `error_response_null_id` passes.
+- [x] `error_codes_match_plan_table` passes (asserts every number in plan §8.8).
+- [x] `tool_error_result_shape` passes.
+- [x] `error_response_null_id` passes.
 
 **Verify**
 ```powershell
@@ -1420,12 +1436,14 @@ key: E01-EN02
 type: Enabler
 parent: E01
 priority: Highest
-status: Ready
+status: Done
 points: 8
 labels: [enabler]
+log:
+  - "2026-12-04 Done: All sub-tasks are Done. Chunking-invariance proptests cover NDJSON and SSE."
 ```
 **Acceptance criteria**
-- [ ] Arbitrary chunking of a valid byte stream yields the same frames (property-tested).
+- [x] Arbitrary chunking of a valid byte stream yields the same frames (property-tested).
 
 ##### E01-EN02-T01 · `NdjsonCodec` with a size cap and resync
 ```yaml
@@ -1433,7 +1451,7 @@ key: E01-EN02-T01
 type: Sub-task
 parent: E01-EN02
 priority: Highest
-status: Backlog
+status: Done
 sprint: 1
 component: ac-proto
 labels: [security]
@@ -1442,6 +1460,8 @@ dependsOn: [E01-EN01-T03]
 planRefs: ["§8.1", "§3.1 (stdio)"]
 files: [crates/ac-proto/src/codec/ndjson.rs, crates/ac-proto/tests/ndjson.rs]
 newDeps: ["tokio-util@0.7.20 (codec)"]
+log:
+  - "2026-12-04 Done: Added NdjsonCodec: CRLF, blank-line skipping, one-shot Oversize with discard to the next newline, EOF tail handling and an encoder that rejects embedded newlines. The chunking proptest passed on Windows, and clippy and self-review passed."
 ```
 **Do**
 1. Implement `Decoder` with `Item = Line`, where `Line::Data(Bytes)` is the line without its trailing `\n` (and without `\r` if present), and `Line::Oversize { len }` is emitted **once** when a line exceeds `max_len`.
@@ -1451,12 +1471,12 @@ newDeps: ["tokio-util@0.7.20 (codec)"]
 5. Strict parsing is **not** done here; links call `Frame::decode` on each `Line::Data`.
 
 **Acceptance criteria**
-- [ ] `ndjson_splits_lines` passes.
-- [ ] `ndjson_tolerates_crlf` passes.
-- [ ] `ndjson_skips_blank_lines` passes.
-- [ ] `ndjson_oversize_emits_once_then_resyncs` passes.
-- [ ] `ndjson_encoder_rejects_embedded_newline` passes.
-- [ ] `ndjson_arbitrary_chunking_same_lines` passes (proptest: split the concatenated input at random points; the decoded sequence is identical).
+- [x] `ndjson_splits_lines` passes.
+- [x] `ndjson_tolerates_crlf` passes.
+- [x] `ndjson_skips_blank_lines` passes.
+- [x] `ndjson_oversize_emits_once_then_resyncs` passes.
+- [x] `ndjson_encoder_rejects_embedded_newline` passes.
+- [x] `ndjson_arbitrary_chunking_same_lines` passes (proptest: split the concatenated input at random points; the decoded sequence is identical).
 
 **Verify**
 ```powershell
@@ -1469,7 +1489,7 @@ key: E01-EN02-T02
 type: Sub-task
 parent: E01-EN02
 priority: High
-status: Backlog
+status: Done
 sprint: 1
 component: ac-proto
 labels: []
@@ -1478,6 +1498,8 @@ dependsOn: [E01-EN01-T01]
 planRefs: ["§8.1", "§3.1"]
 files: [crates/ac-proto/src/codec/sse.rs, crates/ac-proto/tests/sse.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: Added the WHATWG SSE decoder: LF, CR, CRLF (also split across reads), BOM, comments as items and a per-event cap with skip to the blank line. encode_event and encode_comment are included. The round-trip proptest also covers a split point."
 ```
 **Do**
 1. Decoder (WHATWG event-stream rules):
@@ -1492,11 +1514,11 @@ newDeps: []
    - `encode_comment(&str)` produces `":<text>\n\n"`.
 
 **Acceptance criteria**
-- [ ] `sse_parses_multiline_data` passes.
-- [ ] `sse_handles_crlf_and_cr` passes.
-- [ ] `sse_comment_is_item` passes.
-- [ ] `sse_oversize_skips_event` passes.
-- [ ] `sse_roundtrip_encoder_decoder` passes (proptest).
+- [x] `sse_parses_multiline_data` passes.
+- [x] `sse_handles_crlf_and_cr` passes.
+- [x] `sse_comment_is_item` passes.
+- [x] `sse_oversize_skips_event` passes.
+- [x] `sse_roundtrip_encoder_decoder` passes (proptest).
 
 **Verify**
 ```powershell
@@ -1509,7 +1531,7 @@ key: E01-EN02-T03
 type: Sub-task
 parent: E01-EN02
 priority: Medium
-status: Backlog
+status: Done
 sprint: 1
 component: ac-proto
 labels: [security]
@@ -1518,6 +1540,8 @@ dependsOn: [E01-EN01-T03, E01-EN01-T05]
 planRefs: ["§8.1 (Batches)", "§10 #29"]
 files: [crates/ac-proto/src/batch.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: Added split_batch (per-element frames with the same dir and meta), batch_allowed (2025-03-26 only) and join_responses. Tests passed. clippy.toml marks the two tokio entries allow-invalid, and a probe confirmed the ban still fires."
 ```
 **Do**
 1. `split_batch(&Frame) -> Result<Vec<Frame>, BatchError>`: each element re-decoded as its own `Frame` (same `dir` and `meta`). An empty array → `BatchError::Empty`.
@@ -1525,9 +1549,9 @@ newDeps: []
 3. `join_responses(Vec<Value>) -> Bytes`.
 
 **Acceptance criteria**
-- [ ] `batch_split_preserves_order` passes.
-- [ ] `batch_empty_is_error` passes.
-- [ ] `batch_allowed_only_2025_03_26` passes.
+- [x] `batch_split_preserves_order` passes.
+- [x] `batch_empty_is_error` passes.
+- [x] `batch_allowed_only_2025_03_26` passes.
 
 **Verify**
 ```powershell
@@ -1540,12 +1564,14 @@ key: E01-EN03
 type: Enabler
 parent: E01
 priority: High
-status: Ready
+status: Done
 points: 5
 labels: [enabler, security]
+log:
+  - "2026-12-04 Done: header_encoding_spec_examples reproduces all five spec examples exactly."
 ```
 **Acceptance criteria**
-- [ ] The encoder reproduces every example in the spec's value-encoding table exactly.
+- [x] The encoder reproduces every example in the spec's value-encoding table exactly.
 
 ##### E01-EN03-T01 · Header constants and Base64 sentinel encode/decode
 ```yaml
@@ -1553,7 +1579,7 @@ key: E01-EN03-T01
 type: Sub-task
 parent: E01-EN03
 priority: High
-status: Backlog
+status: Done
 sprint: 1
 component: ac-proto
 labels: [security]
@@ -1562,6 +1588,8 @@ dependsOn: [E01-EN01-T01]
 planRefs: ["§3.1 (HTTP headers)", "§8.6"]
 files: [crates/ac-proto/src/headers.rs, crates/ac-proto/tests/headers.rs]
 newDeps: ["base64@0.22"]
+log:
+  - "2026-12-04 Done: Added the header constants and the Base64 sentinel encode_value/decode_value, which reproduce every spec table example. header_value_for_json enforces the ±(2^53-1) range and accepts integral floats such as 1.0. Tests passed on Windows, and clippy and self-review passed."
 ```
 **Do**
 1. Constants: `MCP_PROTOCOL_VERSION = "MCP-Protocol-Version"`, `MCP_METHOD = "Mcp-Method"`, `MCP_NAME = "Mcp-Name"`, `MCP_PARAM_PREFIX = "Mcp-Param-"`, `MCP_SESSION_ID = "Mcp-Session-Id"`, `LAST_EVENT_ID = "Last-Event-ID"`. Header **names** are compared case-insensitively; header **values** case-sensitively.
@@ -1575,14 +1603,14 @@ newDeps: ["base64@0.22"]
    - a non-integer number, or anything else → an error.
 
 **Acceptance criteria**
-- [ ] `header_encoding_spec_examples` passes:
+- [x] `header_encoding_spec_examples` passes:
   - `us-west1` → unchanged;
   - `Hello, 世界` → `=?base64?SGVsbG8sIOS4lueVjA==?=`;
   - `" padded "` → `=?base64?IHBhZGRlZCA=?=`;
   - `"line1\nline2"` → `=?base64?bGluZTEKbGluZTI=?=`;
   - `=?base64?literal?=` → `=?base64?PT9iYXNlNjQ/bGl0ZXJhbD89?=`.
-- [ ] `header_decode_rejects_control_chars` passes.
-- [ ] `header_integer_safe_range` passes.
+- [x] `header_decode_rejects_control_chars` passes.
+- [x] `header_integer_safe_range` passes.
 
 **Verify**
 ```powershell
@@ -1595,7 +1623,7 @@ key: E01-EN03-T02
 type: Sub-task
 parent: E01-EN03
 priority: High
-status: Backlog
+status: Done
 sprint: 1
 component: ac-proto
 labels: [security]
@@ -1604,6 +1632,8 @@ dependsOn: [E01-EN03-T01]
 planRefs: ["§3.1", "§8.6", "§9.3.2 step 1"]
 files: [crates/ac-proto/src/headers.rs, crates/ac-proto/tests/mirrored_params.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: Added mirrored_params, which walks pure properties chains, validates tchar, type and case-insensitive uniqueness, and rejects off-chain annotations with a schema path. Data keywords (const, default, enum, examples) are skipped. Also added is_properties_chain_reachable for ParamLock."
 ```
 **Do**
 1. `mirrored_params(input_schema: &Value) -> Result<Vec<MirroredParam>, XMcpHeaderError>`, where `MirroredParam { pointer: String /* JSON Pointer into arguments, e.g. "/region" */, header: String /* "Mcp-Param-Region" */ }`.
@@ -1615,13 +1645,13 @@ newDeps: []
 4. Also export `is_properties_chain_reachable(schema, pointer) -> bool`; ParamLock reuses it (E10-EN03-T03).
 
 **Acceptance criteria**
-- [ ] `mirrored_params_spec_example` passes (`execute_sql` → `[("/region","Mcp-Param-Region")]`).
-- [ ] `mirrored_params_nested_properties_ok` passes.
-- [ ] `mirrored_params_rejects_under_items` passes.
-- [ ] `mirrored_params_rejects_under_ref` passes.
-- [ ] `mirrored_params_rejects_number_type` passes.
-- [ ] `mirrored_params_rejects_duplicate_case_insensitive` passes.
-- [ ] `mirrored_params_rejects_bad_tchar` passes.
+- [x] `mirrored_params_spec_example` passes (`execute_sql` → `[("/region","Mcp-Param-Region")]`).
+- [x] `mirrored_params_nested_properties_ok` passes.
+- [x] `mirrored_params_rejects_under_items` passes.
+- [x] `mirrored_params_rejects_under_ref` passes.
+- [x] `mirrored_params_rejects_number_type` passes.
+- [x] `mirrored_params_rejects_duplicate_case_insensitive` passes.
+- [x] `mirrored_params_rejects_bad_tchar` passes.
 
 **Verify**
 ```powershell
@@ -1634,12 +1664,14 @@ key: E01-EN04
 type: Enabler
 parent: E01
 priority: Highest
-status: Ready
+status: In Review
 points: 8
 labels: [enabler]
+log:
+  - "2026-12-04 In Review: T01 is Done and covers all six §8.3 rows with tests. T02 is In Review, pending hosted CI."
 ```
 **Acceptance criteria**
-- [ ] Every row of plan §8.3 has a passing normalization test.
+- [x] Every row of plan §8.3 has a passing normalization test.
 
 ##### E01-EN04-T01 · Era-normalized `Event`s (legacy + MRTR)
 ```yaml
@@ -1647,7 +1679,7 @@ key: E01-EN04-T01
 type: Sub-task
 parent: E01-EN04
 priority: Highest
-status: Backlog
+status: Done
 sprint: 1
 component: ac-proto
 labels: []
@@ -1656,6 +1688,8 @@ dependsOn: [E01-EN01-T03, E01-EN01-T05]
 planRefs: ["§8.3", "§7.1 (Event)"]
 files: [crates/ac-proto/src/event.rs, crates/ac-proto/tests/event.rs]
 newDeps: ["smallvec@1"]
+log:
+  - "2026-12-04 Done: Added event.rs: borrowed ClientRequest, ServerResult, ServerAsk, ClientAnswer and Notification views, the Correlation trait and normalize, which returns a SmallVec<[Event; 2]>. ServerAsk has method and kind: Option<AskKind> (a server ping is not an ask). ServerResult has id: Option and carries result and error. Unsolicited host responses still emit ClientResponse with solicited=false so the floor can drop them. Tests passed on Windows, and clippy and self-review passed."
 ```
 **Do**
 1. Define borrowed view types:
@@ -1676,13 +1710,13 @@ newDeps: ["smallvec@1"]
      - a notification → `Notification`.
 
 **Acceptance criteria**
-- [ ] `normalize_host_request` passes.
-- [ ] `normalize_server_result_complete` passes.
-- [ ] `normalize_mrtr_input_required` passes.
-- [ ] `normalize_legacy_server_request` passes.
-- [ ] `normalize_mrtr_retry_with_input_responses` passes.
-- [ ] `normalize_legacy_client_response` passes.
-- [ ] `normalize_notification` passes.
+- [x] `normalize_host_request` passes.
+- [x] `normalize_server_result_complete` passes.
+- [x] `normalize_mrtr_input_required` passes.
+- [x] `normalize_legacy_server_request` passes.
+- [x] `normalize_mrtr_retry_with_input_responses` passes.
+- [x] `normalize_legacy_client_response` passes.
+- [x] `normalize_notification` passes.
 
 **Verify**
 ```powershell
@@ -1695,7 +1729,7 @@ key: E01-EN04-T02
 type: Sub-task
 parent: E01-EN04
 priority: High
-status: Backlog
+status: In Review
 sprint: 1
 component: fuzz
 labels: [security]
@@ -1704,13 +1738,15 @@ dependsOn: [E01-EN02-T01, E01-EN02-T02, E01-EN03-T01, E00-EN01-T04]
 planRefs: ["§17 (Fuzzing)"]
 files: [fuzz/Cargo.toml, "fuzz/fuzz_targets/*.rs", .github/workflows/ci.yml]
 newDeps: ["libfuzzer-sys@0.4 (fuzz crate only)"]
+log:
+  - "2026-12-04 In Review: Added fuzz/, excluded from the workspace, with five targets: strict_json, frame_decode (also normalize, re-encode and split_batch), ndjson_decode and sse_decode (chunk size and cap taken from the input), and header_decode (round-trip assert). cargo check passed on Windows. Each target also ran clean for 30 s under ASan on Windows (MSVC; the clang_rt.asan DLL must be on PATH, -s none fails to link; see fuzz/README.md). Added the fuzz-smoke matrix job to git-hub/workflows/ci.yml. The CI-green AC waits on hosted CI (E00-EN01-T04)."
 ```
 **Do**
 1. Create a cargo-fuzz layout in `fuzz/` (excluded from the workspace) with these targets: `strict_json`, `frame_decode`, `ndjson_decode` (feed arbitrary chunks through the decoder), `sse_decode`, and `header_decode`. Each target must only assert "no panic".
 2. Add a CI job `fuzz-smoke` on `ubuntu-latest` (nightly toolchain) that runs each target for 60 s (`-max_total_time=60`).
 
 **Acceptance criteria**
-- [ ] On Windows, `cargo check --manifest-path fuzz/Cargo.toml` succeeds, or, if libfuzzer doesn't build on MSVC, note that in `log` and rely on CI.
+- [x] On Windows, `cargo check --manifest-path fuzz/Cargo.toml` succeeds, or, if libfuzzer doesn't build on MSVC, note that in `log` and rely on CI.
 - [ ] The CI `fuzz-smoke` job is green.
 
 **Verify**
@@ -1723,11 +1759,13 @@ cargo +nightly fuzz run strict_json -- -max_total_time=60   # Linux
 key: E02
 type: Epic
 priority: Highest
-status: Backlog
+status: In Review
 fixVersion: v0.1-preview
 sprint: 1
 dependsOn: [E01]
 planRefs: ["§4.3", "§4.4", "§7.2", "§8.9", "§9.1"]
+log:
+  - "2026-12-04 In Review: Tests for rules 1-7: 1 pipeline_runs_stages_in_order; 2 deny_short_circuits; 3 floor_post_sees_policy_mutation; 4 hold_resolves_and_continues, hold_timeout_applies_on_timeout, hold_on_notification_applies_on_timeout_immediately; 5 monitor_mode_*; 6 panic_in_interceptor_becomes_internal_deny; 7 exactly_one_trace_event_per_frame and trace_event_*. Cold start: the call_target tests plus concurrent_ensure_fresh_calls_fetch_once. Still open: the E02-EN01 allocator AC (unsafe_code is forbid)."
 ```
 **Goal:**
 - the WFP-style filtering platform: interceptor trait, verdicts, the pipeline with the combination rules, and the interest index;
@@ -1736,8 +1774,8 @@ planRefs: ["§4.3", "§4.4", "§7.2", "§8.9", "§9.1"]
 - the catalog with freshness and the cold-start refresh.
 
 **Exit criteria**
-- [ ] Every verdict combination rule of plan §4.4 (1–7) has a test.
-- [ ] A cold-start call refreshes exactly once and is then allowed or denied correctly.
+- [x] Every verdict combination rule of plan §4.4 (1–7) has a test.
+- [x] A cold-start call refreshes exactly once and is then allowed or denied correctly.
 
 #### E02-EN01 · Pipeline primitives
 ```yaml
@@ -1745,9 +1783,11 @@ key: E02-EN01
 type: Enabler
 parent: E02
 priority: Highest
-status: Ready
+status: In Review
 points: 21
 labels: [enabler]
+log:
+  - "2026-12-04 In Review: All six sub-tasks are Done. The no-allocation AC is left unticked: a counting global allocator needs unsafe GlobalAlloc, and unsafe_code is forbid workspace-wide. Verifying it needs either a test-only crate exempt from the lint or dhat (a decision for the maintainer). The fast path does no hook calls (interest_index_skips_unrelated_interceptors)."
 ```
 **Acceptance criteria**
 - [ ] A frame that no interceptor is interested in passes the pipeline without allocation beyond the trace event (checked by a counting test).
@@ -1758,7 +1798,7 @@ key: E02-EN01-T01
 type: Sub-task
 parent: E02-EN01
 priority: Highest
-status: Backlog
+status: Done
 sprint: 1
 component: ac-engine
 labels: []
@@ -1767,6 +1807,8 @@ dependsOn: [E01-EN01-T06]
 planRefs: ["§7.2"]
 files: [crates/ac-engine/src/lib.rs, crates/ac-engine/src/verdict.rs, crates/ac-engine/src/finding.rs]
 newDeps: ["tokio@1.54 (sync, time, macros, rt)", "ulid@1", "serde@1"]
+log:
+  - "2026-12-04 Done: Added verdict.rs and finding.rs. Refinements: Deny.code is i32 so the floor can use -32600 and -32603. DenyStyle gains Drop. Finding gains id: Ulid, echoed in error.data. The hold channel carries Resolution {verdict, findings} so a resolver can record findings (for example the dev-mode unknown_target). serde gains the rc feature. The insta snapshot is in tests/snapshots. Tests passed on Windows, and clippy and self-review passed."
 ```
 **Do**
 1. Create the types exactly as plan §7.2:
@@ -1777,8 +1819,8 @@ newDeps: ["tokio@1.54 (sync, time, macros, rt)", "ulid@1", "serde@1"]
 3. Convenience constructors: `Verdict::deny(code, rule, msg)` and `Finding::new(layer, rule, severity, action, msg)`.
 
 **Acceptance criteria**
-- [ ] `verdict_and_finding_are_send` passes (compile-time `fn assert_send<T: Send>()`).
-- [ ] `finding_serializes_snake_case` passes (insta snapshot).
+- [x] `verdict_and_finding_are_send` passes (compile-time `fn assert_send<T: Send>()`).
+- [x] `finding_serializes_snake_case` passes (insta snapshot).
 
 **Verify**
 ```powershell
@@ -1791,7 +1833,7 @@ key: E02-EN01-T02
 type: Sub-task
 parent: E02-EN01
 priority: Highest
-status: Backlog
+status: Done
 sprint: 1
 component: ac-engine
 labels: []
@@ -1800,6 +1842,8 @@ dependsOn: [E02-EN01-T01, E01-EN04-T01]
 planRefs: ["§7.2", "§4.3"]
 files: [crates/ac-engine/src/interceptor.rs]
 newDeps: ["globset@0.4"]
+log:
+  - "2026-12-04 Done: Added interceptor.rs. Hook has a sixth variant, Frame (on_frame is called once per frame before its events), so FrameGuard sees batches and invalid frames, which have no events. HookSet::EVENTS excludes it. A tool-glob interest never matches frames without a target name. Tests passed."
 ```
 **Do**
 1. Copy the trait from plan §7.2 exactly: sync methods with default `Allow` bodies, and `Send + Sync + 'static`.
@@ -1807,8 +1851,8 @@ newDeps: ["globset@0.4"]
 3. `MethodFilter::{Any, Only(Vec<Method>)}`. `Interest { hooks, methods, tools: Option<GlobSet> }` has `matches(hook, method, tool_name) -> bool`.
 
 **Acceptance criteria**
-- [ ] `interceptor_is_object_safe` passes (`Vec<Arc<dyn Interceptor>>` compiles and calls a hook).
-- [ ] `interest_matches_method_and_tool` passes.
+- [x] `interceptor_is_object_safe` passes (`Vec<Arc<dyn Interceptor>>` compiles and calls a hook).
+- [x] `interest_matches_method_and_tool` passes.
 
 **Verify**
 ```powershell
@@ -1821,7 +1865,7 @@ key: E02-EN01-T03
 type: Sub-task
 parent: E02-EN01
 priority: Highest
-status: Backlog
+status: Done
 sprint: 1
 component: ac-engine
 labels: []
@@ -1830,6 +1874,8 @@ dependsOn: [E02-EN01-T02]
 planRefs: ["§7.2 (FrameCtx)", "§9.3.0"]
 files: [crates/ac-engine/src/ctx.rs, crates/ac-engine/src/policy/mod.rs, crates/ac-engine/src/lock/mod.rs, crates/ac-engine/src/catalog/mod.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: Added ctx.rs. FrameCtx owns Arc snapshots, with a doc comment stating the plan refinement. Also added SessionView, Origin, PendingRequest and TagSet, and placeholders: CompiledPolicy::dev with PolicyMode, LockSnapshot::none, CatalogHandle (std RwLock, poison-recovering) and a RefreshHandle stub. Tests passed."
 ```
 **Do**
 1. `FrameCtx` **owns** `Arc` snapshots instead of the references in the plan sketch, so a frame can be parked across `await` points:
@@ -1845,7 +1891,7 @@ newDeps: []
    Use `std::sync::RwLock` (never held across await) or `parking_lot` only if it's added in `newDeps` (here it isn't).
 
 **Acceptance criteria**
-- [ ] `frame_ctx_is_send_and_static` passes (can move into a `tokio::spawn`).
+- [x] `frame_ctx_is_send_and_static` passes (can move into a `tokio::spawn`).
 
 **Verify**
 ```powershell
@@ -1858,7 +1904,7 @@ key: E02-EN01-T04
 type: Sub-task
 parent: E02-EN01
 priority: Highest
-status: Backlog
+status: Done
 sprint: 1
 component: ac-engine
 labels: [security]
@@ -1867,6 +1913,8 @@ dependsOn: [E02-EN01-T03]
 planRefs: ["§4.4 (all)", "§7.2", "§8.8"]
 files: [crates/ac-engine/src/pipeline.rs, crates/ac-engine/tests/pipeline.rs]
 newDeps: ["futures@0.3"]
+log:
+  - "2026-12-04 Done: Added pipeline.rs: a per-stage interest index (by method, plus a wildcard per hook) and a sync run returning Step::Done or Step::Parked(Box). Parked::resume loops over chained holds. Runs are interceptor-major, and a mutation re-normalizes the events. A correlation snapshot keeps Parked 'static. catch_unwind gives Deny(-32603) plus an ac.internal Critical finding, which monitor mode never converts. Holds or Responds on non-requests are handled with Internal findings. A deny on a response forwards an error with the same id. futures@0.3 was not needed. 16 pipeline tests passed on Windows, and clippy and self-review passed."
 ```
 **Do**
 1. `PipelineBuilder::new().add(Arc<dyn Interceptor>).sink(Arc<dyn TelemetrySink>).build()` groups interceptors by `stage()`, keeping registration order. It precomputes `InterestIndex: HashMap<(Hook, MethodKey), SmallVec<[usize; 8]>>`; `MethodFilter::Any` entries go into a per-hook wildcard list.
@@ -1900,18 +1948,18 @@ newDeps: ["futures@0.3"]
 5. When the run finishes, emit exactly one `TraceEvent` to the sink (E02-EN01-T05) with the raw ingress bytes, the final bytes if they're dirty, the status derived from the outcome, and all findings.
 
 **Acceptance criteria**
-- [ ] `pipeline_runs_stages_in_order` passes.
-- [ ] `deny_short_circuits` passes.
-- [ ] `floor_post_sees_policy_mutation` passes.
-- [ ] `hold_resolves_and_continues` passes.
-- [ ] `hold_timeout_applies_on_timeout` passes.
-- [ ] `panic_in_interceptor_becomes_internal_deny` passes.
-- [ ] `monitor_mode_converts_policy_deny_to_would_deny` passes.
-- [ ] `monitor_mode_never_affects_floor` passes.
-- [ ] `deny_tools_call_uses_tool_error_style` passes.
-- [ ] `deny_notification_drops` passes.
-- [ ] `interest_index_skips_unrelated_interceptors` passes (a counting interceptor is never called for unrelated methods).
-- [ ] `exactly_one_trace_event_per_frame` passes.
+- [x] `pipeline_runs_stages_in_order` passes.
+- [x] `deny_short_circuits` passes.
+- [x] `floor_post_sees_policy_mutation` passes.
+- [x] `hold_resolves_and_continues` passes.
+- [x] `hold_timeout_applies_on_timeout` passes.
+- [x] `panic_in_interceptor_becomes_internal_deny` passes.
+- [x] `monitor_mode_converts_policy_deny_to_would_deny` passes.
+- [x] `monitor_mode_never_affects_floor` passes.
+- [x] `deny_tools_call_uses_tool_error_style` passes.
+- [x] `deny_notification_drops` passes.
+- [x] `interest_index_skips_unrelated_interceptors` passes (a counting interceptor is never called for unrelated methods).
+- [x] `exactly_one_trace_event_per_frame` passes.
 
 **Verify**
 ```powershell
@@ -1925,7 +1973,7 @@ key: E02-EN01-T05
 type: Sub-task
 parent: E02-EN01
 priority: Highest
-status: Backlog
+status: Done
 sprint: 1
 component: ac-engine
 labels: []
@@ -1934,6 +1982,8 @@ dependsOn: [E02-EN01-T04]
 planRefs: ["§7.2", "§4.1 rule 4"]
 files: [crates/ac-engine/src/telemetry.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: Added telemetry.rs: TelemetrySink (documented as must-never-block), TraceEvent with every field in the spec, NullSink, VecSink and TeeSink. The pipeline emits exactly once per frame, raw is the ingress bytes, and final_ is set for mutations and replies. Tests passed."
 ```
 **Do**
 1. `pub trait TelemetrySink: Send + Sync { fn emit(&self, ev: TraceEvent); }`. Its docs state that it **must never block**.
@@ -1941,9 +1991,9 @@ newDeps: []
 3. `NullSink`, `VecSink` (a `Mutex<Vec<TraceEvent>>`, for tests), and `TeeSink(Vec<Arc<dyn TelemetrySink>>)`.
 
 **Acceptance criteria**
-- [ ] `trace_event_has_raw_and_final_on_mutation` passes.
-- [ ] `trace_event_status_matches_outcome` passes.
-- [ ] `tee_sink_forwards_to_all` passes.
+- [x] `trace_event_has_raw_and_final_on_mutation` passes.
+- [x] `trace_event_status_matches_outcome` passes.
+- [x] `tee_sink_forwards_to_all` passes.
 
 **Verify**
 ```powershell
@@ -1956,7 +2006,7 @@ key: E02-EN01-T06
 type: Sub-task
 parent: E02-EN01
 priority: High
-status: Ready
+status: Done
 sprint: 1
 component: ac-engine
 labels: [windows]
@@ -1965,6 +2015,8 @@ dependsOn: [E00-EN02-T07]
 planRefs: ["§8.7 (Files)", "ADR-0007"]
 files: [crates/ac-engine/src/fsutil.rs]
 newDeps: ["tempfile@3", "dunce@1", "rand@0.9"]
+log:
+  - "2026-12-04 Done: Added fsutil.rs. atomic_write uses a NamedTempFile in the parent dir, write, sync_all and persist, then retries 5 times with a 10-30 ms jitter on os errors 32 and 5 (and PermissionDenied) before FsError::Locked. backup uses .aircurtain.bak, then .aircurtain.<UTC YYYYMMDDHHMMSS>.bak; the date is computed without chrono. canonical uses dunce with a fallback. The Windows sharing-violation test really holds the file without FILE_SHARE_DELETE. deny passed, and tests and clippy passed on Windows."
 ```
 **Do**
 1. `pub fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), FsError>`:
@@ -1976,9 +2028,9 @@ newDeps: ["tempfile@3", "dunce@1", "rand@0.9"]
 3. `pub fn canonical(path) -> PathBuf`: `dunce::canonicalize`, falling back to the input path.
 
 **Acceptance criteria**
-- [ ] `atomic_write_replaces_content` passes.
-- [ ] `atomic_write_retries_on_sharing_violation` passes (`#[cfg(windows)]`: hold the target open without share-delete from a thread, release it after 40 ms; the write succeeds).
-- [ ] `backup_creates_timestamped_when_exists` passes.
+- [x] `atomic_write_replaces_content` passes.
+- [x] `atomic_write_retries_on_sharing_violation` passes (`#[cfg(windows)]`: hold the target open without share-delete from a thread, release it after 40 ms; the write succeeds).
+- [x] `backup_creates_timestamped_when_exists` passes.
 
 **Verify**
 ```powershell
@@ -1991,12 +2043,14 @@ key: E02-EN02
 type: Enabler
 parent: E02
 priority: Highest
-status: Ready
+status: Done
 points: 5
 labels: [enabler, security]
+log:
+  - "2026-12-04 Done: All three guards match plan §8.4/§8.8: -32600 for duplicate ids, batches outside 2025-03-26 and malformed envelopes; -32012 for the cap; unsolicited and duplicate responses dropped with a finding."
 ```
 **Acceptance criteria**
-- [ ] Malformed, duplicate and unsolicited frames are handled exactly as plan §8.4/§8.8 specify.
+- [x] Malformed, duplicate and unsolicited frames are handled exactly as plan §8.4/§8.8 specify.
 
 ##### E02-EN02-T01 · `FrameGuard`
 ```yaml
@@ -2004,7 +2058,7 @@ key: E02-EN02-T01
 type: Sub-task
 parent: E02-EN02
 priority: Highest
-status: Backlog
+status: Done
 sprint: 2
 component: ac-engine
 labels: [security]
@@ -2013,6 +2067,8 @@ dependsOn: [E02-EN01-T04, E01-EN02-T03]
 planRefs: ["§9.1 (FrameGuard)", "§8.1", "§8.8"]
 files: [crates/ac-engine/src/floor/frame_guard.rs, crates/ac-engine/src/floor/mod.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: Added FrameGuard on Hook::Frame. An invalid frame with an id gets a -32600 reply. Without an id it gets DenyStyle::Drop plus a High frame_invalid finding. A batch is denied with -32600 (id null) unless the era version is 2025-03-26. The module docs say -32700 is answered by the links. The table test has 8 cases. Tests and clippy passed on Windows."
 ```
 **Do**
 1. Stage `FloorPre`, interested in all hooks and all methods.
@@ -2023,8 +2079,8 @@ newDeps: []
 4. Strict-parse failures never reach the pipeline. The links answer `-32700` themselves (E03-EN02); document this in the module docs.
 
 **Acceptance criteria**
-- [ ] `frame_guard_invalid_shapes` passes (table: each reason → the expected outcome).
-- [ ] `frame_guard_rejects_batch_outside_2025_03_26` passes.
+- [x] `frame_guard_invalid_shapes` passes (table: each reason → the expected outcome).
+- [x] `frame_guard_rejects_batch_outside_2025_03_26` passes.
 
 **Verify**
 ```powershell
@@ -2037,7 +2093,7 @@ key: E02-EN02-T02
 type: Sub-task
 parent: E02-EN02
 priority: High
-status: Backlog
+status: Done
 sprint: 2
 component: ac-engine
 labels: [security]
@@ -2046,6 +2102,8 @@ dependsOn: [E02-EN01-T04]
 planRefs: ["§9.1 (InflightGuard)", "§8.4"]
 files: [crates/ac-engine/src/floor/inflight_guard.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: Added InflightGuard: a duplicate id gets -32600, and inflight >= cap (default 256, configurable via new) gets -32012. Tests passed."
 ```
 **Do**
 1. Stage `FloorPre`, hook `ClientRequest`.
@@ -2053,8 +2111,8 @@ newDeps: []
 3. `cx.session.inflight >= limits.max_inflight` (default 256) → `Deny(AcCode::FrameLimit, "too many requests in flight")`.
 
 **Acceptance criteria**
-- [ ] `inflight_guard_denies_duplicates` passes.
-- [ ] `inflight_guard_denies_over_cap` passes.
+- [x] `inflight_guard_denies_duplicates` passes.
+- [x] `inflight_guard_denies_over_cap` passes.
 
 **Verify**
 ```powershell
@@ -2067,7 +2125,7 @@ key: E02-EN02-T03
 type: Sub-task
 parent: E02-EN02
 priority: High
-status: Backlog
+status: Done
 sprint: 2
 component: ac-engine
 labels: [security]
@@ -2076,14 +2134,16 @@ dependsOn: [E02-EN01-T04]
 planRefs: ["§9.1 (ResponseCorrelation)", "§10 #17"]
 files: [crates/ac-engine/src/floor/response_correlation.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: Added ResponseCorrelation: a ServerResult, or a legacy ClientResponse, with no cx.correlated is dropped with a High unsolicited_response finding. MRTR answers (inside a request) are left to AskCorrelation. Tests passed."
 ```
 **Do**
 1. Stage `FloorPre`, hooks `ServerResult` and `ClientResponse`.
 2. If `cx.correlated` is `None` (nothing is waiting for this id) → `Drop`, with a `High` finding `unsolicited_response`. This covers both unsolicited and duplicate responses: once routed, the IdMux removes the pending entry.
 
 **Acceptance criteria**
-- [ ] `response_correlation_drops_unsolicited` passes.
-- [ ] `response_correlation_allows_correlated` passes.
+- [x] `response_correlation_drops_unsolicited` passes.
+- [x] `response_correlation_allows_correlated` passes.
 
 **Verify**
 ```powershell
@@ -2096,12 +2156,14 @@ key: E02-EN03
 type: Enabler
 parent: E02
 priority: Highest
-status: Ready
+status: Done
 points: 13
 labels: [enabler]
+log:
+  - "2026-12-04 Done: Unknown is never No (refresh_failure_denies_with_32014, cold_call_parks_and_allows_after_refresh). A burst causes one fetch (concurrent_ensure_fresh_calls_fetch_once)."
 ```
 **Acceptance criteria**
-- [ ] `Unknown` is never treated as `No` (plan §8.9), and a burst of cold calls causes exactly one refresh.
+- [x] `Unknown` is never treated as `No` (plan §8.9), and a burst of cold calls causes exactly one refresh.
 
 ##### E02-EN03-T01 · Catalog data structures and list accumulation
 ```yaml
@@ -2109,7 +2171,7 @@ key: E02-EN03-T01
 type: Sub-task
 parent: E02-EN03
 priority: Highest
-status: Backlog
+status: Done
 sprint: 2
 component: ac-engine
 labels: []
@@ -2118,6 +2180,8 @@ dependsOn: [E02-EN01-T03]
 planRefs: ["§7.2 (catalog)", "§8.9"]
 files: [crates/ac-engine/src/catalog/mod.rs, crates/ac-engine/src/catalog/state.rs]
 newDeps: ["indexmap@2"]
+log:
+  - "2026-12-04 Done: Added catalog/state.rs: ItemKind (list method, result field, key field), CatalogItem, an IndexMap-backed UpstreamCatalog::apply_page with staging and swap, ListDiff, BlockReason, VirtualCatalog with virtualize_identity, and CatalogStore keyed by (server, session), with None in the modern era. Tests and clippy passed on Windows."
 ```
 **Do**
 1. `ItemKind { Tool, Prompt, Resource, ResourceTemplate }`; `CatalogItem { kind, key: String /* name or uri */, definition: Value }`.
@@ -2128,9 +2192,9 @@ newDeps: ["indexmap@2"]
 4. `CatalogStore` is keyed by `(server_key, Option<session_id>)`: modern era → `None` (shared); legacy → `Some(session)`.
 
 **Acceptance criteria**
-- [ ] `catalog_accumulates_pages` passes.
-- [ ] `catalog_first_page_resets` passes.
-- [ ] `list_diff_detects_added_removed_changed` passes.
+- [x] `catalog_accumulates_pages` passes.
+- [x] `catalog_first_page_resets` passes.
+- [x] `list_diff_detects_added_removed_changed` passes.
 
 **Verify**
 ```powershell
@@ -2143,7 +2207,7 @@ key: E02-EN03-T02
 type: Sub-task
 parent: E02-EN03
 priority: Highest
-status: Backlog
+status: Done
 sprint: 2
 component: ac-engine
 labels: []
@@ -2152,6 +2216,8 @@ dependsOn: [E02-EN03-T01]
 planRefs: ["§8.9"]
 files: [crates/ac-engine/src/catalog/freshness.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: Added catalog/freshness.rs: Freshness, Callable, NotCallable, the injectable Clock with SystemClock and FakeClock, and fresh_until = now + min(ttl or max_age, max_age). Freshness is per ItemKind (a refinement documented in catalog/mod.rs). Tests passed."
 ```
 **Do**
 1. `Freshness { Cold, Fresh { until: Instant }, Stale }`.
@@ -2164,10 +2230,10 @@ newDeps: []
 4. Make the clock injectable (a `trait Clock { fn now(&self) -> Instant }`, with a fake clock in tests).
 
 **Acceptance criteria**
-- [ ] `cold_catalog_is_unknown` passes.
-- [ ] `expired_catalog_is_unknown` passes.
-- [ ] `fresh_catalog_answers_yes_no` passes.
-- [ ] `ttl_capped_by_max_age` passes.
+- [x] `cold_catalog_is_unknown` passes.
+- [x] `expired_catalog_is_unknown` passes.
+- [x] `fresh_catalog_answers_yes_no` passes.
+- [x] `ttl_capped_by_max_age` passes.
 
 **Verify**
 ```powershell
@@ -2180,7 +2246,7 @@ key: E02-EN03-T03
 type: Sub-task
 parent: E02-EN03
 priority: Highest
-status: Backlog
+status: Done
 sprint: 2
 component: ac-engine
 labels: []
@@ -2189,6 +2255,8 @@ dependsOn: [E02-EN03-T02]
 planRefs: ["§8.9", "§15.10"]
 files: [crates/ac-engine/src/catalog/refresh.rs, crates/ac-engine/tests/refresh.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: Added catalog/refresh.rs: ListFetcher returns a BoxFuture. CatalogRefresher is single-flight per kind using futures Shared and tokio timeout, removes its entry by ptr_eq, and marks the kind stale on error. RefreshHandle::spawn_check resolves via decide(), and denies at once without a runtime. The hold channel's Resolution carries the dev-mode unknown_target finding. Tests passed (multi-thread burst of 10)."
 ```
 **Do**
 1. `#[async_trait]`-free trait: `pub trait ListFetcher: Send + Sync { fn refresh(&self, kind: ItemKind, meta: Option<Value>) -> BoxFuture<'static, Result<(), FetchError>>; }`. The implementation (in ac-proxy, E03-EN03-T06) sends synthetic list requests **through the pipeline** and resolves once `CatalogCommit` has applied the last page.
@@ -2205,9 +2273,9 @@ newDeps: []
    - an error → `Deny(UpstreamUnavailable)`.
 
 **Acceptance criteria**
-- [ ] `concurrent_ensure_fresh_calls_fetch_once` passes (10 tasks, a fake fetcher counter reads 1).
-- [ ] `refresh_timeout_returns_error` passes.
-- [ ] `refresh_error_propagates_to_all_waiters` passes.
+- [x] `concurrent_ensure_fresh_calls_fetch_once` passes (10 tasks, a fake fetcher counter reads 1).
+- [x] `refresh_timeout_returns_error` passes.
+- [x] `refresh_error_propagates_to_all_waiters` passes.
 
 **Verify**
 ```powershell
@@ -2220,7 +2288,7 @@ key: E02-EN03-T04
 type: Sub-task
 parent: E02-EN03
 priority: Highest
-status: Backlog
+status: Done
 sprint: 2
 component: ac-engine
 labels: [security]
@@ -2229,6 +2297,8 @@ dependsOn: [E02-EN03-T03, E02-EN01-T04]
 planRefs: ["§9.1 (CallTargetGuard)", "§8.9", "§4.4"]
 files: [crates/ac-engine/src/floor/call_target.rs, crates/ac-engine/src/floor/catalog_commit.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: Added floor/call_target.rs: Unknown holds with a CatalogRefresh reason and a 12 s timeout, and denies -32014 without a refresher; a missing name is -32602. Added floor/catalog_commit.rs: first and last page come from PendingRequest.cursor (new field) and nextCursor, ttlMs is applied, and discover results that inline lists count. Fixed the pipeline: the correlation snapshot falls back to cx.correlated.method, so list interests match without a Correlation. Tests passed through the real pipeline."
 ```
 **Do**
 1. **CallTargetGuard** (`FloorPre`; hook `ClientRequest`; methods `tools/call`, `prompts/get`; `resources/read` is handled by policy later). Read the target name with `Method::target_name_field()`, then branch on `is_callable`:
@@ -2246,12 +2316,12 @@ newDeps: []
    - `mark_fresh(result.ttlMs)`.
 
 **Acceptance criteria**
-- [ ] `cold_call_parks_and_allows_after_refresh` passes.
-- [ ] `cold_call_blocked_item_denied_after_refresh` passes.
-- [ ] `refresh_failure_denies_with_32014` passes.
-- [ ] `dev_mode_unknown_tool_allowed_with_finding` passes.
-- [ ] `policy_mode_unlisted_tool_denied` passes.
-- [ ] `catalog_commit_marks_fresh_with_ttl` passes.
+- [x] `cold_call_parks_and_allows_after_refresh` passes.
+- [x] `cold_call_blocked_item_denied_after_refresh` passes.
+- [x] `refresh_failure_denies_with_32014` passes.
+- [x] `dev_mode_unknown_tool_allowed_with_finding` passes.
+- [x] `policy_mode_unlisted_tool_denied` passes.
+- [x] `catalog_commit_marks_fresh_with_ttl` passes.
 
 **Verify**
 ```powershell

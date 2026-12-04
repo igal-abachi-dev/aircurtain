@@ -1,0 +1,15 @@
+---
+source: crates/ac-engine/tests/types.rs
+expression: finding
+---
+{
+  "id": "00000000000000000000000000",
+  "layer": "floor",
+  "rule": "floor.would_deny_example",
+  "severity": "critical",
+  "action": "would_deny",
+  "message": "example",
+  "detail": {
+    "tool": "exec"
+  }
+}
