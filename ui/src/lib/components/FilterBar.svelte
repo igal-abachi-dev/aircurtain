@@ -10,6 +10,7 @@
   }
 
   let { onchange, delay = 200 }: Props = $props();
+  const PLACEHOLDER = 'method:tools/call tool:query status:denied "free text"';
   let text = $state('');
   const parsed = $derived(parseFilter(text));
 
@@ -24,7 +25,7 @@
   <input
     type="search"
     bind:value={text}
-    placeholder="method:tools/call tool:query status:denied "free text""
+    placeholder={PLACEHOLDER}
     aria-label="Filter frames"
     spellcheck="false"
     class="min-w-64 flex-1 rounded border border-input bg-transparent px-2 py-1 font-mono text-sm"
