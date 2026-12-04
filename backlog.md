@@ -3425,9 +3425,12 @@ key: E04-EN02
 type: Enabler
 parent: E04
 priority: High
-status: Ready
+status: Blocked
+blockedReason: "T02 blocked on E08-S01-T02"
 points: 5
 labels: [enabler]
+log:
+  - "2026-12-04 Blocked: T01 done. The AC 'aircurtain wrap --url works' needs the CLI (T02, blocked on E08). The bridge itself works in tests: the HttpUp suites run a stdio-side session against the HTTP fixture in both eras."
 ```
 **Acceptance criteria**
 - [ ] `aircurtain wrap --url …` works for both eras, including cancellation.
@@ -3438,7 +3441,7 @@ key: E04-EN02-T01
 type: Sub-task
 parent: E04-EN02
 priority: High
-status: Backlog
+status: Done
 sprint: 3
 component: ac-proxy
 labels: []
@@ -3447,14 +3450,16 @@ dependsOn: [E04-EN01-T04]
 planRefs: ["§8.5 (rows 1–2)", "§7.3 (Bridge)"]
 files: [crates/ac-proxy/src/bridge.rs, crates/ac-proxy/tests/bridge.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: Added bridge.rs: upstream_cancel(era) returns AbortStream (modern) or PostNotification (legacy); HttpUp::send uses it. stream_closed(era, id) gives notifications/cancelled {requestId} for a modern HTTP downstream closing a stream to a stdio upstream, and None for legacy (for HttpDown, E04-EN03). Tests passed, plus bridge_http_stream_close_maps_per_era; the modern test also checks no notification is POSTed."
 ```
 **Do**
 1. When the downstream is stdio and the upstream is HTTP, a host `notifications/cancelled` becomes `HttpUp::cancel(id)`. In the modern era that aborts the stream; in the legacy era it POSTs the notification.
 2. When the downstream is HTTP and the upstream is stdio (used by E04-EN03): a modern stream close → send `notifications/cancelled { requestId }` to the child. A legacy stream close sends nothing.
 
 **Acceptance criteria**
-- [ ] `bridge_stdio_cancel_modern_aborts_stream` passes.
-- [ ] `bridge_stdio_cancel_legacy_posts_notification` passes.
+- [x] `bridge_stdio_cancel_modern_aborts_stream` passes.
+- [x] `bridge_stdio_cancel_legacy_posts_notification` passes.
 
 **Verify**
 ```powershell
@@ -3467,7 +3472,8 @@ key: E04-EN02-T02
 type: Sub-task
 parent: E04-EN02
 priority: High
-status: Backlog
+status: Blocked
+blockedReason: "depends on E08-S01-T02 (ac wrap command), outside E03-E06 scope"
 sprint: 3
 component: ac-cli
 labels: [e2e]
@@ -3476,6 +3482,8 @@ dependsOn: [E04-EN02-T01, E08-S01-T02, E04-EN01-T06]
 planRefs: ["§4.5", "§14"]
 files: [crates/ac-cli/src/commands/wrap.rs, crates/ac-cli/tests/e2e_bridge.rs]
 newDeps: []
+log:
+  - "2026-12-04 Blocked: wrap --url wiring lives in ac-cli's wrap command."
 ```
 **Do**
 1. `wrap --url URL [--header …]` builds `UpLink::Http` instead of spawning a process.

@@ -45,7 +45,10 @@ use tokio::sync::mpsc;
 use tokio_util::codec::Decoder as _;
 
 use super::client::{ClientOpts, UpstreamError, build_client, reject_redirect};
-use crate::stdio::{CHANNEL_CAPACITY, SeqCounter, UpEvent};
+use crate::{
+    bridge::{UpstreamCancel, upstream_cancel},
+    stdio::{CHANNEL_CAPACITY, SeqCounter, UpEvent},
+};
 
 /// How long the legacy `DELETE` on shutdown may take.
 pub const DELETE_TIMEOUT: Duration = Duration::from_secs(2);
@@ -147,7 +150,9 @@ impl HttpUp {
     /// `notifications/cancelled` cancels the request's stream instead of being POSTed.
     pub fn send(&self, frame: Frame, era: &Era) {
         let era_modern = matches!(era, Era::Modern(_));
-        if era_modern && frame.method() == Some(&Method::Cancelled) {
+        if frame.method() == Some(&Method::Cancelled)
+            && upstream_cancel(era) == UpstreamCancel::AbortStream
+        {
             if let Some(id) = frame
                 .params()
                 .and_then(|p| p.get("requestId"))
