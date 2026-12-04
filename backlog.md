@@ -3608,11 +3608,13 @@ pnpm -C crates/ac-testkit/interop install ; cargo nextest run -p aircurtain e2e_
 key: E05
 type: Epic
 priority: Highest
-status: Backlog
+status: Done
 fixVersion: v0.1-preview
 sprint: 1
 dependsOn: [E00, E02]
 planRefs: ["§13", "§4.6", "§7.4", "§9.6 (Telemetry hygiene)", "D6"]
+log:
+  - "2026-12-04 Done: Exit criteria met: multi_process_wal_no_lost_commits (5 writers plus a concurrent reader), emit_never_blocks_when_channel_full, and the redaction tests (secrets are redacted in raw, final, FTS, findings and logs)."
 ```
 **Goal:** SQLite persistence for traces, findings, catalogs, holds and bench runs, with:
 - one writer thread per process;
@@ -3623,9 +3625,9 @@ planRefs: ["§13", "§4.6", "§7.4", "§9.6 (Telemetry hygiene)", "D6"]
 - retention.
 
 **Exit criteria**
-- [ ] Five processes plus the hub writing concurrently don't lose committed data.
-- [ ] `emit` never blocks.
-- [ ] Secrets never reach disk (tests).
+- [x] Five processes plus the hub writing concurrently don't lose committed data.
+- [x] `emit` never blocks.
+- [x] Secrets never reach disk (tests).
 
 #### E05-EN01 · Store implementation
 ```yaml
@@ -3633,12 +3635,14 @@ key: E05-EN01
 type: Enabler
 parent: E05
 priority: Highest
-status: Ready
+status: Done
 points: 21
 labels: [enabler]
+log:
+  - "2026-12-04 Done: Every pragma, the STRICT tables and the FKs match plan §13 (schema tests)."
 ```
 **Acceptance criteria**
-- [ ] Every pragma, the STRICT tables and the foreign keys match plan §13.
+- [x] Every pragma, the STRICT tables and the foreign keys match plan §13.
 
 ##### E05-EN01-T01 · Connection setup and schema migration v1
 ```yaml
@@ -3646,7 +3650,7 @@ key: E05-EN01-T01
 type: Sub-task
 parent: E05-EN01
 priority: Highest
-status: Ready
+status: Done
 sprint: 1
 component: ac-store
 labels: [windows]
@@ -3655,6 +3659,8 @@ dependsOn: [E00-EN01-T02, E00-EN02-T07]
 planRefs: ["§13 (all)", "ADR-0007"]
 files: [crates/ac-store/src/lib.rs, crates/ac-store/src/conn.rs, crates/ac-store/src/migrate.rs, crates/ac-store/migrations/0001_init.sql, crates/ac-store/tests/schema.rs]
 newDeps: ["rusqlite@0.43 (bundled)", "ulid@1"]
+log:
+  - "2026-12-04 Done: Added conn.rs and migrate.rs. open_writer sets auto_vacuum=INCREMENTAL on an empty file, then WAL, NORMAL, foreign_keys, busy_timeout=5000 and temp_store=MEMORY. open_reader is read-only with query_only. 0001_init.sql is the plan §13 SQL verbatim; schema_migrations is created by the migrator. directories@6 (current), with the flat path %LOCALAPPDATA%\aircurtain\traces.db built from BaseDirs. Tests passed on Windows, and clippy and self-review passed."
 ```
 **Do**
 1. `open_writer(path) -> Result<Connection>`:
@@ -3667,12 +3673,12 @@ newDeps: ["rusqlite@0.43 (bundled)", "ulid@1"]
 5. Default DB path: `directories::ProjectDirs::from("dev", "aircurtain", "aircurtain").data_local_dir().join("traces.db")`, i.e. `%LOCALAPPDATA%\aircurtain\aircurtain\data` on Windows; flatten it to `%LOCALAPPDATA%\aircurtain\traces.db` if `directories` nests it, and document the final path. Add `directories@5` to `newDeps` when you get here.
 
 **Acceptance criteria**
-- [ ] `migrations_create_strict_tables` passes (each table's `sql` in `sqlite_schema` contains `STRICT`, except `frames_fts`).
-- [ ] `foreign_keys_on_for_writer_and_reader` passes.
-- [ ] `reader_cannot_write` passes.
-- [ ] `fts5_available` passes.
-- [ ] `sqlite_supports_contentless_delete` passes (version ≥ 3.43).
-- [ ] `pragmas_match_plan` passes (`journal_mode = wal`, `synchronous = 1`, `auto_vacuum = 2`).
+- [x] `migrations_create_strict_tables` passes (each table's `sql` in `sqlite_schema` contains `STRICT`, except `frames_fts`).
+- [x] `foreign_keys_on_for_writer_and_reader` passes.
+- [x] `reader_cannot_write` passes.
+- [x] `fts5_available` passes.
+- [x] `sqlite_supports_contentless_delete` passes (version ≥ 3.43).
+- [x] `pragmas_match_plan` passes (`journal_mode = wal`, `synchronous = 1`, `auto_vacuum = 2`).
 
 **Verify**
 ```powershell
@@ -3685,7 +3691,7 @@ key: E05-EN01-T02
 type: Sub-task
 parent: E05-EN01
 priority: Highest
-status: Backlog
+status: Done
 sprint: 2
 component: ac-store
 labels: [perf]
@@ -3694,6 +3700,8 @@ dependsOn: [E05-EN01-T01, E02-EN01-T05]
 planRefs: ["§13 (Access pattern)", "§4.1 rule 4", "§4.7"]
 files: [crates/ac-store/src/writer.rs, crates/ac-store/tests/writer.rs]
 newDeps: ["crossbeam-channel@0.5"]
+log:
+  - "2026-12-04 Done: Added writer.rs: one thread, a bounded(8192) crossbeam queue, and batches of up to 512 or 25 ms in BEGIN IMMEDIATE. Frames, FTS rows (64 KiB body) and findings are written, and response/request pair_id is linked both ways. A failed commit counts its traces as dropped. emit uses try_send; control has a 1 s timeout; flush and shutdown are provided. Frames for a not-yet-upserted session get a placeholder row so the FK holds, and the session upsert uses ON CONFLICT (not REPLACE, which would cascade-delete). Tests passed."
 ```
 **Do**
 1. `StoreWriter::spawn(path) -> StoreWriterHandle`: one OS thread owns the writer connection. Use a bounded `crossbeam_channel` (capacity 8192) of `StoreMsg::{Trace(TraceEvent), SessionUpsert(SessionRow), ServerLog(..), CatalogSnapshot(..), HoldUpdate(..), BenchRun(..), BenchTrial(..), Flush(oneshot::Sender<()>)}`.
@@ -3704,10 +3712,10 @@ newDeps: ["crossbeam-channel@0.5"]
 4. `StoreWriterHandle` implements `TelemetrySink`: `emit` does `try_send`; when the channel is full, `dropped.fetch_add(1)`. Also add `control(msg)`, a **blocking-with-timeout** send for important rows (sessions, holds); 1 s timeout, then an error.
 
 **Acceptance criteria**
-- [ ] `writer_batches_and_commits` passes.
-- [ ] `emit_never_blocks_when_channel_full` passes (a stalled writer, 10,000 emits finish in under 50 ms, and `dropped > 0`).
-- [ ] `findings_linked_to_frames` passes.
-- [ ] `flush_waits_for_commit` passes.
+- [x] `writer_batches_and_commits` passes.
+- [x] `emit_never_blocks_when_channel_full` passes (a stalled writer, 10,000 emits finish in under 50 ms, and `dropped > 0`).
+- [x] `findings_linked_to_frames` passes.
+- [x] `flush_waits_for_commit` passes.
 
 **Verify**
 ```powershell
@@ -3720,7 +3728,7 @@ key: E05-EN01-T03
 type: Sub-task
 parent: E05-EN01
 priority: Highest
-status: Backlog
+status: Done
 sprint: 2
 component: ac-store
 labels: [security]
@@ -3729,6 +3737,8 @@ dependsOn: [E05-EN01-T02]
 planRefs: ["§9.6 (Telemetry hygiene)", "§9.5 (secrets)", "§10 #26"]
 files: [crates/ac-engine/src/secrets.rs, crates/ac-store/src/redact.rs, crates/ac-store/tests/redact.rs]
 newDeps: ["regex@1"]
+log:
+  - "2026-12-04 Done: Added ac_engine::secrets (a RegexSet with the 8 patterns; find and redact) and redact.rs: headers, keys and value patterns, applied to the stored raw and final only, plus finding messages, details and server log lines. The 1 MiB cap keeps the original size and adds a store.truncated finding. Refinement: key matching is word-based (camel, snake and kebab split), so tokenizer, maxTokens and passthrough aren't blanked; progressToken is exempt. Tests passed."
 ```
 **Do**
 1. `ac_engine::secrets` (shared with the sanitizer later) is a `RegexSet` plus named patterns:
@@ -3749,12 +3759,12 @@ newDeps: ["regex@1"]
 4. Payload cap (default 1 MiB): store the first 1 MiB of the redacted bytes, set `size` to the original length, and add a finding with rule `store.truncated`.
 
 **Acceptance criteria**
-- [ ] `redacts_authorization_header` passes.
-- [ ] `redacts_secret_keys_nested` passes.
-- [ ] `redacts_token_patterns` passes.
-- [ ] `does_not_redact_benign_text` passes.
-- [ ] `truncates_over_cap_and_records_size` passes.
-- [ ] `forwarded_frame_unchanged_by_redaction` passes.
+- [x] `redacts_authorization_header` passes.
+- [x] `redacts_secret_keys_nested` passes.
+- [x] `redacts_token_patterns` passes.
+- [x] `does_not_redact_benign_text` passes.
+- [x] `truncates_over_cap_and_records_size` passes.
+- [x] `forwarded_frame_unchanged_by_redaction` passes.
 
 **Verify**
 ```powershell
@@ -3767,7 +3777,7 @@ key: E05-EN01-T04
 type: Sub-task
 parent: E05-EN01
 priority: High
-status: Backlog
+status: Done
 sprint: 2
 component: ac-store
 labels: []
@@ -3776,6 +3786,8 @@ dependsOn: [E05-EN01-T01]
 planRefs: ["§7.4", "§12.2"]
 files: [crates/ac-store/src/read.rs, crates/ac-store/src/pool.rs, crates/ac-store/tests/read.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: Added pool.rs (4 read-only connections, overflow opens a temporary one) and read.rs: sessions, session, frames (filters, id cursor, limit at most 500), frame (raw, final, pair, findings), catalog_history, frames_since and max_frame_id. fts_query quotes every token. Tests passed, including paging that stays stable while frames arrive."
 ```
 **Do**
 1. `ReaderPool` holds 4 reader connections in a `Mutex<Vec<Connection>>`. Callers `with_conn(|c| …)`. Async callers wrap this in `tokio::task::spawn_blocking`.
@@ -3787,10 +3799,10 @@ newDeps: []
 3. FTS: turn the user's text into a safe MATCH expression. Split it on whitespace, quote each token (doubling any `"` inside), and join with spaces. Never pass raw user text to MATCH.
 
 **Acceptance criteria**
-- [ ] `frames_search_fts` passes.
-- [ ] `frames_cursor_paging_stable` passes.
-- [ ] `frame_detail_includes_pair_and_findings` passes.
-- [ ] `fts_query_escapes_quotes` passes (the input `he said "drop` doesn't error).
+- [x] `frames_search_fts` passes.
+- [x] `frames_cursor_paging_stable` passes.
+- [x] `frame_detail_includes_pair_and_findings` passes.
+- [x] `fts_query_escapes_quotes` passes (the input `he said "drop` doesn't error).
 
 **Verify**
 ```powershell
@@ -3803,7 +3815,7 @@ key: E05-EN01-T05
 type: Sub-task
 parent: E05-EN01
 priority: High
-status: Backlog
+status: Done
 sprint: 2
 component: ac-store
 labels: []
@@ -3812,6 +3824,8 @@ dependsOn: [E05-EN01-T04]
 planRefs: ["§4.6 (Live feed)", "§13 (Retention)"]
 files: [crates/ac-store/src/tail.rs, crates/ac-store/src/retention.rs, crates/ac-store/tests/tail_retention.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: Added tail.rs (DbTail::poll) and retention.rs: enforce deletes ended sessions older than max_age, then evicts the oldest ended sessions while used bytes (pages minus freelist) exceed the cap, then runs incremental_vacuum. FTS rows are deleted explicitly. Live sessions are never deleted. The writer runs retention at startup and every 10 min when WriterConfig.retention is set, and on StoreMsg::Retention. Tests passed."
 ```
 **Do**
 1. `DbTail::poll(since_id, limit) -> Vec<FrameRow>`: rows with `id > since_id`, ascending.
@@ -3822,9 +3836,9 @@ newDeps: []
    - Run it at startup and every 10 minutes on the writer thread (as a `StoreMsg::Retention`).
 
 **Acceptance criteria**
-- [ ] `db_tail_returns_new_rows_only` passes.
-- [ ] `retention_deletes_old_sessions_cascades` passes.
-- [ ] `retention_respects_size_cap` passes.
+- [x] `db_tail_returns_new_rows_only` passes.
+- [x] `retention_deletes_old_sessions_cascades` passes.
+- [x] `retention_respects_size_cap` passes.
 
 **Verify**
 ```powershell
@@ -3837,7 +3851,7 @@ key: E05-EN01-T06
 type: Sub-task
 parent: E05-EN01
 priority: High
-status: Backlog
+status: Done
 sprint: 2
 component: ac-store
 labels: [windows, perf]
@@ -3846,6 +3860,8 @@ dependsOn: [E05-EN01-T02]
 planRefs: ["§4.6", "§13", "ADR-0007"]
 files: [crates/ac-store/examples/stress_writer.rs, crates/ac-store/tests/multi_process.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: Added the stress_writer example and the multi_process test: 5 processes × 2000 frames, a concurrent reader, stored = sum(WROTE - DROPPED), about 1.1 s on Windows."
 ```
 **Do**
 1. Write an example binary `stress_writer <db> <n>` that emits `n` trace events through `StoreWriter`, then flushes and prints `WROTE=<n> DROPPED=<d>`.
@@ -3855,7 +3871,7 @@ newDeps: []
    - total time under 30 s.
 
 **Acceptance criteria**
-- [ ] `multi_process_wal_no_lost_commits` passes on Windows.
+- [x] `multi_process_wal_no_lost_commits` passes on Windows.
 
 **Verify**
 ```powershell

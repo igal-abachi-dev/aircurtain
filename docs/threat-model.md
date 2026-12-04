@@ -49,7 +49,7 @@ This document tracks the threat model and WAF bypass checklist from [plan §10](
 | 23 | MRTR tampering (keys, method swap on retry) | Floor/AskCorrelation | Match original + issued keys | TBD (E10-EN03-T06) |
 | 24 | DNS rebinding against the UI or proxy | UI/API | Host + Origin + token | TBD (E06-EN01-T02, E04-EN03-T05) |
 | 25 | CSRF or clickjacking on Approve | UI/API | Header token, no cookies, `X-Frame-Options` | TBD (E06-EN01-T02) |
-| 26 | Secrets in traces | Store/Redactor | Redact before write | TBD (E05-EN01-T03) |
+| 26 | Secrets in traces | Store/Redactor | Redact before write | `ac-store` tests `redacts_*`, `does_not_redact_benign_text`, `forwarded_frame_unchanged_by_redaction` (E05-EN01-T03) |
 | 27 | Policy weakening via YAML (`allow: "*"`) | Floor | Floor immune; `--unsafe-*` only from the CLI | TBD (E09-EN02-T07) |
 | 28 | ReDoS or CEL DoS (CVE-2025-62162 class) | Engine | `regex` crate (linear); cel ≥ 0.11.4; deadline; `catch_unwind`; fuzz | `panic_in_interceptor_becomes_internal_deny` (catch_unwind); CEL TBD (E10-EN02-T01) |
 | 29 | Batch smuggling | Floor | Split, or reject outside 2025-03-26 | `batch_split_preserves_order`, `batch_empty_is_error`, `batch_allowed_only_2025_03_26`, `frame_guard_rejects_batch_outside_2025_03_26` |
