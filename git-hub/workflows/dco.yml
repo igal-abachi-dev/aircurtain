@@ -1,0 +1,30 @@
+name: DCO
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  dco:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Check sign-offs
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          commits=$(git rev-list "$BASE_SHA..$HEAD_SHA")
+          failed=0
+          for commit in $commits; do
+            trailers=$(git log -1 --format='%(trailers:key=Signed-off-by,valueonly)' "$commit")
+            if ! grep -Eq '^[^<]+<[^<>[:space:]]+>$' <<< "$trailers"; then
+              echo "Missing Signed-off-by trailer in $commit"
+              failed=1
+            fi
+          done
+          exit "$failed"

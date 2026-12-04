@@ -1,0 +1,48 @@
+version: 1
+mode: enforce                    # enforce | monitor  (monitor = findings only; never affects Sublayer 1)
+# No global "allow unlisted tools" switch exists: in policy mode unlisted tools are denied.
+# Allow everything from one server only explicitly, with  tools: { "*": { allow: true } }.
+defaults:
+  deny_style: tool_error         # tool_error | rpc_error (tools/call only)
+context:                         # values usable as ${ctx:…}; missing → refuse to start
+  tenant: ${env:TENANT_ID}
+env_allow: [TENANT_ID]           # only these env vars are visible to CEL as env.*
+
+servers:
+  postgres:                      # = --name (install uses the host-config key)
+    tools:
+      query:
+        allow: true
+        tags: [untrusted_output]           # results go through the sanitizer
+        when:                              # ALL must be true (CEL)
+          - id: read-only-sql
+            rule: 'sql_read_only(args.sql, "postgres")'
+            message: "Only read-only SQL is allowed"
+          - id: row-cap
+            rule: '!has(args.limit) || args.limit <= 1000'
+        params:
+          tenant_id: { lock: "${ctx:tenant}", hide: true, on_override: deny }   # deny | overwrite
+      "drop_*": { allow: false }
+    prompts:   { allow: ["*"] }
+    resources: { allow_uris: ["postgres://*/schema/*"] }
+    client_features:                       # what the server may ask of the host (legacy requests or MRTR asks)
+      sampling: deny
+      elicitation: { form: allow, url: deny }
+      roots: { expose: ["${workspace}"] }
+
+  filesystem:
+    tools:
+      read_text_file:
+        params:
+          path: { allowed_paths: ["${workspace}/**"] }
+      write_file:
+        hold: { timeout: 120s, on_timeout: deny }   # local approve/deny in the UI
+      "*": { allow: true }
+
+  playwright:
+    tools:
+      "*": { allow: true, tags: [untrusted_output] }
+    sanitizer:
+      injection: { action: annotate, block_score: 0.9 }
+      exfil_links: neutralize
+      pii: redact

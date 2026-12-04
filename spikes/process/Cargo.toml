@@ -1,0 +1,13 @@
+[package]
+name = "process-spike"
+version = "0.0.0"
+edition = "2024"
+license = "BSD-3-Clause"
+publish = false
+
+[workspace]
+
+[dependencies]
+process-wrap = { version = "=11.0.0", features = ["tokio1"] }
+tokio = { version = "1.54", features = ["io-util", "macros", "process", "rt", "time"] }
+which = "8"

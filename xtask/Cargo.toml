@@ -1,0 +1,14 @@
+[package]
+name = "xtask"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+clap.workspace = true
+serde.workspace = true
+serde-saphyr.workspace = true
+
+[lints]

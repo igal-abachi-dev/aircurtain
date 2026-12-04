@@ -1,0 +1,6 @@
+disallowed-methods = [
+    { path = "std::io::stdout", reason = "stdout is the MCP channel; use ac_proxy::stdio::StdoutWriter or ac_cli::output" },
+    { path = "tokio::io::stdout", reason = "stdout is the MCP channel; use ac_proxy::stdio::StdoutWriter or ac_cli::output" },
+    { path = "std::process::Command::new", reason = "spawn upstream servers via ac_proxy::process::CommandResolver/ProcessTree" },
+    { path = "tokio::process::Command::new", reason = "spawn upstream servers via ac_proxy::process::CommandResolver/ProcessTree" },
+]
