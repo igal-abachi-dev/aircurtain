@@ -3964,13 +3964,15 @@ key: E06-EN01
 type: Enabler
 parent: E06
 priority: High
-status: Ready
+status: Done
 points: 13
 labels: [enabler, security]
+log:
+  - "2026-12-04 Done: Spoofed Host/Origin get 403 (rejects_foreign_host_header, rejects_foreign_origin, guard_checks_host_and_origin). CORS headers are never sent (no_cors_headers: OPTIONS returns 405 and access-control-* is stripped)."
 ```
 **Acceptance criteria**
-- [ ] Spoofed Host or Origin headers get 403.
-- [ ] No CORS headers are ever sent.
+- [x] Spoofed Host or Origin headers get 403.
+- [x] No CORS headers are ever sent.
 
 ##### E06-EN01-T01 · Bind with fallback, `hub.json`, `/api/v1/health`
 ```yaml
@@ -4062,7 +4064,7 @@ key: E06-EN01-T03
 type: Sub-task
 parent: E06-EN01
 priority: High
-status: Backlog
+status: Done
 sprint: 3
 component: ac-api
 labels: [ui]
@@ -4071,6 +4073,8 @@ dependsOn: [E06-EN01-T01, E00-EN02-T05]
 planRefs: ["§5 (UI)", "ADR-0005"]
 files: [crates/ac-api/src/assets.rs, crates/ac-api/build.rs, crates/ac-api/Cargo.toml, crates/ac-api/tests/assets.rs]
 newDeps: ["rust-embed@8.14", "mime_guess@2"]
+log:
+  - "2026-12-04 Done: Added assets.rs: the embed-ui feature (default) runs rust-embed 8.14 with interpolate-folder-path. build.rs uses ../../ui/dist when index.html exists, else writes a placeholder ('UI not built: run cargo xtask build-ui'). Deviation: the placeholder goes to OUT_DIR/ui-placeholder, not target/ui-placeholder (build scripts should write only to OUT_DIR). AssetSource::{Embedded, Dir, Dev{base, client}}: AC_UI_DEV proxies to Vite with build_client, debug builds only. The router nests /api (JSON 404 fallback); everything else goes to spa: file, else index.html (a missing /assets/* returns 404), mime_guess, immutable cache for /assets/, no-cache otherwise, traversal-safe names, non-GET returns 405. It also builds with --no-default-features. Tests passed."
 ```
 **Do**
 1. Feature `embed-ui` (on by default). Embed `../../ui/dist` with rust-embed. If `ui/dist/index.html` is missing at build time, `build.rs` creates `target/ui-placeholder/index.html` ("UI not built: run `cargo xtask build-ui`") and embeds that instead, so `cargo build` works without Node.
@@ -4081,9 +4085,9 @@ newDeps: ["rust-embed@8.14", "mime_guess@2"]
 3. In debug builds, with the environment variable `AC_UI_DEV=http://localhost:5173`, proxy non-API requests to Vite.
 
 **Acceptance criteria**
-- [ ] `serves_index_and_assets` passes.
-- [ ] `spa_fallback_returns_index` passes.
-- [ ] `builds_without_ui_dist` passes (CI job without Node).
+- [x] `serves_index_and_assets` passes.
+- [x] `spa_fallback_returns_index` passes.
+- [x] `builds_without_ui_dist` passes (CI job without Node).
 
 **Verify**
 ```powershell
