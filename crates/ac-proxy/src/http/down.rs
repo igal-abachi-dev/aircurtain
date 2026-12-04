@@ -224,7 +224,7 @@ async fn dispatch(mut out: mpsc::Receiver<Bytes>, link: Arc<Link>) {
                 route
             };
             if let Some(route) = route {
-                value["id"] = route.client_id;
+                set(&mut value, "id", route.client_id);
                 let _ = route.tx.send(value).await;
             }
             // No route: its client left (legacy), or it was never ours.
@@ -264,6 +264,13 @@ async fn dispatch(mut out: mpsc::Receiver<Bytes>, link: Arc<Link>) {
             }
             let _ = tx.send(value).await;
         }
+    }
+}
+
+/// Sets `value[key]` when `value` is an object.
+fn set(value: &mut Value, key: &str, field: Value) {
+    if let Some(object) = value.as_object_mut() {
+        object.insert(key.to_owned(), field);
     }
 }
 
@@ -318,12 +325,14 @@ fn is_final(value: &Value, client_id: &Value) -> bool {
 fn sse_reply(
     first: Option<Value>,
     rx: mpsc::Receiver<Value>,
-    mut guard: ReplyGuard,
+    guard: ReplyGuard,
     client_id: Value,
     keepalive: Duration,
 ) -> Response {
     let (tx, body_rx) = mpsc::channel::<Bytes>(16);
     tokio::spawn(async move {
+        // Move the whole guard in (a field-only capture would drop it right away).
+        let mut guard = guard;
         let mut rx = rx;
         if let Some(first) = first {
             let last = is_final(&first, &client_id);
@@ -476,8 +485,9 @@ async fn forward(state: &DownState, link: &Arc<Link>, frame: Frame) -> Response 
             && let Some(request) = value.pointer("/params/requestId").cloned()
             && let Some(internal) = link.internal_for(&request)
             && let Ok(internal) = serde_json::from_str::<Value>(&internal)
+            && let Some(params) = value.get_mut("params")
         {
-            value["params"]["requestId"] = internal;
+            set(params, "requestId", internal);
         }
         let frame = Frame::from_value(value, Direction::HostToServer, link.meta());
         if link.inbox.send(Inbound::Frame(frame)).await.is_err() {
@@ -513,7 +523,7 @@ async fn forward(state: &DownState, link: &Arc<Link>, frame: Frame) -> Response 
         internal: RpcId::from_value(&internal).unwrap_or(RpcId::Num(0)),
         done: false,
     };
-    value["id"] = internal;
+    set(&mut value, "id", internal);
     let frame = Frame::from_value(value, Direction::HostToServer, link.meta());
     if link.inbox.send(Inbound::Frame(frame)).await.is_err() {
         return rpc_error(
