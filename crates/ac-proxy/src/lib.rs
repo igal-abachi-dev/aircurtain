@@ -20,6 +20,7 @@
 
 pub mod control;
 pub mod era;
+pub mod http;
 pub mod mux;
 pub mod process;
 pub mod refresh;

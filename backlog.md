@@ -2333,11 +2333,14 @@ cargo nextest run -p aircurtain-engine call_target catalog_commit
 key: E03
 type: Epic
 priority: Highest
-status: Backlog
+status: Blocked
+blockedReason: "exit criteria need E03-S01 (blocked on E08 ac wrap)"
 fixVersion: v0.1-preview
 sprint: 2
 dependsOn: [E01, E02, E05]
 planRefs: ["§4.5", "§4.7", "§7.3", "§8.2", "§8.4", "§8.5", "§8.7", "§8.9"]
+log:
+  - "2026-12-04 Blocked: All enablers are done (EN01–EN04, 58 tests). The exit criteria (e2e suite, p99 benchmark, manual orphan/console check) need E03-S01, which is blocked on E08."
 ```
 **Goal:**
 - a session actor that sits between host stdio and an upstream child process;
@@ -2385,7 +2388,7 @@ planRefs: ["§8.7 (Spawning)", "ADR-0001"]
 files: [crates/ac-proxy/src/process/mod.rs, crates/ac-proxy/src/process/resolve.rs, "crates/ac-proxy/testdata/shims/*.cmd", crates/ac-proxy/tests/resolve.rs]
 newDeps: ["which@latest", "regex@1"]
 log:
-  - "2026-12-04 Done: Added process/resolve.rs. which_in (PATHEXT) and dunce, so there's no \?\ prefix (ADR-0001). A shim is recognised only when the text is generated (%~dp0 plus :find_dp0 or NPX_CLI_JS) and the ADR regexes match. A .js/.cjs/.mjs target becomes node.exe (from %dp0%, else PATH) + script + args. pnpm's native target runs as .exe when present. Otherwise CmdFallback, gated on safe args. which@8 (current). There are 5 CRLF shim vectors in testdata/shims. Parse tests run on every OS; resolution tests are Windows-only. Tests passed."
+  - "2026-12-04 Done: Added process/resolve.rs. which_in (PATHEXT) and dunce, so there's no verbatim path prefix (ADR-0001). A shim is recognised only when the text is generated (%~dp0 plus :find_dp0 or NPX_CLI_JS) and the ADR regexes match. A .js/.cjs/.mjs target becomes node.exe (from %dp0%, else PATH) + script + args. pnpm's native target runs as .exe when present. Otherwise CmdFallback, gated on safe args. which@8 (current). There are 5 CRLF shim vectors in testdata/shims. Parse tests run on every OS; resolution tests are Windows-only. Tests passed."
 ```
 **Do**
 1. Types:
@@ -2882,12 +2885,14 @@ key: E03-EN04
 type: Enabler
 parent: E03
 priority: High
-status: Ready
+status: Done
 points: 8
 labels: [enabler]
+log:
+  - "2026-12-04 Done: The hub can replay through the per-process control endpoint without a synthetic response reaching that process's host (control_replay_roundtrip, replay_live_result_returned_to_caller_only)."
 ```
 **Acceptance criteria**
-- [ ] The UI hub can replay a frame in another process without a synthetic response ever reaching that process's host.
+- [x] The UI hub can replay a frame in another process without a synthetic response ever reaching that process's host.
 
 ##### E03-EN04-T01 · `ControlEndpoint` (per-process local API)
 ```yaml
@@ -2895,7 +2900,7 @@ key: E03-EN04-T01
 type: Sub-task
 parent: E03-EN04
 priority: High
-status: Backlog
+status: Done
 sprint: 3
 component: ac-proxy
 labels: [security]
@@ -2904,6 +2909,8 @@ dependsOn: [E03-EN03-T03, E05-EN01-T02]
 planRefs: ["§4.6 (Control)", "§9.6"]
 files: [crates/ac-proxy/src/control.rs, crates/ac-proxy/tests/control.rs]
 newDeps: ["axum@0.8.9", "subtle@2", "hex@0.4"]
+log:
+  - "2026-12-04 Done: Added control.rs: axum 0.8.9 on 127.0.0.1:0, with a 32-byte hex token (rand + hex@0.4). The guard middleware checks Host is 127.0.0.1:port or localhost:port (else 403) and the Bearer token in constant time (subtle@2.6, else 401). Routes: replay {request, target live|sandbox, original_frame_id?} returns {synthetic_id, response, pid}; holds/{id} goes to the HoldBroker seam (E11; 404 without one); mocks returns 501 until E07; shutdown returns 202. The address and token are recorded on the session row via ControlCmd::SetControl, which goes through StoreControl::record, not telemetry. Tests passed."
 ```
 **Do**
 1. Bind axum on `127.0.0.1:0`. The token is 32 random bytes, hex-encoded.
@@ -2920,9 +2927,9 @@ newDeps: ["axum@0.8.9", "subtle@2", "hex@0.4"]
 4. Register `control_addr` and `control_token` on the session row through `StoreControl` (a direct write, not the lossy telemetry channel).
 
 **Acceptance criteria**
-- [ ] `control_rejects_missing_token` passes.
-- [ ] `control_rejects_foreign_host_header` passes.
-- [ ] `control_replay_roundtrip` passes.
+- [x] `control_rejects_missing_token` passes.
+- [x] `control_rejects_foreign_host_header` passes.
+- [x] `control_replay_roundtrip` passes.
 
 **Verify**
 ```powershell
@@ -2935,7 +2942,7 @@ key: E03-EN04-T02
 type: Sub-task
 parent: E03-EN04
 priority: High
-status: Backlog
+status: Done
 sprint: 3
 component: ac-proxy
 labels: []
@@ -2944,6 +2951,8 @@ dependsOn: [E03-EN04-T01]
 planRefs: ["§8.4", "§15.5"]
 files: [crates/ac-proxy/src/replay.rs, crates/ac-proxy/tests/replay.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: Added replay.rs: replay_live rejects lifecycle methods (UseSandbox, 409 over HTTP), strips the id, and sends a Synthetic request with origin Replay through the pipeline; the reply goes only to the caller (30 s timeout). Deviation: the trace's pair_hint stays the synthetic rpc id so the store pairs the replay request with its reply. The link to the original frame is a 'replay' finding with detail.original_frame_id. Tests passed."
 ```
 **Do**
 1. `replay_live(session, request: Value) -> Result<Frame, ReplayError>`:
@@ -2954,8 +2963,8 @@ newDeps: []
 2. The reply's `TraceEvent` has origin `Replay` and `pair_hint` = the original frame id, so the UI can show them side by side.
 
 **Acceptance criteria**
-- [ ] `replay_live_result_returned_to_caller_only` passes (the host's stdout receives nothing).
-- [ ] `replay_blocks_lifecycle_methods` passes.
+- [x] `replay_live_result_returned_to_caller_only` passes (the host's stdout receives nothing).
+- [x] `replay_blocks_lifecycle_methods` passes.
 
 **Verify**
 ```powershell
@@ -2968,7 +2977,7 @@ key: E03-EN04-T03
 type: Sub-task
 parent: E03-EN04
 priority: Medium
-status: Backlog
+status: Done
 sprint: 3
 component: ac-proxy
 labels: []
@@ -2977,6 +2986,8 @@ dependsOn: [E03-EN04-T02, E03-EN01-T03]
 planRefs: ["§8.4", "§15.5"]
 files: [crates/ac-proxy/src/replay.rs, crates/ac-proxy/tests/replay.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: replay_sandbox(spec, recorded, request) spawns a fresh StdioUp. Legacy servers get initialize with the recorded version, caps and clientInfo, then notifications/initialized; modern requests get the recorded _meta. The request and reply pass the session pipeline (origin Replay, the session catalog), then shutdown(1 s). The TODO(E04-EN01-T03) hook for HTTP upstreams is in place. The signature takes a Recorded{era, caps, info} rather than separate arguments. Tests passed, plus replay_sandbox_modern_injects_meta."
 ```
 **Do**
 1. `replay_sandbox(spec: &CommandSpec, era, client_caps: Value, client_info: Value, request: Value) -> Result<Frame>`:
@@ -2987,8 +2998,8 @@ newDeps: []
 2. For an HTTP upstream (after E04): a plain new POST, no spawn. Leave a `TODO(E04-EN01-T03)` hook.
 
 **Acceptance criteria**
-- [ ] `replay_sandbox_uses_fresh_process` passes (a different PID).
-- [ ] `replay_sandbox_legacy_initializes_first` passes.
+- [x] `replay_sandbox_uses_fresh_process` passes (a different PID).
+- [x] `replay_sandbox_legacy_initializes_first` passes.
 
 **Verify**
 ```powershell
@@ -3001,9 +3012,12 @@ key: E03-S01
 type: Story
 parent: E03
 priority: Highest
-status: Ready
+status: Blocked
+blockedReason: "children blocked on E08-S01-T02 / E08-S02-T06 / manual testing"
 points: 8
 labels: [e2e, windows]
+log:
+  - "2026-12-04 Blocked: All four tasks are blocked on E08 (wrap/install) or manual runs."
 ```
 **Acceptance criteria**
 - [ ] Given Claude Desktop (or any host) runs `aircurtain wrap -- <server>`, when the agent uses tools for an hour, then there are no protocol errors, the latency overhead stays within budget, and no processes or windows are left over.
@@ -3014,7 +3028,8 @@ key: E03-S01-T01
 type: Sub-task
 parent: E03-S01
 priority: Highest
-status: Backlog
+status: Blocked
+blockedReason: "depends on E08-S01-T02 (ac wrap command), outside E03-E06 scope"
 sprint: 3
 component: ac-cli
 labels: [e2e]
@@ -3023,6 +3038,8 @@ dependsOn: [E08-S01-T02, E00-EN04-T02]
 planRefs: ["§1.4 #1 #3", "§17"]
 files: [crates/ac-cli/tests/e2e_wrap.rs]
 newDeps: []
+log:
+  - "2026-12-04 Blocked: The e2e passthrough suite drives the ac wrap binary, which doesn't exist until E08-S01-T02."
 ```
 **Do:** using `ScriptedHost` against `env!("CARGO_BIN_EXE_aircurtain") wrap --headless --no-policy -- <fixture_bin()> [--era …]`, test:
 - legacy and modern initialize/discover, list and call;
@@ -3049,7 +3066,8 @@ key: E03-S01-T02
 type: Sub-task
 parent: E03-S01
 priority: High
-status: Backlog
+status: Blocked
+blockedReason: "depends on E03-S01-T01 (blocked on E08-S01-T02)"
 sprint: 3
 component: ac-cli
 labels: [perf, windows]
@@ -3058,6 +3076,8 @@ dependsOn: [E03-S01-T01]
 planRefs: ["§16"]
 files: [xtask/src/perf.rs, xtask/src/main.rs, docs/perf.md]
 newDeps: ["hdrhistogram@7.6 (xtask)"]
+log:
+  - "2026-12-04 Blocked: The overhead benchmark measures ac wrap end to end."
 ```
 **Do**
 1. Add `cargo xtask perf overhead [--calls 10000] [--max-p99-us 1000]`:
@@ -3082,7 +3102,8 @@ key: E03-S01-T03
 type: Sub-task
 parent: E03-S01
 priority: Medium
-status: Backlog
+status: Blocked
+blockedReason: "depends on E08-S02-T06, outside E03-E06 scope"
 sprint: 3
 component: docs
 labels: [docs, windows]
@@ -3091,6 +3112,8 @@ dependsOn: [E08-S02-T06]
 planRefs: ["§1.4 #1", "§14.1", "§17"]
 files: [docs/testing/manual-hosts.md]
 newDeps: []
+log:
+  - "2026-12-04 Blocked: The manual checklist covers ac install flows."
 ```
 **Do:** write step-by-step checks for each host (Claude Desktop, Claude Code, Cursor, VS Code, Codex):
 1. `ac install --host <h> --dry-run`, then for real;
@@ -3111,7 +3134,8 @@ key: E03-S01-T04
 type: Sub-task
 parent: E03-S01
 priority: High
-status: Backlog
+status: Blocked
+blockedReason: "manual test on real hosts; depends on E03-S01-T03"
 sprint: 3
 component: release
 labels: [human, windows, e2e]
@@ -3121,6 +3145,8 @@ dependsOn: [E03-S01-T03]
 planRefs: ["§1.4 #1"]
 files: [docs/testing/manual-hosts.md]
 newDeps: []
+log:
+  - "2026-12-04 Blocked: Manual host tests on Windows 10/11 machines need a person."
 ```
 **Do:** execute the checklist on clean Windows 10 and Windows 11 VMs, fill in the results table, and file a backlog item for every failure.
 **Acceptance criteria**
@@ -3950,7 +3976,7 @@ key: E06-EN01-T01
 type: Sub-task
 parent: E06-EN01
 priority: High
-status: Backlog
+status: Done
 sprint: 2
 component: ac-api
 labels: [windows]
@@ -3959,6 +3985,8 @@ dependsOn: [E02-EN01-T06, E00-EN01-T02]
 planRefs: ["§4.6 (UI hub election)", "§8.7 (Network)"]
 files: [crates/ac-api/src/lib.rs, crates/ac-api/src/server.rs, crates/ac-api/src/hub_file.rs, crates/ac-api/tests/server.rs]
 newDeps: ["axum@0.8.9 (ws)", "tower@0.5", "tower-http@0.6", "serde_json@1"]
+log:
+  - "2026-12-04 Done: Added server.rs: bind_hub / bind_hub_with (the bind is injectable) tries the preferred port then +1..+10, moving on for AddrInUse and PermissionDenied (10013), stopping on any other error, and listing the ports tried. AppState holds token and port; browser_url is http://127.0.0.1:port/#t=token. /api/v1/health needs no token. hub_file.rs: HubInfo, written with fsutil::atomic_write, removed only when the pid matches. find_hub probes /health with a 200 ms raw HTTP GET (reqwest arrives with E04). axum 0.8.9 with ws. tower-http wasn't needed: the headers are one middleware. Tests passed."
 ```
 **Do**
 1. `bind_hub(preferred: u16 /* 6274 */) -> Result<(TcpListener, u16)>`: try `127.0.0.1:preferred`, then preferred+1 … preferred+10. Treat `AddrInUse` **and** `PermissionDenied` (Windows excluded ranges, os error 10013) as "try the next port". If all fail, return an error listing the ports tried.
@@ -3967,10 +3995,10 @@ newDeps: ["axum@0.8.9 (ws)", "tower@0.5", "tower-http@0.6", "serde_json@1"]
 4. `find_hub() -> Option<HubInfo>`: read `hub.json`, then GET `/health` (200 ms timeout) to confirm it's a live aircurtain hub.
 
 **Acceptance criteria**
-- [ ] `bind_falls_back_when_port_taken` passes.
-- [ ] `bind_falls_back_on_permission_denied` passes (inject the bind function in a test).
-- [ ] `health_identifies_hub` passes.
-- [ ] `hub_json_written_and_removed` passes.
+- [x] `bind_falls_back_when_port_taken` passes.
+- [x] `bind_falls_back_on_permission_denied` passes (inject the bind function in a test).
+- [x] `health_identifies_hub` passes.
+- [x] `hub_json_written_and_removed` passes.
 
 **Verify**
 ```powershell
@@ -3983,7 +4011,7 @@ key: E06-EN01-T02
 type: Sub-task
 parent: E06-EN01
 priority: High
-status: Backlog
+status: Done
 sprint: 2
 component: ac-api
 labels: [security]
@@ -3992,6 +4020,8 @@ dependsOn: [E06-EN01-T01]
 planRefs: ["§9.6", "§10 #24 #25"]
 files: [crates/ac-proxy/src/http/guard.rs, crates/ac-api/src/security.rs, crates/ac-api/tests/security.rs]
 newDeps: ["subtle@2"]
+log:
+  - "2026-12-04 Done: Added ac_proxy::http::guard::HostOriginGuard, a real tower Layer/Service for reuse by HttpDown: allowed host:port values, Host required, Origin must be http://allowed. ac-api security.rs: token_auth (constant time, subtle; /api/** except health and stream), security_headers as the outermost layer so the guard's 403s carry the headers too (CSP with port, XFO DENY, no-referrer, nosniff), OPTIONS returns 405, and access-control-* headers are stripped. ws.rs: an auth message within 5 s or close 4401. tokio-tungstenite 0.29 (dev, matching axum). Threat-model rows 24 and 25 updated. Tests passed, plus the proxy guard test."
 ```
 **Do**
 1. `ac_proxy::http::guard::HostOriginGuard` (a tower layer, reused by `HttpDown`):
@@ -4011,13 +4041,13 @@ newDeps: ["subtle@2"]
 5. The browser URL printed and opened by the CLI is `http://127.0.0.1:<port>/#t=<token>`.
 
 **Acceptance criteria**
-- [ ] `rejects_foreign_host_header` passes.
-- [ ] `rejects_foreign_origin` passes.
-- [ ] `requires_token_for_api` passes.
-- [ ] `ws_requires_auth_message` passes.
-- [ ] `no_cors_headers` passes.
-- [ ] `security_headers_present` passes.
-- [ ] Update threat-model rows #24 and #25.
+- [x] `rejects_foreign_host_header` passes.
+- [x] `rejects_foreign_origin` passes.
+- [x] `requires_token_for_api` passes.
+- [x] `ws_requires_auth_message` passes.
+- [x] `no_cors_headers` passes.
+- [x] `security_headers_present` passes.
+- [x] Update threat-model rows #24 and #25.
 
 **Verify**
 ```powershell

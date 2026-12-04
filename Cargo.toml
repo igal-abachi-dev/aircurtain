@@ -40,7 +40,9 @@ which = "8"
 process-wrap = { version = "11", features = ["tokio1"] }
 sysinfo = "0.40"
 arc-swap = "1"
-axum = "0.8.9"
+axum = { version = "0.8.9", features = ["ws"] }
+tower = "0.5"
+tokio-tungstenite = "0.29"
 subtle = "2"
 hex = "0.4"
 

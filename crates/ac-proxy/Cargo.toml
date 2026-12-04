@@ -31,6 +31,7 @@ subtle = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true, features = ["rt", "macros", "io-util", "io-std", "process", "sync", "time", "signal", "net"] }
 tokio-util = { workspace = true }
+tower = { workspace = true }
 which = { workspace = true }
 
 [dev-dependencies]

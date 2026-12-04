@@ -57,6 +57,9 @@ pub struct Harness {
     pub modern_meta: Option<Value>,
     /// Frames received while waiting for something else.
     pub buffered: Vec<Value>,
+    pub pipeline: Arc<ArcSwap<Pipeline>>,
+    pub catalog: CatalogHandle,
+    pub command: ResolvedCommand,
 }
 
 impl Harness {
@@ -93,11 +96,13 @@ impl Harness {
         for interceptor in floor::standard().into_iter().chain(options.extra) {
             builder = builder.add(interceptor);
         }
+        let pipeline = Arc::new(ArcSwap::from_pointee(builder.build()));
+        let catalog = CatalogHandle::default();
         let deps = SessionDeps {
-            pipeline: Arc::new(ArcSwap::from_pointee(builder.build())),
+            pipeline: pipeline.clone(),
             sink: sink.clone(),
             store_ctl: store.clone() as Arc<dyn StoreControl>,
-            catalog: CatalogHandle::default(),
+            catalog: catalog.clone(),
             holds: None,
         };
         let handle = Session::spawn(cfg, down, UpLink::Stdio(up), deps);
@@ -111,6 +116,21 @@ impl Harness {
             seq,
             modern_meta: None,
             buffered: Vec::new(),
+            pipeline,
+            catalog,
+            command: cmd,
+        }
+    }
+
+    /// What a sandbox replay of this session needs.
+    pub fn sandbox(&self) -> ac_proxy::replay::SandboxSpec {
+        ac_proxy::replay::SandboxSpec {
+            command: self.command.clone(),
+            pipeline: self.pipeline.clone(),
+            catalog: self.catalog.clone(),
+            limits: Limits::default(),
+            name: Arc::from("fixture"),
+            policy_mode: ac_engine::PolicyMode::Dev,
         }
     }
 
