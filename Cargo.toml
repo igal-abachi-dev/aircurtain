@@ -36,6 +36,13 @@ rusqlite = { version = "0.43", features = ["bundled"] }
 crossbeam-channel = "0.5"
 regex = "1"
 directories = "6"
+which = "8"
+process-wrap = { version = "11", features = ["tokio1"] }
+sysinfo = "0.40"
+arc-swap = "1"
+axum = "0.8.9"
+subtle = "2"
+hex = "0.4"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

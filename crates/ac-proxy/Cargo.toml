@@ -11,3 +11,29 @@ name = "ac_proxy"
 
 [lints]
 workspace = true
+
+[dependencies]
+aircurtain-engine = { path = "../ac-engine" }
+aircurtain-proto = { path = "../ac-proto" }
+arc-swap = { workspace = true }
+axum = { workspace = true }
+bytes = { workspace = true }
+futures = { workspace = true }
+hex = { workspace = true }
+http = { workspace = true }
+process-wrap = { workspace = true }
+rand = { workspace = true }
+regex = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+subtle = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["rt", "macros", "io-util", "io-std", "process", "sync", "time", "signal", "net"] }
+tokio-util = { workspace = true }
+which = { workspace = true }
+
+[dev-dependencies]
+aircurtain-testkit = { path = "../ac-testkit" }
+proptest = { workspace = true }
+sysinfo = { workspace = true }
+tokio = { workspace = true, features = ["rt", "rt-multi-thread", "macros", "io-util", "io-std", "process", "sync", "time", "signal", "net", "test-util"] }
