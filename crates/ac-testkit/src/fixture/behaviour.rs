@@ -23,7 +23,7 @@ pub(crate) struct Behaviours {
     pub notify_after: Option<u64>,
     /// `count-lists`: log `LIST_COUNT=<n>` to stderr after each `*/list` request.
     pub count_lists: bool,
-    /// `sse-replies` (HTTP, legacy): answer POSTs as SSE, with a progress notification
+    /// `sse-replies` (HTTP): answer POSTs as SSE, with a progress notification
     /// before the result when the request has a progress token.
     pub sse_replies: bool,
     /// `server-ping` (HTTP, legacy): send a `ping` request on each GET stream.

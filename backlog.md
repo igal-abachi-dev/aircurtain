@@ -3230,7 +3230,7 @@ key: E04-EN01-T02
 type: Sub-task
 parent: E04-EN01
 priority: High
-status: Ready
+status: Done
 sprint: 3
 component: ac-testkit
 labels: [e2e]
@@ -3239,6 +3239,8 @@ dependsOn: [E00-EN04-T02]
 planRefs: ["§3.1", "§7.8"]
 files: ["crates/ac-testkit/src/fixture/http.rs", crates/ac-testkit/tests/fixture_http.rs]
 newDeps: ["axum@0.8.9 (testkit)"]
+log:
+  - "2026-12-04 Done: Added fixture/http.rs (axum): --transport http --port N logs LISTENING=port; it runs until stdin closes, then logs ELSEWHERE_HITS. Server::handle() factored out of stdio dispatch; out-of-band frames fan out through a broadcast to GET and listen streams. Legacy: initialize mints Mcp-Session-Id (missing returns 400, unknown 404); GET is an SSE server stream; DELETE ends the session; sse-replies sends progress, then the result; notifications/cancelled aborts work and logs CANCELLED. Modern: MCP-Protocol-Version, Mcp-Method, Mcp-Name (=?base64? decoded) and Mcp-Param-* validated against the body, else 400 + -32020; a new HTTP-only 'locate' tool has x-mcp-header Region; listen is a long-lived SSE; slow work streams SSE keepalives, and closing the stream logs CANCELLED=id; GET and DELETE return 405. Also added: redirect=STATUS + /elsewhere counter, and server-ping (a ping request on the legacy GET stream, PONG logged). The fixture uses its own decoder, not ac-proto (oracle independence). Tests passed, plus fixture_http_legacy_sse_replies_and_cancel."
 ```
 **Do**
 1. `--transport http --port N` (0 = random; print `LISTENING=<port>` to stderr). Endpoint `/mcp`.
@@ -3254,10 +3256,10 @@ newDeps: ["axum@0.8.9 (testkit)"]
 4. Behaviour `redirect=STATUS`: every POST answers with that status and `Location: http://127.0.0.1:<port>/elsewhere`. Count requests on `/elsewhere` and print `ELSEWHERE_HITS=<n>`.
 
 **Acceptance criteria**
-- [ ] `fixture_http_legacy_session_flow` passes.
-- [ ] `fixture_http_modern_header_validation` passes.
-- [ ] `fixture_http_modern_stream_close_cancels` passes.
-- [ ] `fixture_http_redirect_behaviour` passes.
+- [x] `fixture_http_legacy_session_flow` passes.
+- [x] `fixture_http_modern_header_validation` passes.
+- [x] `fixture_http_modern_stream_close_cancels` passes.
+- [x] `fixture_http_redirect_behaviour` passes.
 
 **Verify**
 ```powershell

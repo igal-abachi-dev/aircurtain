@@ -39,6 +39,7 @@ use tokio::{
 
 use crate::{
     era::{EraChange, EraDetector},
+    http::HttpUp,
     mux::{AskSummary, IdMux, Route},
     process::{ExitInfo, ResolvedCommand, ServerLog, stderr::now_us},
     refresh::SessionFetcher,
@@ -123,6 +124,31 @@ impl DownLink {
 pub enum UpLink {
     /// A child process over stdio.
     Stdio(StdioUp),
+    /// A Streamable HTTP server.
+    Http(HttpUp),
+}
+
+/// The actor's upstream.
+#[derive(Debug)]
+enum Upstream {
+    Stdio(StdioUp),
+    Http(HttpUp),
+}
+
+impl Upstream {
+    async fn recv(&mut self) -> Option<UpEvent> {
+        match self {
+            Self::Stdio(up) => up.events.recv().await,
+            Self::Http(up) => up.events.recv().await,
+        }
+    }
+
+    fn pid(&self) -> Option<u32> {
+        match self {
+            Self::Stdio(up) => up.tree.as_ref().and_then(crate::process::ProcessTree::pid),
+            Self::Http(_) => None,
+        }
+    }
 }
 
 /// Approves or denies held frames (the approval UI, E11). Without one, decisions fail
@@ -425,7 +451,7 @@ pub fn pending_for(frame: &Frame, synthetic: bool) -> Option<PendingRequest> {
     })
 }
 
-fn warn(message: &str) {
+pub(crate) fn warn(message: &str) {
     use std::io::Write as _;
     let _ = writeln!(std::io::stderr(), "aircurtain: {message}");
 }
@@ -442,7 +468,7 @@ struct Actor {
     ctl_rx: mpsc::Receiver<ControlCmd>,
     down_inbox: mpsc::Receiver<Inbound>,
     down_out: mpsc::Sender<Bytes>,
-    up: StdioUp,
+    up: Upstream,
     mux: IdMux,
     era: EraDetector,
     parked: FuturesUnordered<ParkedFuture>,
@@ -474,8 +500,18 @@ impl Session {
         );
         let refresh = RefreshHandle::new(refresher, cfg.policy_mode);
         let DownLink::Stdio { inbox, out } = down;
-        let UpLink::Stdio(up) = up;
-        let pid = up.tree.as_ref().and_then(crate::process::ProcessTree::pid);
+        let (up, up_transport, upstream) = match up {
+            UpLink::Stdio(up) => (
+                Upstream::Stdio(up),
+                "stdio",
+                cfg.command.as_ref().map(upstream_text),
+            ),
+            UpLink::Http(up) => {
+                let url = up.url_text();
+                (Upstream::Http(up), "http", Some(url))
+            }
+        };
+        let pid = up.pid();
         shared.update(|s| s.pid = pid);
         let row = SessionRow {
             id: cfg.id.to_string(),
@@ -483,8 +519,8 @@ impl Session {
             mode: cfg.mode.clone(),
             policy_mode: policy_mode_str(cfg.policy_mode).into(),
             down_transport: Some("stdio".into()),
-            up_transport: Some("stdio".into()),
-            upstream: cfg.command.as_ref().map(upstream_text),
+            up_transport: Some(up_transport.into()),
+            upstream,
             pid: pid.map(i64::from),
             started_at: now_us(),
             ..SessionRow::default()
@@ -554,7 +590,7 @@ impl Actor {
                         break reason;
                     }
                 }
-                event = self.up.events.recv() => {
+                event = self.up.recv() => {
                     if let Some(reason) = self.on_up(event.unwrap_or(UpEvent::Closed)).await {
                         break reason;
                     }
@@ -585,12 +621,21 @@ impl Actor {
         SessionExit { reason, child }
     }
 
-    /// Closes the child's stdin (by dropping the only sender) and shuts the tree down.
+    /// Stdio: closes the child's stdin (by dropping the only sender) and shuts the tree
+    /// down. HTTP: stops the streams and ends a legacy session.
     async fn stop_upstream(&mut self) -> Option<ExitInfo> {
-        let (closed, _) = mpsc::channel(1);
-        drop(std::mem::replace(&mut self.up.out, closed));
-        let tree = self.up.tree.take()?;
-        Some(tree.shutdown(self.cfg.grace).await)
+        match &mut self.up {
+            Upstream::Stdio(up) => {
+                let (closed, _) = mpsc::channel(1);
+                drop(std::mem::replace(&mut up.out, closed));
+                let tree = up.tree.take()?;
+                Some(tree.shutdown(self.cfg.grace).await)
+            }
+            Upstream::Http(up) => {
+                up.shutdown().await;
+                None
+            }
+        }
     }
 
     fn save_row(&self) {
@@ -692,9 +737,14 @@ impl Actor {
             .map_err(|_| ExitReason::StdoutClosed)
     }
 
-    async fn send_up(&mut self, bytes: Bytes) {
-        // A failure means the child's stdin is gone; the up reader reports the exit.
-        let _ = self.up.out.send(bytes).await;
+    async fn send_up(&mut self, frame: Frame) {
+        match &mut self.up {
+            // A failure means the child's stdin is gone; the up reader reports the exit.
+            Upstream::Stdio(up) => {
+                let _ = up.out.send(frame.encode()).await;
+            }
+            Upstream::Http(up) => up.send(frame, &self.era.era()),
+        }
     }
 
     async fn route(&mut self, source: Source, outcome: Outcome) -> Result<(), ExitReason> {
@@ -704,7 +754,7 @@ impl Actor {
                     self.parked_ids.remove(id);
                 }
                 match outcome {
-                    Outcome::Forward(frame) => self.send_up(frame.encode()).await,
+                    Outcome::Forward(frame) => self.send_up(frame).await,
                     other => {
                         // Answered (or dropped) here: the server never sees it.
                         if let Some(id) = &request {
@@ -718,7 +768,7 @@ impl Actor {
                 }
             }
             Source::Synthetic(id) => match outcome {
-                Outcome::Forward(frame) => self.send_up(frame.encode()).await,
+                Outcome::Forward(frame) => self.send_up(frame).await,
                 Outcome::Reply(frame) => {
                     self.synthetic_origin.remove(&id);
                     if let Route::Synthetic(_, tx) = self.mux.route_response(&id) {
@@ -738,7 +788,7 @@ impl Actor {
                     }
                     Dest::Nowhere => {}
                 },
-                Outcome::Reply(frame) => self.send_up(frame.encode()).await,
+                Outcome::Reply(frame) => self.send_up(frame).await,
                 Outcome::Drop => {}
             },
         }
@@ -781,6 +831,7 @@ impl Actor {
         }
         let mut duplicate = false;
         let mut request = None;
+        let mut answered = None;
         match frame.kind() {
             Kind::Request => {
                 self.note_host_request(&frame);
@@ -804,13 +855,23 @@ impl Actor {
                 }
             }
             Kind::Response | Kind::ErrorResponse => {
-                if let Some(id) = frame.id() {
-                    self.mux.route_client_answer(id);
+                // An answer to a server ask: ResponseCorrelation allows it only when it
+                // is correlated (without this every host answer was dropped).
+                if let Some(ask) = frame.id().and_then(|id| self.mux.route_client_answer(id)) {
+                    answered = Some(PendingRequest {
+                        method: ask.method,
+                        name: None,
+                        args_digest: [0; 32],
+                        started_at: ask.started_at,
+                        synthetic: false,
+                        cursor: None,
+                    });
                 }
             }
             Kind::Batch | Kind::Invalid(_) => {}
         }
-        let cx = self.ctx(Origin::Live, duplicate);
+        let mut cx = self.ctx(Origin::Live, duplicate);
+        cx.correlated = answered;
         self.process(cx, frame, Source::Host { request }).await
     }
 
@@ -1011,7 +1072,7 @@ impl Actor {
         )
         .map_err(|e| e.to_string())?;
         let pid = up.tree.as_ref().and_then(crate::process::ProcessTree::pid);
-        self.up = up;
+        self.up = Upstream::Stdio(up);
         self.shared.update(|s| s.pid = pid);
         self.row.pid = pid.map(i64::from);
         self.save_row();

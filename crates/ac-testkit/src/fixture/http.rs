@@ -375,11 +375,11 @@ fn respond(http: &Http, peer: &Peer, message: &Value, session: Option<&str>) -> 
     let progress = message
         .pointer("/params/_meta/progressToken")
         .cloned()
-        .filter(|_| legacy && http.behaviours.sse_replies);
+        .filter(|_| http.behaviours.sse_replies);
     let mut response = match peer.server.handle(message) {
         Handled::Ignored => StatusCode::ACCEPTED.into_response(),
         Handled::Listen => listen_stream(peer.server.clone(), id, events),
-        Handled::Now(frame) if !(legacy && http.behaviours.sse_replies) => {
+        Handled::Now(frame) if !http.behaviours.sse_replies => {
             peer.server.flush_list_changed();
             json_response(StatusCode::OK, &frame)
         }

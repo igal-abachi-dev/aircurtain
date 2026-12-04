@@ -153,10 +153,7 @@ fn request_text(
 fn dechunk(body: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
     let mut rest = body;
-    while let Some(end) = rest.windows(2).position(|w| {
-        w == b"
-"
-    }) {
+    while let Some(end) = rest.windows(2).position(|w| w == b"\r\n") {
         let size =
             usize::from_str_radix(std::str::from_utf8(&rest[..end]).unwrap().trim(), 16).unwrap();
         if size == 0 {

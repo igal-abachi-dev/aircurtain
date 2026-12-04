@@ -16,6 +16,7 @@ use ac_proto::{Direction, Frame, FrameMeta, Limits, Transport};
 use ac_proto::{Method, event::ClientRequest};
 use ac_proxy::{
     DownLink, Session, SessionConfig, SessionDeps, SessionHandle, UpLink,
+    http::{HttpUp, HttpUpConfig},
     process::{ResolvedCommand, ServerLog, Via},
     stdio::{Inbound, SeqCounter, StdioUp},
 };
@@ -44,6 +45,71 @@ pub struct Options {
     pub args: Vec<String>,
     pub extra: Vec<Arc<dyn Interceptor>>,
     pub restart: bool,
+    /// Serve the fixture over Streamable HTTP (`HttpUp`) instead of stdio.
+    pub http: bool,
+}
+
+/// `ac-fixture --transport http` as a child process; killed on drop.
+pub struct HttpFixture {
+    child: std::process::Child,
+    stdin: Option<std::process::ChildStdin>,
+    pub port: u16,
+}
+
+impl HttpFixture {
+    /// Starts it; its stderr lines go to `logs`.
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "the test starts the fixture server directly"
+    )]
+    fn start(args: &[&str], session: Arc<str>, logs: mpsc::Sender<ServerLog>) -> Self {
+        use std::io::BufRead as _;
+        let mut child = std::process::Command::new(fixture_bin())
+            .args(["--transport", "http"])
+            .args(args)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        let stderr = child.stderr.take().unwrap();
+        let (port_tx, port_rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            for line in std::io::BufReader::new(stderr)
+                .lines()
+                .map_while(Result::ok)
+            {
+                if let Some(port) = line.strip_prefix("LISTENING=") {
+                    let _ = port_tx.send(port.parse::<u16>().unwrap());
+                }
+                let log = ServerLog {
+                    session: session.clone(),
+                    ts_us: 0,
+                    line,
+                };
+                if logs.blocking_send(log).is_err() {
+                    break;
+                }
+            }
+        });
+        let port = port_rx
+            .recv_timeout(TIMEOUT)
+            .expect("the HTTP fixture did not start");
+        let stdin = child.stdin.take();
+        Self { child, stdin, port }
+    }
+
+    pub fn url(&self) -> String {
+        format!("http://127.0.0.1:{}/mcp", self.port)
+    }
+}
+
+impl Drop for HttpFixture {
+    fn drop(&mut self) {
+        drop(self.stdin.take());
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
 }
 
 pub struct Harness {
@@ -60,12 +126,22 @@ pub struct Harness {
     pub pipeline: Arc<ArcSwap<Pipeline>>,
     pub catalog: CatalogHandle,
     pub command: ResolvedCommand,
+    pub http: Option<HttpFixture>,
 }
 
 impl Harness {
     pub fn start(args: &[&str]) -> Self {
         Self::with(Options {
             args: args.iter().map(|a| (*a).to_owned()).collect(),
+            ..Options::default()
+        })
+    }
+
+    /// A session bridged to the fixture over Streamable HTTP.
+    pub fn http(args: &[&str]) -> Self {
+        Self::with(Options {
+            args: args.iter().map(|a| (*a).to_owned()).collect(),
+            http: true,
             ..Options::default()
         })
     }
@@ -81,14 +157,26 @@ impl Harness {
         cfg.command = Some(cmd.clone());
         cfg.logs = Some(logs_tx.clone());
         cfg.grace = Duration::from_secs(2);
-        let up = StdioUp::spawn(
-            &cmd,
-            &Limits::default(),
-            seq.clone(),
-            cfg.id.clone(),
-            Some(logs_tx),
-        )
-        .unwrap();
+        let catalog = CatalogHandle::default();
+        let (up, http) = if options.http {
+            cfg.command = None;
+            cfg.mode = "bridge".into();
+            let fixture = HttpFixture::start(&args, cfg.id.clone(), logs_tx);
+            let mut http_cfg = HttpUpConfig::new(fixture.url());
+            http_cfg.seq = seq.clone();
+            let up = HttpUp::new(http_cfg, catalog.clone()).unwrap();
+            (UpLink::Http(up), Some(fixture))
+        } else {
+            let up = StdioUp::spawn(
+                &cmd,
+                &Limits::default(),
+                seq.clone(),
+                cfg.id.clone(),
+                Some(logs_tx),
+            )
+            .unwrap();
+            (UpLink::Stdio(up), None)
+        };
         let (down, inbox, out) = DownLink::channels();
         let sink = Arc::new(VecSink::new());
         let store = Arc::new(VecStore::new());
@@ -97,7 +185,6 @@ impl Harness {
             builder = builder.add(interceptor);
         }
         let pipeline = Arc::new(ArcSwap::from_pointee(builder.build()));
-        let catalog = CatalogHandle::default();
         let deps = SessionDeps {
             pipeline: pipeline.clone(),
             sink: sink.clone(),
@@ -105,7 +192,7 @@ impl Harness {
             catalog: catalog.clone(),
             holds: None,
         };
-        let handle = Session::spawn(cfg, down, UpLink::Stdio(up), deps);
+        let handle = Session::spawn(cfg, down, up, deps);
         Self {
             inbox,
             out,
@@ -119,6 +206,7 @@ impl Harness {
             pipeline,
             catalog,
             command: cmd,
+            http,
         }
     }
 
