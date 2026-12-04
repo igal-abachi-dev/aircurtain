@@ -1,6 +1,5 @@
 //! The embedded SPA: files, fallback, caching, the placeholder build.
 
-#[path = "support.rs"]
 mod support;
 
 use ac_api::assets::AssetSource;

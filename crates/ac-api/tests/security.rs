@@ -1,6 +1,5 @@
 //! Host/Origin guard, token auth, WebSocket auth, no CORS, security headers.
 
-#[path = "support.rs"]
 mod support;
 
 use std::time::Duration;

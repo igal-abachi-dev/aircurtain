@@ -1,6 +1,5 @@
 //! Binding with fallback, `hub.json`, `/api/v1/health`.
 
-#[path = "support.rs"]
 mod support;
 
 use std::{
