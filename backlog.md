@@ -1057,7 +1057,7 @@ key: E00-EN04-T03
 type: Sub-task
 parent: E00-EN04
 priority: Highest
-status: Backlog
+status: Done
 sprint: 0
 component: ac-testkit
 labels: [enabler, e2e]
@@ -1066,6 +1066,8 @@ dependsOn: [E00-EN04-T01]
 planRefs: ["§7.8"]
 files: [crates/ac-testkit/src/lib.rs, crates/ac-testkit/src/host.rs, crates/ac-testkit/src/bins.rs, crates/ac-testkit/tests/scripted_host.rs]
 newDeps: ["escargot@latest"]
+log:
+  - "2026-12-04 Done: Added ScriptedHost (requests with auto ids, buffered notifications, modern _meta injection, raw stdout and transcript) and fixture_bin() via escargot. 20 testkit tests passed on Windows, clippy and cargo deny passed, and solo self-review (§0.6) found no issues."
 ```
 **Do**
 1. `pub fn fixture_bin() -> PathBuf`: build `ac-fixture` once per test process with `escargot` (`CargoBuild::new().package("aircurtain-testkit").bin("ac-fixture")`), cache it in a `OnceLock`, and return the path.
@@ -1082,9 +1084,9 @@ newDeps: ["escargot@latest"]
 3. The default timeout per call is 5 s, and errors say what was awaited. `stdout_raw_lines()` exposes every raw stdout line, for byte-identity tests.
 
 **Acceptance criteria**
-- [ ] `scripted_host_drives_legacy_fixture` passes.
-- [ ] `scripted_host_drives_modern_fixture` passes.
-- [ ] `scripted_host_times_out_cleanly` passes (the fixture with `slow` 10 s, a timeout of 200 ms, and a clean error).
+- [x] `scripted_host_drives_legacy_fixture` passes.
+- [x] `scripted_host_drives_modern_fixture` passes.
+- [x] `scripted_host_times_out_cleanly` passes (the fixture with `slow` 10 s, a timeout of 200 ms, and a clean error).
 
 **Verify**
 ```powershell
