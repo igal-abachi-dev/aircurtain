@@ -17,7 +17,7 @@ use std::{
 };
 
 use ac_engine::{
-    Finding, FrameStatus, Origin, TelemetrySink, TraceEvent,
+    Finding, FrameStatus, Origin, StoreControl, StoreRecord, TelemetrySink, TraceEvent,
     finding::{Action, Layer, Severity},
 };
 use ac_proto::{Direction, Kind};
@@ -219,6 +219,46 @@ impl StoreWriterHandle {
                 .map_err(|_| StoreError::Writer("writer thread panicked"))?;
         }
         Ok(())
+    }
+}
+
+impl StoreWriterHandle {
+    fn record_msg(rec: StoreRecord) -> StoreMsg {
+        match rec {
+            StoreRecord::Session(row) => StoreMsg::SessionUpsert(*row),
+            StoreRecord::SessionEnd {
+                id,
+                ended_at,
+                exit_code,
+            } => StoreMsg::SessionEnd {
+                id,
+                ended_at,
+                exit_code,
+            },
+            StoreRecord::ServerLog {
+                session_id,
+                ts_us,
+                line,
+            } => StoreMsg::ServerLog {
+                session_id,
+                ts_us,
+                line,
+            },
+        }
+    }
+}
+
+impl StoreControl for StoreWriterHandle {
+    fn record(&self, rec: StoreRecord) -> bool {
+        self.control(Self::record_msg(rec)).is_ok()
+    }
+
+    fn try_record(&self, rec: StoreRecord) -> bool {
+        self.tx.try_send(Self::record_msg(rec)).is_ok()
+    }
+
+    fn flush(&self, timeout: Duration) -> bool {
+        StoreWriterHandle::flush(self, timeout).is_ok()
     }
 }
 

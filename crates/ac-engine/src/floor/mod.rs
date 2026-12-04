@@ -13,6 +13,22 @@ pub use frame_guard::FrameGuard;
 pub use inflight_guard::InflightGuard;
 pub use response_correlation::ResponseCorrelation;
 
+use std::sync::Arc;
+
+use crate::Interceptor;
+
+/// Every floor interceptor, in registration order. Policy, callouts and the UI broker
+/// are added after these by the wiring.
+pub fn standard() -> Vec<Arc<dyn Interceptor>> {
+    vec![
+        Arc::new(FrameGuard),
+        Arc::new(InflightGuard::default()),
+        Arc::new(ResponseCorrelation),
+        Arc::new(CallTargetGuard),
+        Arc::new(CatalogCommit),
+    ]
+}
+
 #[cfg(test)]
 pub(crate) mod test_support {
     use std::sync::Arc;

@@ -1,0 +1,280 @@
+//! A session wired to the fixture, with the host side as channels.
+#![allow(dead_code)]
+
+use std::{
+    sync::{Arc, atomic::Ordering},
+    time::Duration,
+};
+
+use std::sync::Mutex;
+
+use ac_engine::{
+    FrameCtx, Hold, HoldReason, Hook, Interceptor, Interest, Pipeline, Resolution, Stage,
+    StoreControl, VecSink, VecStore, Verdict, catalog::CatalogHandle, floor,
+};
+use ac_proto::{Direction, Frame, FrameMeta, Limits, Transport};
+use ac_proto::{Method, event::ClientRequest};
+use ac_proxy::{
+    DownLink, Session, SessionConfig, SessionDeps, SessionHandle, UpLink,
+    process::{ResolvedCommand, ServerLog, Via},
+    stdio::{Inbound, SeqCounter, StdioUp},
+};
+use ac_testkit::fixture_bin;
+use arc_swap::ArcSwap;
+use bytes::Bytes;
+use serde_json::{Value, json};
+use tokio::sync::mpsc;
+use tokio::sync::oneshot;
+
+pub const TIMEOUT: Duration = Duration::from_secs(15);
+pub const META_VERSION: &str = "io.modelcontextprotocol/protocolVersion";
+
+pub fn fixture(args: &[&str]) -> ResolvedCommand {
+    ResolvedCommand {
+        program: fixture_bin(),
+        args: args.iter().map(Into::into).collect(),
+        env: Vec::new(),
+        cwd: None,
+        via: Via::Native,
+    }
+}
+
+#[derive(Default)]
+pub struct Options {
+    pub args: Vec<String>,
+    pub extra: Vec<Arc<dyn Interceptor>>,
+    pub restart: bool,
+}
+
+pub struct Harness {
+    pub inbox: mpsc::Sender<Inbound>,
+    pub out: mpsc::Receiver<Bytes>,
+    pub handle: SessionHandle,
+    pub sink: Arc<VecSink>,
+    pub store: Arc<VecStore>,
+    pub logs: mpsc::Receiver<ServerLog>,
+    pub seq: SeqCounter,
+    pub modern_meta: Option<Value>,
+    /// Frames received while waiting for something else.
+    pub buffered: Vec<Value>,
+}
+
+impl Harness {
+    pub fn start(args: &[&str]) -> Self {
+        Self::with(Options {
+            args: args.iter().map(|a| (*a).to_owned()).collect(),
+            ..Options::default()
+        })
+    }
+
+    pub fn with(options: Options) -> Self {
+        let args: Vec<&str> = options.args.iter().map(String::as_str).collect();
+        let cmd = fixture(&args);
+        let seq = SeqCounter::default();
+        let (logs_tx, logs) = mpsc::channel(1024);
+        let mut cfg = SessionConfig::new(ulid::Ulid::new().to_string(), "fixture");
+        cfg.seq = seq.clone();
+        cfg.restart = options.restart;
+        cfg.command = Some(cmd.clone());
+        cfg.logs = Some(logs_tx.clone());
+        cfg.grace = Duration::from_secs(2);
+        let up = StdioUp::spawn(
+            &cmd,
+            &Limits::default(),
+            seq.clone(),
+            cfg.id.clone(),
+            Some(logs_tx),
+        )
+        .unwrap();
+        let (down, inbox, out) = DownLink::channels();
+        let sink = Arc::new(VecSink::new());
+        let store = Arc::new(VecStore::new());
+        let mut builder = Pipeline::builder().sink(sink.clone());
+        for interceptor in floor::standard().into_iter().chain(options.extra) {
+            builder = builder.add(interceptor);
+        }
+        let deps = SessionDeps {
+            pipeline: Arc::new(ArcSwap::from_pointee(builder.build())),
+            sink: sink.clone(),
+            store_ctl: store.clone() as Arc<dyn StoreControl>,
+            catalog: CatalogHandle::default(),
+            holds: None,
+        };
+        let handle = Session::spawn(cfg, down, UpLink::Stdio(up), deps);
+        Self {
+            inbox,
+            out,
+            handle,
+            sink,
+            store,
+            logs,
+            seq,
+            modern_meta: None,
+            buffered: Vec::new(),
+        }
+    }
+
+    pub async fn send_value(&self, value: Value) {
+        let raw = Bytes::from(serde_json::to_vec(&value).unwrap());
+        self.send_raw(raw).await;
+    }
+
+    pub async fn send_raw(&self, raw: Bytes) {
+        let meta = FrameMeta::new(self.seq.fetch_add(1, Ordering::Relaxed), Transport::Stdio);
+        let frame = Frame::decode(raw, Direction::HostToServer, meta, &Limits::default()).unwrap();
+        self.inbox.send(Inbound::Frame(frame)).await.unwrap();
+    }
+
+    /// Sends a request (with the modern `_meta` once discovered).
+    pub async fn send_request(&self, id: Value, method: &str, mut params: Value) {
+        if let Some(meta) = &self.modern_meta
+            && let Some(object) = params.as_object_mut()
+        {
+            object.insert("_meta".into(), meta.clone());
+        }
+        self.send_value(json!({"jsonrpc":"2.0","id":id,"method":method,"params":params}))
+            .await;
+    }
+
+    pub async fn notify(&self, method: &str, params: Value) {
+        self.send_value(json!({"jsonrpc":"2.0","method":method,"params":params}))
+            .await;
+    }
+
+    pub async fn recv_raw(&mut self) -> Bytes {
+        tokio::time::timeout(TIMEOUT, self.out.recv())
+            .await
+            .expect("timed out waiting for the host output")
+            .expect("output closed")
+    }
+
+    pub async fn recv(&mut self) -> Value {
+        serde_json::from_slice(&self.recv_raw().await).unwrap()
+    }
+
+    /// Waits for the response with `id`, buffering anything else.
+    pub async fn response(&mut self, id: &Value) -> Value {
+        if let Some(at) = self
+            .buffered
+            .iter()
+            .position(|f| f.get("id") == Some(id) && f.get("method").is_none())
+        {
+            return self.buffered.remove(at);
+        }
+        loop {
+            let frame = self.recv().await;
+            if frame.get("id") == Some(id) && frame.get("method").is_none() {
+                return frame;
+            }
+            self.buffered.push(frame);
+        }
+    }
+
+    pub async fn request(&mut self, id: Value, method: &str, params: Value) -> Value {
+        self.send_request(id.clone(), method, params).await;
+        self.response(&id).await
+    }
+
+    pub async fn initialize_legacy(&mut self) -> Value {
+        let result = self
+            .request(json!(0), "initialize", json!({"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"t","version":"0"}}))
+            .await;
+        self.notify("notifications/initialized", json!({})).await;
+        result
+    }
+
+    pub async fn discover_modern(&mut self) -> Value {
+        self.modern_meta = Some(json!({
+            META_VERSION: "2026-07-28",
+            "io.modelcontextprotocol/clientInfo": {"name":"t","version":"0"},
+            "io.modelcontextprotocol/clientCapabilities": {"sampling": {}},
+        }));
+        self.request(json!(0), "server/discover", json!({})).await
+    }
+
+    /// Waits for a stderr line from the fixture containing `needle`.
+    pub async fn log_line(&mut self, needle: &str) -> String {
+        tokio::time::timeout(TIMEOUT, async {
+            loop {
+                let log = self.logs.recv().await.expect("log channel closed");
+                if log.line.contains(needle) {
+                    return log.line;
+                }
+            }
+        })
+        .await
+        .unwrap_or_else(|_| panic!("no stderr line containing {needle:?}"))
+    }
+
+    /// Nothing arrives on the host side within `wait`.
+    pub async fn assert_silent(&mut self, wait: Duration) {
+        if let Ok(Some(frame)) = tokio::time::timeout(wait, self.out.recv()).await {
+            panic!(
+                "unexpected frame to the host: {}",
+                String::from_utf8_lossy(&frame)
+            );
+        }
+    }
+}
+
+pub fn call(name: &str, args: Value) -> Value {
+    json!({"name": name, "arguments": args})
+}
+
+pub fn text_of(response: &Value) -> &str {
+    response["result"]["content"][0]["text"]
+        .as_str()
+        .unwrap_or_default()
+}
+
+/// Holds `tools/call slow` until released (after `delay`, or never when `None`).
+pub struct HoldSlow {
+    delay: Option<Duration>,
+    pending: Mutex<Vec<oneshot::Sender<Resolution>>>,
+}
+
+impl HoldSlow {
+    pub fn new(delay: Option<Duration>) -> Arc<Self> {
+        Arc::new(Self {
+            delay,
+            pending: Mutex::new(Vec::new()),
+        })
+    }
+}
+
+impl Interceptor for HoldSlow {
+    fn name(&self) -> &'static str {
+        "hold_slow"
+    }
+    fn stage(&self) -> Stage {
+        Stage::Policy
+    }
+    fn interest(&self) -> Interest {
+        Interest::hooks(Hook::ClientRequest).methods([Method::ToolsCall])
+    }
+    fn on_client_request(&self, _cx: &mut FrameCtx, ev: &ClientRequest<'_>) -> Verdict {
+        if ev
+            .params
+            .and_then(|p| p.get("name"))
+            .and_then(Value::as_str)
+            != Some("slow")
+        {
+            return Verdict::Allow;
+        }
+        let (hold, tx) = Hold::new(
+            Duration::from_secs(30),
+            Verdict::deny(-32010, "hold_slow", "timed out"),
+            HoldReason::Async("test".into()),
+        );
+        match self.delay {
+            Some(delay) => {
+                tokio::spawn(async move {
+                    tokio::time::sleep(delay).await;
+                    let _ = tx.send(Verdict::Allow.into());
+                });
+            }
+            None => self.pending.lock().unwrap().push(tx),
+        }
+        Verdict::Hold(hold)
+    }
+}

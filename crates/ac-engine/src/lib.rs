@@ -36,5 +36,8 @@ pub use finding::{Action, Finding, Layer, RuleId, Severity};
 pub use interceptor::{Hook, HookSet, Interceptor, Interest, MethodFilter, Stage};
 pub use pipeline::{Outcome, Parked, Pipeline, PipelineBuilder, Step};
 pub use policy::{CompiledPolicy, PolicyMode};
-pub use telemetry::{FrameStatus, NullSink, TeeSink, TelemetrySink, TraceEvent, VecSink};
+pub use telemetry::{
+    FrameStatus, NullSink, NullStore, SessionRow, StoreControl, StoreRecord, TeeSink,
+    TelemetrySink, TraceEvent, VecSink, VecStore,
+};
 pub use verdict::{Deny, DenyStyle, Hold, HoldId, HoldReason, Resolution, Verdict};

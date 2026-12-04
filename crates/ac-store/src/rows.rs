@@ -2,46 +2,7 @@
 
 use serde::Serialize;
 
-/// A `sessions` row.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
-pub struct SessionRow {
-    /// ULID.
-    pub id: String,
-    /// The server name.
-    pub name: Option<String>,
-    /// `wrap`, `bridge`, `proxy` or `bench`.
-    pub mode: String,
-    /// `dev`, `policy`, `locked` or `monitor`.
-    pub policy_mode: String,
-    /// Downstream transport.
-    pub down_transport: Option<String>,
-    /// Upstream transport.
-    pub up_transport: Option<String>,
-    /// The upstream command or URL, redacted.
-    pub upstream: Option<String>,
-    /// `legacy` or `modern`.
-    pub era: Option<String>,
-    /// The negotiated version.
-    pub protocol_version: Option<String>,
-    /// JSON text.
-    pub client_info: Option<String>,
-    /// JSON text.
-    pub server_info: Option<String>,
-    /// The proxy's process id.
-    pub pid: Option<i64>,
-    /// The `ControlEndpoint` address.
-    pub control_addr: Option<String>,
-    /// The `ControlEndpoint` bearer token (local-only; the DB is per-user).
-    pub control_token: Option<String>,
-    /// `--unsafe-*` flags in effect, JSON text.
-    pub unsafe_flags: Option<String>,
-    /// Microseconds since the epoch.
-    pub started_at: i64,
-    /// Microseconds since the epoch; `None` while live.
-    pub ended_at: Option<i64>,
-    /// The upstream's exit code.
-    pub exit_code: Option<i64>,
-}
+pub use ac_engine::telemetry::SessionRow;
 
 /// The listing columns of a `frames` row (no payloads).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]

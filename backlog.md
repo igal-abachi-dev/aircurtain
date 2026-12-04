@@ -2623,7 +2623,7 @@ key: E03-EN03-T01
 type: Sub-task
 parent: E03-EN03
 priority: Highest
-status: Backlog
+status: Done
 sprint: 2
 component: ac-proxy
 labels: [security]
@@ -2632,6 +2632,8 @@ dependsOn: [E01-EN01-T01, E02-EN01-T03]
 planRefs: ["§8.4", "§10 #17"]
 files: [crates/ac-proxy/src/mux.rs, crates/ac-proxy/tests/mux.rs]
 newDeps: ["rand@0.9"]
+log:
+  - "2026-12-04 Done: Added mux.rs: host ids are untouched; synthetic ids are ac~{salt:08x}~{n} and skip host ids in flight. register_host also refuses ids that collide with an in-flight synthetic id (threat #17 hardening). cancel marks host requests (late responses are still forwarded) and drops synthetic ones. drain_host is for crash handling. Correlation is implemented. Refinement: mint_progress_token takes the owning synthetic id, so the route knows its caller. Tests passed, including the proptest with hostile host ids."
 ```
 **Do**
 1. State: `host_pending: HashMap<RpcId, PendingRequest>`, `synthetic: HashMap<RpcId, (PendingRequest, oneshot::Sender<Frame>)>`, `server_asks: HashMap<RpcId, AskSummary>`, `progress: HashMap<String, ProgressRoute>`, `salt: u32` (random per process), `next: u64`.
@@ -2647,11 +2649,11 @@ newDeps: ["rand@0.9"]
 3. Implement `ac_proto::Correlation` for `IdMux`.
 
 **Acceptance criteria**
-- [ ] `host_ids_pass_through_untouched` passes.
-- [ ] `synthetic_ids_unique_and_prefixed` passes.
-- [ ] `duplicate_host_id_rejected` passes.
-- [ ] `unsolicited_response_detected` passes.
-- [ ] `no_synthetic_response_routes_to_host` passes (proptest: random interleavings of host and synthetic requests and responses; a synthetic id never yields `Route::Host`).
+- [x] `host_ids_pass_through_untouched` passes.
+- [x] `synthetic_ids_unique_and_prefixed` passes.
+- [x] `duplicate_host_id_rejected` passes.
+- [x] `unsolicited_response_detected` passes.
+- [x] `no_synthetic_response_routes_to_host` passes (proptest: random interleavings of host and synthetic requests and responses; a synthetic id never yields `Route::Host`).
 
 **Verify**
 ```powershell
@@ -2664,7 +2666,7 @@ key: E03-EN03-T02
 type: Sub-task
 parent: E03-EN03
 priority: Highest
-status: Backlog
+status: Done
 sprint: 2
 component: ac-proxy
 labels: []
@@ -2673,6 +2675,8 @@ dependsOn: [E01-EN01-T05]
 planRefs: ["§8.2", "§3.1 (stdio back-compat)"]
 files: [crates/ac-proxy/src/era.rs, crates/ac-proxy/tests/era.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: Added era.rs, the plan §8.2 machine: Probing remembers the requested _meta version; select() picks the requested version if listed, else the newest listed version not after it. -32022 means Modern; other errors mean LegacyPending. initialize from Unknown, LegacyPending or Probing (no answer) leads to LegacyInit, then Legacy(result.protocolVersion). A modern _meta on a request from Unknown means Modern. unknown_version is flagged. Tests passed."
 ```
 **Do**
 Implement the plan §8.2 state machine: `observe(&Frame, pending_method: Option<&Method>) -> Option<EraChange>`.
@@ -2684,7 +2688,7 @@ Implement the plan §8.2 state machine: `observe(&Frame, pending_method: Option<
 - `unknown_version` flag: a version that `ProtocolVersion::parse` returns as `Unknown`.
 
 **Acceptance criteria**
-- [ ] One test per transition: `era_probe_to_modern`, `era_probe_error_to_legacy`, `era_direct_initialize_legacy`, `era_meta_modern_without_probe`, `era_unknown_version_flagged`.
+- [x] One test per transition: `era_probe_to_modern`, `era_probe_error_to_legacy`, `era_direct_initialize_legacy`, `era_meta_modern_without_probe`, `era_unknown_version_flagged`.
 
 **Verify**
 ```powershell
@@ -2697,7 +2701,7 @@ key: E03-EN03-T03
 type: Sub-task
 parent: E03-EN03
 priority: Highest
-status: Backlog
+status: Done
 sprint: 2
 component: ac-proxy
 labels: []
@@ -2706,6 +2710,8 @@ dependsOn: [E03-EN03-T01, E03-EN03-T02, E02-EN01-T05, E03-EN02-T01, E03-EN02-T02
 planRefs: ["§4.7", "§7.3", "§8.4", "§15.1"]
 files: [crates/ac-proxy/src/session.rs, crates/ac-proxy/tests/session.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: Added session.rs: Session::spawn(cfg, DownLink::Stdio, UpLink::Stdio, SessionDeps{pipeline: ArcSwap, sink, store_ctl, catalog, holds}). The run loop selects (biased) over control, parked, up and down, and parked frames are Abortable futures. Routing uses Source Host/Synthetic/Server(Dest Host/Caller/Nowhere). Host requests answered or dropped locally release their mux entry. Synthetic replies go only to their oneshot. Progress for minted tokens never reaches the host. arc-swap@1.9.5. StoreControl is a trait in ac_engine::telemetry: ac-proxy can't depend on ac-store (plan §6), so SessionRow moved there and ac-store re-exports it and implements the trait for StoreWriterHandle. floor::standard() was added. Tests passed, including bytes identical against the fixture's raw ingress bytes, and backpressure: 3000 floods unread for 2 s, RSS growth under 20 MiB, still healthy after."
 ```
 **Do**
 1. `Session::spawn(cfg: SessionConfig, down: DownLink, up: UpLink, deps: SessionDeps) -> SessionHandle`, where `SessionDeps { pipeline: Arc<ArcSwap<Pipeline>>, sink: Arc<dyn TelemetrySink>, store_ctl: StoreControl, catalog: CatalogHandle }`. `ArcSwap` comes from the `arc-swap` crate; add `arc-swap@1.9` to `newDeps` when you get here. `DownLink` and `UpLink` are enums over Stdio now; Http is added in E04.
@@ -2731,12 +2737,12 @@ newDeps: []
 6. Every channel is bounded at 1024. When the host stops reading stdout, `down_writer` blocks, the session stops pulling up events, and the child blocks. That's the intended backpressure; never buffer without a bound.
 
 **Acceptance criteria**
-- [ ] `session_passthrough_legacy` passes.
-- [ ] `session_passthrough_modern` passes.
-- [ ] `session_bytes_identical_when_no_mutation` passes (the raw stdout bytes the host receives equal the raw bytes the fixture wrote).
-- [ ] `session_held_request_does_not_block_others` passes (a test interceptor holds `slow` for 500 ms while `echo` completes).
-- [ ] `session_synthetic_response_never_reaches_host` passes.
-- [ ] `session_backpressure_is_bounded` passes (the host doesn't read for 2 s while the fixture floods; process memory growth stays under 20 MB).
+- [x] `session_passthrough_legacy` passes.
+- [x] `session_passthrough_modern` passes.
+- [x] `session_bytes_identical_when_no_mutation` passes (the raw stdout bytes the host receives equal the raw bytes the fixture wrote).
+- [x] `session_held_request_does_not_block_others` passes (a test interceptor holds `slow` for 500 ms while `echo` completes).
+- [x] `session_synthetic_response_never_reaches_host` passes.
+- [x] `session_backpressure_is_bounded` passes (the host doesn't read for 2 s while the fixture floods; process memory growth stays under 20 MB).
 
 **Verify**
 ```powershell
@@ -2749,7 +2755,7 @@ key: E03-EN03-T04
 type: Sub-task
 parent: E03-EN03
 priority: High
-status: Backlog
+status: Done
 sprint: 3
 component: ac-proxy
 labels: []
@@ -2758,6 +2764,8 @@ dependsOn: [E03-EN03-T03, E03-EN01-T03]
 planRefs: ["§8.5"]
 files: [crates/ac-proxy/src/session.rs, crates/ac-proxy/tests/cancel_crash.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: Cancel of a parked request aborts it: nothing is forwarded, the cancel is swallowed, and the id is freed. Otherwise the cancel is forwarded and mux.cancel marks the request. A late response is forwarded, with a late_message finding in the modern era. On child exit, everything in flight (including parked requests) gets -32014. Legacy exits with the child's code; modern with restart respawns StdioUp from cfg.command. Tests passed."
 ```
 **Do**
 1. Host `notifications/cancelled { requestId }`:
@@ -2771,11 +2779,11 @@ newDeps: []
 4. Holds are never released by the child crashing, except via the in-flight failure above.
 
 **Acceptance criteria**
-- [ ] `cancel_forwards_to_child` passes.
-- [ ] `cancel_of_parked_request_drops_silently` passes.
-- [ ] `late_response_forwarded_with_finding_modern` passes.
-- [ ] `child_crash_fails_inflight_with_32014` passes.
-- [ ] `modern_restart_respawns_child` passes.
+- [x] `cancel_forwards_to_child` passes.
+- [x] `cancel_of_parked_request_drops_silently` passes.
+- [x] `late_response_forwarded_with_finding_modern` passes.
+- [x] `child_crash_fails_inflight_with_32014` passes.
+- [x] `modern_restart_respawns_child` passes.
 
 **Verify**
 ```powershell
@@ -2788,7 +2796,7 @@ key: E03-EN03-T05
 type: Sub-task
 parent: E03-EN03
 priority: Highest
-status: Backlog
+status: Done
 sprint: 3
 component: ac-proxy
 labels: [windows]
@@ -2797,6 +2805,8 @@ dependsOn: [E03-EN03-T03, E03-EN01-T03]
 planRefs: ["§8.5 (Host stdin EOF)", "§7.7 (ExitCode)", "§8.7"]
 files: [crates/ac-proxy/src/supervisor.rs, crates/ac-proxy/tests/supervisor.rs]
 newDeps: ["tokio@1.54 (signal)"]
+log:
+  - "2026-12-04 Done: Added supervisor.rs. shutdown_signal covers Ctrl+C, Windows Ctrl+Break, close and shutdown, and Unix SIGTERM. supervise(session, shutdown, store) lets the session end by itself or sends ControlCmd::Shutdown; the session's exit path stops reading the host, shuts the tree down and records SessionEnd; then telemetry flushes (1 s) and the code is mapped: the child's code when it exited by itself, 0 when we initiated, 4 internal. run_stdio wires real stdin and stdout (the single StdoutWriter), the stderr log drain and the session, and returns 3 when resolve or spawn fails. Tests passed, plus upstream_start_failure_exits_3."
 ```
 **Do**
 1. Shutdown triggers:
@@ -2815,9 +2825,9 @@ newDeps: ["tokio@1.54 (signal)"]
 3. Exit codes: the child's code if the child exited by itself; 0 if we initiated the shutdown; 3 if the upstream failed to start; 4 on an internal error.
 
 **Acceptance criteria**
-- [ ] `host_eof_shuts_down_child_and_exits` passes.
-- [ ] `internal_shutdown_kills_tree` passes.
-- [ ] `exit_code_mirrors_child` passes.
+- [x] `host_eof_shuts_down_child_and_exits` passes.
+- [x] `internal_shutdown_kills_tree` passes.
+- [x] `exit_code_mirrors_child` passes.
 
 **Verify**
 ```powershell
@@ -2830,7 +2840,7 @@ key: E03-EN03-T06
 type: Sub-task
 parent: E03-EN03
 priority: Highest
-status: Backlog
+status: Done
 sprint: 3
 component: ac-proxy
 labels: []
@@ -2839,6 +2849,8 @@ dependsOn: [E03-EN03-T03, E02-EN03-T04]
 planRefs: ["§8.9", "§15.10", "§10 #35"]
 files: [crates/ac-proxy/src/refresh.rs, crates/ac-proxy/tests/cold_start.rs, "crates/ac-testkit/src/fixture/*.rs"]
 newDeps: []
+log:
+  - "2026-12-04 Done: Added refresh.rs: SessionFetcher implements ListFetcher through ControlCmd::Synthetic (origin Refresh), follows nextCursor (at most 1000 pages), and returns NotInitialized in a legacy session before notifications/initialized. Modern requests copy _meta (version and clientInfo; ask capabilities stripped; from the triggering call, else the latest). Every FrameCtx gets a RefreshHandle over a CatalogRefresher. Fixture behaviour count-lists was added. Threat-model #35 updated. Tests passed."
 ```
 **Do**
 1. Implement `ac_engine::ListFetcher` for a session-bound handle: `refresh(kind, meta)`:
@@ -2851,11 +2863,11 @@ newDeps: []
 3. Add fixture behaviour `count-lists`: print `LIST_COUNT=<n>` to stderr after each list request.
 
 **Acceptance criteria**
-- [ ] `cold_start_call_before_list_legacy` passes.
-- [ ] `cold_start_call_before_list_modern` passes.
-- [ ] `cold_start_burst_single_refresh` passes (10 concurrent cold calls → `LIST_COUNT=1`).
-- [ ] `cold_start_refresh_failure_returns_32014` passes.
-- [ ] Update `docs/threat-model.md` row #35 with these test names.
+- [x] `cold_start_call_before_list_legacy` passes.
+- [x] `cold_start_call_before_list_modern` passes.
+- [x] `cold_start_burst_single_refresh` passes (10 concurrent cold calls → `LIST_COUNT=1`).
+- [x] `cold_start_refresh_failure_returns_32014` passes.
+- [x] Update `docs/threat-model.md` row #35 with these test names.
 
 **Verify**
 ```powershell

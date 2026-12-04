@@ -54,6 +54,8 @@ struct State {
     request_states: HashSet<String>,
     /// Ids of open `subscriptions/listen` requests (their subscription ids).
     listens: Vec<Value>,
+    /// `*/list` requests seen so far (for `count-lists`).
+    lists: u64,
 }
 
 /// The fixture server state.
@@ -127,6 +129,14 @@ impl Server {
             Era::Legacy => self.legacy_request(method, &params),
             Era::Modern => self.modern_request(method, &id, &params),
         };
+        if self.behaviours.count_lists && method.ends_with("/list") {
+            let count = {
+                let mut state = self.state();
+                state.lists += 1;
+                state.lists
+            };
+            log!("LIST_COUNT={count}");
+        }
         match reply {
             Reply::Deferred(future) => {
                 let server = Arc::clone(self);

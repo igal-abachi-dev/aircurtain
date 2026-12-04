@@ -1,9 +1,13 @@
 //! Trace events and sinks (plan §7.2, §4.1 rule 4).
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::{
+    sync::{Arc, Mutex, PoisonError},
+    time::Duration,
+};
 
 use ac_proto::{Direction, Kind};
 use bytes::Bytes;
+use serde::Serialize;
 
 use crate::{ctx::Origin, finding::Finding};
 
@@ -128,6 +132,137 @@ impl TelemetrySink for TeeSink {
             sink.emit(ev.clone());
         }
         last.emit(ev);
+    }
+}
+
+/// A `sessions` row (plan §13). Defined here so the proxy (which records sessions) and
+/// the store (which persists them) share it without depending on each other.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct SessionRow {
+    /// ULID.
+    pub id: String,
+    /// The server name.
+    pub name: Option<String>,
+    /// `wrap`, `bridge`, `proxy` or `bench`.
+    pub mode: String,
+    /// `dev`, `policy`, `locked` or `monitor`.
+    pub policy_mode: String,
+    /// Downstream transport.
+    pub down_transport: Option<String>,
+    /// Upstream transport.
+    pub up_transport: Option<String>,
+    /// The upstream command or URL, redacted.
+    pub upstream: Option<String>,
+    /// `legacy` or `modern`.
+    pub era: Option<String>,
+    /// The negotiated version.
+    pub protocol_version: Option<String>,
+    /// JSON text.
+    pub client_info: Option<String>,
+    /// JSON text.
+    pub server_info: Option<String>,
+    /// The proxy's process id.
+    pub pid: Option<i64>,
+    /// The `ControlEndpoint` address.
+    pub control_addr: Option<String>,
+    /// The `ControlEndpoint` bearer token (local-only; the DB is per-user).
+    pub control_token: Option<String>,
+    /// `--unsafe-*` flags in effect, JSON text.
+    pub unsafe_flags: Option<String>,
+    /// Microseconds since the epoch.
+    pub started_at: i64,
+    /// Microseconds since the epoch; `None` while live.
+    pub ended_at: Option<i64>,
+    /// The upstream's exit code.
+    pub exit_code: Option<i64>,
+}
+
+/// A row that must not be lost to the lossy telemetry channel.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum StoreRecord {
+    /// Insert or update a session (the whole row).
+    Session(Box<SessionRow>),
+    /// Mark a session ended.
+    SessionEnd {
+        /// The session.
+        id: String,
+        /// Microseconds since the epoch.
+        ended_at: i64,
+        /// The upstream's exit code.
+        exit_code: Option<i64>,
+    },
+    /// One upstream stderr line.
+    ServerLog {
+        /// The session.
+        session_id: String,
+        /// Microseconds since the epoch.
+        ts_us: i64,
+        /// The sanitized line.
+        line: String,
+    },
+}
+
+/// Direct, reliable writes to the store (session rows, holds, server logs), as opposed
+/// to [`TelemetrySink`]'s lossy per-frame events. `record` may wait briefly for queue
+/// space, so async callers use `spawn_blocking` for it.
+pub trait StoreControl: Send + Sync {
+    /// Queues an important row, waiting up to about a second for space. False when it
+    /// couldn't be queued.
+    fn record(&self, rec: StoreRecord) -> bool;
+    /// Queues a row only if there is space right now.
+    fn try_record(&self, rec: StoreRecord) -> bool;
+    /// Waits until everything queued so far is committed. False on timeout.
+    fn flush(&self, timeout: Duration) -> bool;
+}
+
+/// Stores nothing.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct NullStore;
+
+impl StoreControl for NullStore {
+    fn record(&self, _rec: StoreRecord) -> bool {
+        true
+    }
+    fn try_record(&self, _rec: StoreRecord) -> bool {
+        true
+    }
+    fn flush(&self, _timeout: Duration) -> bool {
+        true
+    }
+}
+
+/// Collects records in memory, for tests.
+#[derive(Debug, Default)]
+pub struct VecStore(Mutex<Vec<StoreRecord>>);
+
+impl VecStore {
+    /// An empty store.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// A copy of the records so far.
+    pub fn records(&self) -> Vec<StoreRecord> {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+}
+
+impl StoreControl for VecStore {
+    fn record(&self, rec: StoreRecord) -> bool {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(rec);
+        true
+    }
+    fn try_record(&self, rec: StoreRecord) -> bool {
+        self.record(rec)
+    }
+    fn flush(&self, _timeout: Duration) -> bool {
+        true
     }
 }
 

@@ -21,6 +21,8 @@ pub(crate) struct Behaviours {
     pub ignore_eof: bool,
     /// `notify-after=N`: send `notifications/tools/list_changed` after N `tools/call`s.
     pub notify_after: Option<u64>,
+    /// `count-lists`: log `LIST_COUNT=<n>` to stderr after each `*/list` request.
+    pub count_lists: bool,
 }
 
 /// A behaviour switch that couldn't be parsed.
@@ -50,6 +52,7 @@ impl Behaviours {
                 ("stderr-noise", None) => out.stderr_noise = true,
                 ("spawn-grandchild", None) => out.spawn_grandchild = true,
                 ("ignore-eof", None) => out.ignore_eof = true,
+                ("count-lists", None) => out.count_lists = true,
                 ("notify-after", Some(calls)) => out.notify_after = Some(number(name, calls)?),
                 _ => {
                     return Err(BehaviourError(format!(

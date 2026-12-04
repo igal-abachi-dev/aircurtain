@@ -18,5 +18,15 @@
     )
 )]
 
+pub mod era;
+pub mod mux;
 pub mod process;
+pub mod refresh;
+pub mod session;
 pub mod stdio;
+pub mod supervisor;
+
+pub use session::{
+    ControlCmd, ControlError, DownLink, ExitReason, Session, SessionConfig, SessionDeps,
+    SessionExit, SessionHandle, UpLink,
+};
