@@ -1,12 +1,19 @@
 # aircurtain: Postman + WAF for MCP
 
-Inspect, secure, and test Model Context Protocol traffic with one local proxy. **aircurtain** sits between an MCP host and its servers so you can see what happened, control what goes through, and test whether a change is ready to ship.
+Inspect, secure, and test Model Context Protocol traffic with one local proxy. 
+
+**aircurtain** sits between an MCP host and its servers so you can see what happened, control what goes through, and test whether a change is ready to ship.
 
 **See what your AI agent does with MCP servers, and stop them from changing under you.**
 
 You install third-party MCP servers into AI tools that can read your code, your credentials and your mail. Then you can't see what those servers are asked to do, and nothing stops a server from changing its tools after you approved it. aircurtain is a local proxy between your AI tools (Claude Code, Claude Desktop, Cursor, VS Code, Codex) and the MCP servers they start. It shows every call your agent makes, pins each server's tools so a changed tool is blocked, and lets a server do only what you allow. One command wraps a tool's servers, and one command puts the config back byte for byte. Nothing runs in the cloud.
 
-> **Windows preview: testers wanted.** If you use Claude Code or Cursor with third-party MCP servers, we'd like you to run aircurtain for a week and tell us what you saw. What did the inspector show that surprised you? Did a pin or a policy get in your way? Did you keep it installed? The preview build is being prepared. Until it's out, [build from source](#get-started) and [open an issue](https://github.com/igal-abachi-dev/aircurtain/issues) with what you found.
+to install On Windows x64, run the PowerShell installer. (It works without admin rights)
+
+```powershell
+powershell -ExecutionPolicy Bypass -c "irm https://github.com/igal-abachi-dev/aircurtain/releases/latest/download/aircurtain-installer.ps1 | iex"
+```
+see [Get started](#get-started) on how to use it
 
 ## What it's for
 
