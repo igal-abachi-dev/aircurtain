@@ -16,7 +16,7 @@ This is the main use case: a firewall and debugger for the servers you use. One 
 
 - **See it.** `install` routes a tool's servers through aircurtain, and `inspect` shows every request and response live. You can search old sessions and compare two calls.
 - **Pin it.** `lock` records each server's tools, prompts and resources in `mcp.lock.json`. If a server later changes one, for example by swapping a tool description for a prompt injection (a *rug pull*), the changed tool is hidden from the model, calls to it are refused, and the inspector raises an alert.
-- **Restrict it.** `mcp-policy.yaml` allows only the tools you need, locks parameters (always this tenant, only paths under the workspace), adds conditions, and asks you before risky calls. The sanitizer flags prompt-injection text in tool output and redacts secrets.
+- **Restrict it.** `mcp-policy.yaml` allows only the tools you need, locks parameters (always this tenant, only paths under the workspace), adds conditions, and asks you before risky calls. The sanitizer flags prompt-injection text in tool output and redacts secrets and personal data.
 
 ```powershell
 cd C:\path\to\your\project                    # policy and lockfile live here
