@@ -19,6 +19,27 @@ package names in ADR-0009 before publishing to npm, winget, Scoop or Homebrew.
 Install from a persistent location (winget, Scoop, cargo, Homebrew) when configuring a
 host: host configs store the absolute path of the executable.
 
+## Manual Windows x64 release
+
+On Windows, install the pinned Rust toolchain, the MSVC C++ build tools, Node.js 22,
+pnpm 12, and the `dist` version in `dist-workspace.toml`. From the repository root, run:
+
+```powershell
+.\Build-Release.cmd
+```
+
+The command builds the UI and creates an unsigned Windows x64 ZIP, its SHA-256 checksum,
+and `aircurtain-installer.ps1` under `target/release-assets/v<version>/` in a folder for
+that build. Upload all three from that folder as separate assets under the printed tag.
+The installer downloads the ZIP from that
+version's release. For each new version, update `Cargo.toml` and `Cargo.lock` and run the
+command again. `-Tag vX.Y.Z` checks that an explicit tag matches the Cargo version.
+
+After publishing as the latest release, users can run the PowerShell command in the
+[quickstart](../docs/quickstart.md#1-install). To share a prerelease installer, use
+`/releases/download/<tag>/aircurtain-installer.ps1` in the command. The ZIP also supports
+direct use after extraction. The `.cmd` file is a launcher for building releases locally.
+
 ## Unsigned preview builds
 
 Until Authenticode signing is in place ([docs/releasing.md](../docs/releasing.md)), the

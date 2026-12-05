@@ -83,7 +83,7 @@ All four use cases run on one engine and two files, `mcp-policy.yaml` and `mcp.l
 
 ## Project status
 
-> **Pre-release: no release is published yet.** Built from source, every command works: `wrap`, `proxy`, `inspect`, `install`, `lock`, `policy`, `lint`, `bench chaos` and `bench llm`, `audit`, `init`, approvals, `replay` and `export`. The first release adds the PowerShell installer (the main install path), winget, Scoop, npm and Homebrew.
+> **Windows x64 release available.** [Get started](#get-started) with the PowerShell installer or portable ZIP.
 
 What exists today:
 
@@ -101,7 +101,7 @@ What exists today:
 
 [docs/demo.md](docs/demo.md) walks through the rug-pull demo (`scripts/demo/rugpull.ps1`). `cargo xtask perf gate` checks every performance budget ([docs/perf.md](docs/perf.md)). [backlog.md](backlog.md) tracks every task with its acceptance tests.
 
-The content of all four releases is built and tested, except package signing for v1.0 (it waits on the code-signing decision, backlog E00-EN03-T03). Nothing is published yet.
+The content of all four releases is built and tested, except package signing for v1.0 (it waits on the code-signing decision, backlog E00-EN03-T03).
 
 | Release | Content |
 | --- | --- |
@@ -114,13 +114,17 @@ The content of all four releases is built and tested, except package signing for
 
 Windows 10 and 11 are the primary platforms, with Linux and macOS support. A release is a single `aircurtain` executable (plus `ac`, a short name for it in cmd.exe and other shells; in PowerShell `ac` is the built-in alias of `Add-Content`, so type `aircurtain` or `ac.exe` there) with the browser UI embedded and the C runtime linked in, so nothing else needs installing.
 
-Install with the PowerShell installer, the main path once the first release is out. It needs no admin rights, puts `aircurtain.exe` and `ac.exe` in `%USERPROFILE%\.cargo\bin` and adds that folder to your user `PATH`:
+On Windows x64, run the PowerShell installer. It works without admin rights.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -c "irm https://github.com/igal-abachi-dev/aircurtain/releases/latest/download/aircurtain-installer.ps1 | iex"
 ```
 
-Other channels: `winget install aircurtain`, Scoop, `npx aircurtain`, Homebrew, and the archives on GitHub Releases ([packaging](packaging/README.md)). Until the first release, build from source:
+The installer defaults to `%USERPROFILE%\.cargo\bin` and adds it to your user `PATH`. Open a fresh terminal, then run `aircurtain install --host claude-desktop` from your project directory. Use the [host name](#connect-an-mcp-host) that matches your setup.
+
+For portable use, download the Windows x64 ZIP, extract it, and run `aircurtain.exe` directly. [GitHub Releases](https://github.com/igal-abachi-dev/aircurtain/releases)
+
+To build from source, run this command.
 
 ```powershell
 cargo install --path crates/ac-cli --locked
