@@ -13,6 +13,10 @@
 //!   later request, the negotiated version as `MCP-Protocol-Version`; after
 //!   `notifications/initialized` a `GET` stream carries server-initiated frames;
 //!   cancellation is a POSTed notification; shutdown sends `DELETE`.
+//! - **Authorization:** static headers, or an [`UpAuth`]: OAuth tokens (a 401, or a 403
+//!   asking for more scope, gets one renewal and one retry), or the downstream client's
+//!   own header (`proxy --forward-auth`). A refusal that remains reaches the host as a
+//!   `-32014` whose `data.aircurtain` carries `httpStatus` and `wwwAuthenticate`.
 
 use std::{
     collections::HashMap,
@@ -38,13 +42,18 @@ use futures::{
 };
 use reqwest::{
     Response, StatusCode, Url,
-    header::{ACCEPT, CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue},
+    header::{
+        ACCEPT, AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue, WWW_AUTHENTICATE,
+    },
 };
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 use tokio_util::codec::Decoder as _;
 
-use super::client::{ClientOpts, UpstreamError, build_client, reject_redirect};
+use super::{
+    client::{ClientOpts, UpstreamError, build_client, reject_redirect},
+    oauth::{Challenge, OAuth},
+};
 use crate::{
     bridge::{UpstreamCancel, upstream_cancel},
     stdio::{CHANNEL_CAPACITY, SeqCounter, UpEvent},
@@ -53,6 +62,71 @@ use crate::{
 /// How long the legacy `DELETE` on shutdown may take.
 pub const DELETE_TIMEOUT: Duration = Duration::from_secs(2);
 
+/// The downstream client's `Authorization` (`proxy --forward-auth`), and the upstream's
+/// last refusal of it.
+#[derive(Debug, Default)]
+pub struct Forwarded {
+    header: arc_swap::ArcSwapOption<HeaderValue>,
+    refusal: Mutex<Option<Refusal>>,
+}
+
+/// An upstream 401/403.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Refusal {
+    /// The HTTP status.
+    pub status: u16,
+    /// The upstream's `WWW-Authenticate`.
+    pub www_authenticate: Option<String>,
+    /// The credential it refused.
+    credential: Option<HeaderValue>,
+}
+
+impl Forwarded {
+    /// Starts with `credential`.
+    pub fn new(credential: Option<HeaderValue>) -> Self {
+        let forwarded = Self::default();
+        forwarded.set(credential);
+        forwarded
+    }
+
+    /// The client sent `credential` (it may have renewed its token).
+    pub fn set(&self, credential: Option<HeaderValue>) {
+        self.header.store(credential.map(|mut value| {
+            value.set_sensitive(true);
+            Arc::new(value)
+        }));
+    }
+
+    /// The credential to send.
+    pub fn current(&self) -> Option<HeaderValue> {
+        self.header.load_full().map(|value| (*value).clone())
+    }
+
+    /// The upstream's refusal of the current credential, when that was its last answer.
+    pub fn refusal(&self) -> Option<Refusal> {
+        let current = self.current();
+        self.refusals()
+            .clone()
+            .filter(|refusal| refusal.credential == current)
+    }
+
+    fn refusals(&self) -> MutexGuard<'_, Option<Refusal>> {
+        self.refusal.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// A shared [`Forwarded`].
+pub type ForwardedAuth = Arc<Forwarded>;
+
+/// Where the upstream `Authorization` header comes from.
+#[derive(Clone, Debug)]
+pub enum UpAuth {
+    /// OAuth: the stored sign-in, refreshed and renewed on refusal.
+    OAuth(Arc<OAuth>),
+    /// The downstream client's own header.
+    Forwarded(ForwardedAuth),
+}
+
 /// What [`HttpUp`] needs.
 #[derive(Clone, Debug)]
 pub struct HttpUpConfig {
@@ -60,6 +134,8 @@ pub struct HttpUpConfig {
     pub url: String,
     /// Static headers sent on every request (`--header`; values are secrets).
     pub headers: Vec<(HeaderName, HeaderValue)>,
+    /// Where `Authorization` comes from, besides static headers.
+    pub auth: Option<UpAuth>,
     /// Frame limits (also the SSE event cap).
     pub limits: Limits,
     /// Sequence numbers shared with the session.
@@ -72,6 +148,7 @@ impl HttpUpConfig {
         Self {
             url: url.into(),
             headers: Vec::new(),
+            auth: None,
             limits: Limits::default(),
             seq: SeqCounter::default(),
         }
@@ -93,6 +170,7 @@ struct Inner {
     client: reqwest::Client,
     url: Url,
     static_headers: HeaderMap,
+    auth: Option<UpAuth>,
     limits: Limits,
     seq: SeqCounter,
     tx: mpsc::Sender<UpEvent>,
@@ -128,6 +206,7 @@ impl HttpUp {
                 client,
                 url,
                 static_headers,
+                auth: cfg.auth,
                 limits: cfg.limits,
                 seq: cfg.seq,
                 tx,
@@ -209,13 +288,19 @@ impl HttpUp {
             legacy.session.take()
         };
         if let Some(session) = session {
-            let request = self
-                .inner
-                .client
-                .delete(self.inner.url.clone())
-                .headers(self.inner.static_headers.clone())
-                .header(MCP_SESSION_ID, session);
-            let _ = tokio::time::timeout(DELETE_TIMEOUT, request.send()).await;
+            let inner = &self.inner;
+            let delete = async {
+                let mut request = inner
+                    .client
+                    .delete(inner.url.clone())
+                    .headers(inner.static_headers.clone())
+                    .header(MCP_SESSION_ID, session);
+                if let Some(value) = inner.auth_header().await {
+                    request = request.header(AUTHORIZATION, value);
+                }
+                request.send().await
+            };
+            let _ = tokio::time::timeout(DELETE_TIMEOUT, delete).await;
         }
     }
 }
@@ -299,6 +384,15 @@ impl Inner {
         )
     }
 
+    /// The `Authorization` for the next request, if [`UpAuth`] supplies one.
+    async fn auth_header(&self) -> Option<HeaderValue> {
+        match &self.auth {
+            Some(UpAuth::OAuth(oauth)) => oauth.authorization().await,
+            Some(UpAuth::Forwarded(forwarded)) => forwarded.current(),
+            None => None,
+        }
+    }
+
     fn legacy_headers(&self) -> HeaderMap {
         let mut headers = HeaderMap::new();
         let legacy = self.legacy();
@@ -354,11 +448,23 @@ impl Inner {
 
     /// Sends the `-32014` error response for `id`.
     async fn fail(&self, id: &RpcId, error: &UpstreamError) {
+        let mut details = json!({"code": AcCode::UpstreamUnavailable.name()});
+        if let UpstreamError::Unauthorized {
+            status,
+            www_authenticate,
+        } = error
+            && let Some(object) = details.as_object_mut()
+        {
+            object.insert("httpStatus".into(), json!(status));
+            if let Some(challenge) = www_authenticate {
+                object.insert("wwwAuthenticate".into(), json!(challenge));
+            }
+        }
         let value = error_response(
             Some(id),
             AcCode::UpstreamUnavailable.code(),
             &error.to_string(),
-            Some(json!({"aircurtain": {"code": AcCode::UpstreamUnavailable.name()}})),
+            Some(json!({"aircurtain": details})),
         );
         let frame = Frame::from_value(value, Direction::ServerToHost, self.meta());
         let _ = self.tx.send(UpEvent::Frame(frame)).await;
@@ -377,17 +483,69 @@ impl Inner {
             self.legacy_headers()
         };
         let had_session = !modern && self.legacy().session.is_some();
-        let response = self
-            .client
-            .post(self.url.clone())
-            .headers(self.static_headers.clone())
-            .header(CONTENT_TYPE, "application/json")
-            .header(ACCEPT, "application/json, text/event-stream")
-            .headers(mirrored)
-            .body(frame.encode())
-            .send()
-            .await?;
-        let response = reject_redirect(response)?;
+        let body = frame.encode();
+        let mut renewed = false;
+        let response = loop {
+            let auth = self.auth_header().await;
+            let mut request = self
+                .client
+                .post(self.url.clone())
+                .headers(self.static_headers.clone())
+                .header(CONTENT_TYPE, "application/json")
+                .header(ACCEPT, "application/json, text/event-stream")
+                .headers(mirrored.clone())
+                .body(body.clone());
+            if let Some(value) = &auth {
+                request = request.header(AUTHORIZATION, value.clone());
+            }
+            let response = reject_redirect(request.send().await?)?;
+            let status = response.status();
+            let challenge = Challenge::from_values(
+                response
+                    .headers()
+                    .get_all(WWW_AUTHENTICATE)
+                    .iter()
+                    .filter_map(|v| v.to_str().ok()),
+            );
+            let refused = status == StatusCode::UNAUTHORIZED
+                || (status == StatusCode::FORBIDDEN && challenge.is_some());
+            if let Some(UpAuth::Forwarded(forwarded)) = &self.auth {
+                *forwarded.refusals() = refused.then(|| Refusal {
+                    status: status.as_u16(),
+                    www_authenticate: response
+                        .headers()
+                        .get(WWW_AUTHENTICATE)
+                        .and_then(|v| v.to_str().ok())
+                        .map(str::to_owned),
+                    credential: auth.clone(),
+                });
+            }
+            if !refused {
+                break response;
+            }
+            let step_up = challenge
+                .as_ref()
+                .is_some_and(Challenge::insufficient_scope);
+            if let Some(UpAuth::OAuth(oauth)) = &self.auth
+                && !renewed
+                && (status == StatusCode::UNAUTHORIZED || step_up)
+            {
+                renewed = true;
+                oauth
+                    .recover(auth, challenge)
+                    .await
+                    .map_err(|e| UpstreamError::Auth(e.to_string()))?;
+                continue;
+            }
+            return Err(UpstreamError::Unauthorized {
+                status: status.as_u16(),
+                www_authenticate: response
+                    .headers()
+                    .get(WWW_AUTHENTICATE)
+                    .and_then(|v| v.to_str().ok())
+                    .map(str::to_owned),
+            });
+        };
         let status = response.status();
         if had_session && status == StatusCode::NOT_FOUND {
             return Err(UpstreamError::SessionExpired);
@@ -544,12 +702,15 @@ impl Inner {
         let inner = self.clone();
         tokio::spawn(Abortable::new(
             async move {
-                let request = inner
+                let mut request = inner
                     .client
                     .get(inner.url.clone())
                     .headers(inner.static_headers.clone())
                     .header(ACCEPT, "text/event-stream")
                     .headers(inner.legacy_headers());
+                if let Some(value) = inner.auth_header().await {
+                    request = request.header(AUTHORIZATION, value);
+                }
                 let result = match request
                     .send()
                     .await

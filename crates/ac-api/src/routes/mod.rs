@@ -2,7 +2,13 @@
 //! on `spawn_blocking`; failures become [`ApiError`](crate::dto::ApiError) bodies that
 //! never carry SQL text.
 
+pub mod approvals;
+pub mod bench;
+pub mod catalog;
 pub mod frames;
+pub mod lock;
+pub mod mocks;
+pub mod policy;
 pub mod replay;
 pub mod sessions;
 

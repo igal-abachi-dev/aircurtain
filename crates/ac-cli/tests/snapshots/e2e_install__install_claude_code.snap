@@ -4,7 +4,7 @@ expression: "normalize(&installed, &sandbox)"
 ---
 {
   "mcpServers": {
-    "user-demo": { "type": "stdio", "command": "<AIRCURTAIN>", "args": ["wrap", "--name", "user-demo", "--", "node", "user.mjs"] }
+    "user-demo": { "type": "stdio", "command": "<AIRCURTAIN>", "args": ["wrap", "--name", "user-demo", "--workspace", "<PROJECT>", "--", "node", "user.mjs"] }
   },
   "projects": {
     "C:/workspace/sample": {

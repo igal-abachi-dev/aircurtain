@@ -1,0 +1,61 @@
+# Unsigned Windows preview releases (plan §19 Phase 1, E13-EN02-T01). Push a tag like
+# v0.1.0-preview.1: this builds aircurtain.exe and ac.exe (with the UI embedded), zips
+# them with the license and notices, and publishes a GitHub prerelease with SHA-256
+# checksums. packaging/README.md explains the SmartScreen step for unsigned builds.
+name: Release (preview)
+on:
+  push:
+    tags: ["v0.1.0-preview.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: Swatinem/rust-cache@v2
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+      - name: Build the UI
+        run: cargo xtask build-ui
+      - name: Build
+        # Link the C runtime statically (as dist does), so the exe starts on a machine
+        # without the Visual C++ Redistributable (no VCRUNTIME140.dll needed).
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: cargo build --release --locked -p aircurtain --bin aircurtain --bin ac --target x86_64-pc-windows-msvc
+      - name: Package
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart('v')
+          $name = "aircurtain-$version-x86_64-pc-windows-msvc"
+          $stage = New-Item -ItemType Directory -Force "dist/$name"
+          Copy-Item target/x86_64-pc-windows-msvc/release/aircurtain.exe, target/x86_64-pc-windows-msvc/release/ac.exe, LICENSE, THIRD-PARTY-NOTICES.txt $stage
+          Compress-Archive -Path "$stage/*" -DestinationPath "dist/$name.zip"
+          $hash = (Get-FileHash -Algorithm SHA256 "dist/$name.zip").Hash.ToLower()
+          "$hash  $name.zip" | Out-File -Encoding ascii "dist/$name.zip.sha256"
+          "$hash  $name.zip" | Out-File -Encoding ascii "dist/SHA256SUMS"
+          "ZIP=dist/$name.zip" >> $env:GITHUB_ENV
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          Expand-Archive $env:ZIP -DestinationPath smoke
+          ./smoke/aircurtain.exe --version
+          ./smoke/ac.exe --version
+      - name: Publish the prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh release create "${{ github.ref_name }}" --prerelease --verify-tag `
+            --title "aircurtain ${{ github.ref_name }} (unsigned preview)" `
+            --notes-file packaging/preview-notes.md `
+            $env:ZIP "$env:ZIP.sha256" dist/SHA256SUMS

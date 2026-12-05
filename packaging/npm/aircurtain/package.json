@@ -1,0 +1,29 @@
+{
+  "name": "aircurtain",
+  "version": "0.1.0",
+  "description": "A local firewall, inspector and test harness for MCP servers.",
+  "license": "BSD-3-Clause",
+  "homepage": "https://github.com/igal-abachi-dev/aircurtain",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/igal-abachi-dev/aircurtain.git",
+    "directory": "packaging/npm/aircurtain"
+  },
+  "keywords": ["mcp", "model-context-protocol", "security", "firewall", "proxy"],
+  "bin": {
+    "aircurtain": "bin/aircurtain.js",
+    "ac": "bin/aircurtain.js"
+  },
+  "files": ["bin/aircurtain.js"],
+  "engines": {
+    "node": ">=18"
+  },
+  "optionalDependencies": {
+    "@aircurtain/cli-win32-x64": "0.1.0",
+    "@aircurtain/cli-win32-arm64": "0.1.0",
+    "@aircurtain/cli-linux-x64": "0.1.0",
+    "@aircurtain/cli-linux-arm64": "0.1.0",
+    "@aircurtain/cli-darwin-x64": "0.1.0",
+    "@aircurtain/cli-darwin-arm64": "0.1.0"
+  }
+}

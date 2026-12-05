@@ -1,0 +1,12 @@
+# Steps dist runs before building (github-build-setup in dist-workspace.toml): build the
+# UI so the binaries embed it. dist needs a name on every step.
+- name: Install pnpm
+  uses: pnpm/action-setup@v4
+  with:
+    version: 12
+- name: Install Node
+  uses: actions/setup-node@v5
+  with:
+    node-version: 22
+- name: Build the UI
+  run: cargo xtask build-ui

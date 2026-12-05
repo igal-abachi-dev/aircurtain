@@ -297,6 +297,7 @@ async fn hold_resolution_carries_findings_and_abandoned_hold_times_out() {
     };
     let tx = slot.lock().unwrap().take().unwrap();
     tx.send(Resolution {
+        restart: None,
         verdict: Verdict::Allow,
         findings: vec![ac_engine::Finding::new(
             Layer::Floor,

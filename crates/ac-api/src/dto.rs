@@ -352,7 +352,7 @@ pub enum WsEvent {
         session_id: String,
         /// The held frame.
         frame_id: Option<i64>,
-        /// What is waiting.
+        /// What is waiting (`server.tool`).
         summary: String,
     },
     /// A hold was decided.
@@ -361,7 +361,7 @@ pub enum WsEvent {
         hold_id: String,
         /// The session.
         session_id: String,
-        /// `approved`, `denied` or `expired`.
+        /// `approved`, `edited`, `denied`, `timed_out` or `cancelled`.
         decision: String,
     },
     /// A server's catalog changed.
@@ -450,4 +450,291 @@ mod tests {
         assert_eq!(dto.client_info, Some(serde_json::json!({"name":"c"})));
         assert!(!serde_json::to_string(&dto).unwrap().contains("secret"));
     }
+}
+
+/// An item's pin state (`GET /api/v1/catalog/{server}`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "state", rename_all = "snake_case")]
+#[ts(export)]
+pub enum LockStatusDto {
+    /// Pinned, and the recorded definition matches.
+    Pinned,
+    /// Pinned, and the recorded definition differs.
+    Mismatch {
+        /// The significant fields that changed.
+        fields_changed: Vec<String>,
+    },
+    /// The server is pinned but this item isn't.
+    New,
+    /// Nothing about the server is pinned (or there's no lockfile).
+    Unpinned,
+}
+
+/// What the policy does with an item.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum PolicyStatusDto {
+    /// Visible and callable.
+    Allowed,
+    /// Not listed: hidden and uncallable.
+    Hidden,
+    /// Listed with `allow: false`.
+    Denied,
+}
+
+/// One catalog item.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CatalogItemDto {
+    /// `tool`, `prompt`, `resource` or `resource_template`.
+    pub kind: String,
+    /// Its name or URI.
+    pub key: String,
+    /// The latest recorded definition.
+    #[ts(type = "unknown")]
+    pub definition: Value,
+    /// The definition the lockfile pinned, when the store still has it (for a
+    /// field-by-field diff of a mismatch).
+    #[ts(type = "unknown")]
+    pub pinned_definition: Option<Value>,
+    /// Pin state.
+    pub lock: LockStatusDto,
+    /// Policy state.
+    pub policy: PolicyStatusDto,
+    /// Estimated tokens of the definition (filled in by E12).
+    pub token_estimate: Option<i64>,
+    /// Lint badges (filled in by E12).
+    pub lint: Vec<String>,
+}
+
+/// `GET /api/v1/catalog/{server}`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CatalogDto {
+    /// The server.
+    pub server: String,
+    /// The items, ordered by kind and key.
+    pub items: Vec<CatalogItemDto>,
+    /// The lockfile's current hash (`null`: no lockfile), for `lock/pin`'s `base_sha`.
+    pub lock_sha: Option<String>,
+}
+
+/// `POST /api/v1/lock/pin`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct PinRequestDto {
+    /// The server.
+    pub server: String,
+    /// `tool`, `prompt`, `resource` or `resource_template` (ignored for `*`).
+    #[serde(default)]
+    pub kind: Option<String>,
+    /// The item, or `*` for every item of the server.
+    pub name: String,
+    /// The lockfile hash the client saw (`null`: no lockfile).
+    pub base_sha: Option<String>,
+    /// Remove the pin instead.
+    #[serde(default)]
+    pub unpin: bool,
+}
+
+/// The lockfile after a pin.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct PinResponseDto {
+    /// Its new hash.
+    pub sha: String,
+    /// Items changed.
+    pub changed: u32,
+}
+
+/// One server in the policy summary.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct PolicyServerDto {
+    /// The server.
+    pub name: String,
+    /// Tool rules (exact names and globs).
+    pub tool_rules: Vec<String>,
+    /// Has an allowing `"*"` rule (AC-P001).
+    pub allows_everything: bool,
+}
+
+/// A policy diagnostic.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct PolicyDiagnosticDto {
+    /// The file.
+    pub file: String,
+    /// One-based line (0: unknown).
+    pub line: u32,
+    /// One-based column (0: unknown).
+    pub column: u32,
+    /// The message.
+    pub message: String,
+    /// The CEL rule id, for rule errors.
+    pub rule: Option<String>,
+}
+
+/// `GET /api/v1/policy`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct PolicyDto {
+    /// The file (`null`: dev mode, no policy).
+    pub path: Option<String>,
+    /// Its current hash (for `preview`/`apply`'s `base_sha`).
+    pub sha: Option<String>,
+    /// `dev`, `policy`, `locked` or `monitor`.
+    pub mode: String,
+    /// The compiled policy's servers.
+    pub servers: Vec<PolicyServerDto>,
+    /// Why the last reload failed (the previous policy stays in force).
+    pub errors: Vec<PolicyDiagnosticDto>,
+}
+
+/// `POST /api/v1/policy/preview`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct PolicyPreviewRequestDto {
+    /// The edits.
+    pub ops: Vec<crate::policy_writer::PolicyOp>,
+}
+
+/// `POST /api/v1/policy/apply`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct PolicyApplyRequestDto {
+    /// The edits.
+    pub ops: Vec<crate::policy_writer::PolicyOp>,
+    /// The hash the preview was made from.
+    pub base_sha: String,
+}
+
+/// The policy file after an apply.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct PolicyApplyResponseDto {
+    /// Its new hash.
+    pub sha: String,
+}
+
+/// `POST /api/v1/policy/explain`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ExplainRequestDto {
+    /// The server.
+    pub server: String,
+    /// The tool.
+    pub tool: String,
+    /// The arguments.
+    #[serde(default)]
+    #[ts(type = "unknown")]
+    pub args: Value,
+}
+
+/// One interceptor call in an explain trace.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ExplainStepDto {
+    /// `floor_pre`, `policy`, `floor_post` or `callout`.
+    pub stage: String,
+    /// The interceptor.
+    pub interceptor: String,
+    /// `allow`, `mutate`, `deny`, `respond` or `hold`.
+    pub verdict: String,
+    /// The deny rule, or the call's first finding's rule.
+    pub rule: Option<String>,
+    /// Its message.
+    pub message: Option<String>,
+}
+
+/// `POST /api/v1/policy/explain`'s answer.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ExplainResponseDto {
+    /// The interceptor calls, in order.
+    pub steps: Vec<ExplainStepDto>,
+    /// `{outcome: "forwarded", request}`, `{outcome: "answered", reply}`, `dropped` or
+    /// `held`.
+    #[serde(rename = "final")]
+    #[ts(type = "{ outcome: string; request?: unknown; reply?: unknown }")]
+    pub final_: Value,
+    /// The call's findings.
+    #[ts(type = "unknown[]")]
+    pub findings: Vec<Value>,
+    /// Tools the host would see.
+    pub visible_tools: Vec<String>,
+}
+
+/// A pending approval (plan §12.2 `GET /api/v1/approvals`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ApprovalDto {
+    /// The hold.
+    pub hold_id: String,
+    /// The session.
+    pub session_id: String,
+    /// The server.
+    pub server: String,
+    /// The tool.
+    pub tool: String,
+    /// The call's arguments.
+    #[ts(type = "unknown")]
+    pub args: serde_json::Value,
+    /// The policy rule that asked for approval.
+    pub rule: String,
+    /// `allow` or `deny`: what a timeout does.
+    pub on_timeout: String,
+    /// Microseconds since the epoch.
+    pub created_at: Option<i64>,
+    /// When the hold times out, microseconds since the epoch.
+    pub expires_at: Option<i64>,
+}
+
+impl From<ac_store::HoldRow> for ApprovalDto {
+    fn from(row: ac_store::HoldRow) -> Self {
+        let detail: serde_json::Value = row
+            .detail
+            .as_deref()
+            .and_then(|d| serde_json::from_str(d).ok())
+            .unwrap_or_default();
+        let text = |key: &str| {
+            detail
+                .get(key)
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or_default()
+                .to_owned()
+        };
+        Self {
+            server: text("server"),
+            tool: text("tool"),
+            rule: text("rule"),
+            on_timeout: text("on_timeout"),
+            args: detail.get("args").cloned().unwrap_or_default(),
+            hold_id: row.id,
+            session_id: row.session_id,
+            created_at: row.created_at,
+            expires_at: row.expires_at,
+        }
+    }
+}
+
+/// `GET /api/v1/approvals`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ApprovalListDto {
+    /// Pending holds of live sessions, oldest first.
+    pub items: Vec<ApprovalDto>,
+}
+
+/// `POST /api/v1/approvals/{id}`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ApprovalDecisionDto {
+    /// `approve` or `deny`.
+    pub decision: String,
+    /// Edit-and-approve: the new arguments (an object).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(type = "unknown", optional)]
+    pub edited_args: Option<serde_json::Value>,
 }

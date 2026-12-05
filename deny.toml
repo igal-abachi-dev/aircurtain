@@ -13,6 +13,25 @@ deny = [
     { crate = "cel@<0.11.4", reason = "CVE-2025-62162" },
     { crate = "rmcp@<1.4", reason = "Require the modern MCP version and security fixes" },
 ]
+# Accepted duplicate versions (E13-EN01-T04). Each is pulled in by a third-party crate on
+# a different major line; none can be unified from this workspace without forking or
+# downgrading a dependency. Revisit when the named crate updates; `cargo deny check`
+# warns again for any new duplicate.
+skip = [
+    { crate = "base64@0.22", reason = "cel 0.16 and our ac-proto/ac-testkit use 0.22; reqwest 0.13, hyper-util and serde-saphyr use 0.23. Ours can move only when cel does." },
+    { crate = "bit-set@0.8", reason = "fancy-regex (via jsonschema) uses 0.8; antlr4rust (via cel) and proptest use 0.11" },
+    { crate = "bit-vec@0.8", reason = "follows bit-set: fancy-regex 0.8 vs antlr4rust/proptest 0.10" },
+    { crate = "digest@0.10", reason = "sha1 0.10 for axum's WebSocket handshake (tungstenite); our sha2 is 0.11" },
+    { crate = "block-buffer@0.10", reason = "follows digest 0.10 (sha1 via tungstenite)" },
+    { crate = "crypto-common@0.1", reason = "follows digest 0.10 (sha1 via tungstenite)" },
+    { crate = "cpufeatures@0.2", reason = "follows digest 0.10 (sha1 via tungstenite)" },
+    { crate = "rand_core@0.9", reason = "rand 0.9 (plan 5 pin, also tungstenite's) uses 0.9; getrandom 0.4 uses 0.10" },
+    { crate = "getrandom@0.3", reason = "jsonschema/referencing and rand_core 0.9 use 0.3; rand 0.10, ahash and tempfile use 0.4" },
+    { crate = "r-efi@5", reason = "follows getrandom 0.3 vs 0.4 (UEFI targets only)" },
+    { crate = "syn@2", reason = "proc macros are mid-migration to syn 3 (tracing-attributes, rust-embed, ts-rs, strum and windows macros are still on 2)" },
+    { crate = "windows-sys@0.61", reason = "tokio/mio, rustix, notify, console and others use 0.61; dirs-sys and anstyle use 0.101" },
+    { crate = "windows-link@0.2", reason = "follows windows-sys 0.61 vs 0.101" },
+]
 
 [licenses]
 confidence-threshold = 0.93
@@ -30,6 +49,9 @@ allow = [
     "MPL-2.0",
     # webpki-root-certs (Mozilla CA roots as data), via reqwest -> rustls-platform-verifier.
     "CDLA-Permissive-2.0",
+    # borrow-or-share, via jsonschema -> referencing -> fluent-uri. MIT without the
+    # attribution clause: strictly more permissive than MIT.
+    "MIT-0",
 ]
 
 [sources]

@@ -1,0 +1,1 @@
+Docstring: Computes the moving average over a window of n samples.

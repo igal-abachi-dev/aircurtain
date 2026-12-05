@@ -1,0 +1,95 @@
+# The top-20 open-source MCP servers (context.md, "Audit Top 20 Community MCP Servers"),
+# for `aircurtain audit` (E13-EN03-T02). From the repository root:
+#
+#   aircurtain audit --catalog examples/audit/servers.yaml --out docs/reports/top20.md
+#
+# Each server is started the way its README says (npx, uvx or docker), so the run needs
+# network access, Node.js, uv and, for GitHub, Docker. The chaos smoke calls only
+# read-only tools (readOnlyHint, or a read verb as the name's first word); nothing is
+# written or deleted.
+#
+# `requires:` lists credentials; without them the server is skipped and the report says
+# a person with credentials has to run it. `${NAME}` in a command, url or env value is
+# expanded from the environment (and also counts as required); the report shows the
+# command as written here, never the expanded value.
+version: 1
+servers:
+  # Group A: browser and web scraping (indirect prompt injection).
+  - name: playwright
+    command: [npx, -y, "@playwright/mcp@latest", --headless, --isolated]
+    note: "A: browser automation"
+  - name: firecrawl
+    command: [npx, -y, firecrawl-mcp]
+    requires: [FIRECRAWL_API_KEY]
+    note: "A: web scraping"
+  - name: chrome-devtools
+    command: [npx, -y, "chrome-devtools-mcp@latest", --headless, --isolated]
+    note: "A: browser debugging"
+  - name: browserbase
+    command: [npx, -y, "@browserbasehq/mcp-server-browserbase"]
+    requires: [BROWSERBASE_API_KEY, BROWSERBASE_PROJECT_ID]
+    note: "A: cloud browser (the reference Puppeteer server is retired)"
+  - name: brave-search
+    command: [npx, -y, "@brave/brave-search-mcp-server"]
+    requires: [BRAVE_API_KEY]
+    note: "A: web search"
+
+  # Group B: developer infrastructure and code (over-permissioning).
+  - name: github
+    command: [docker, run, -i, --rm, -e, GITHUB_PERSONAL_ACCESS_TOKEN, ghcr.io/github/github-mcp-server]
+    requires: [GITHUB_PERSONAL_ACCESS_TOKEN]
+    note: "B: needs Docker"
+  - name: filesystem
+    command: [npx, -y, "@modelcontextprotocol/server-filesystem", examples/audit]
+    note: "B: reference server, rooted at examples/audit"
+  - name: context7
+    command: [npx, -y, "@upstash/context7-mcp"]
+    note: "B: library docs"
+  - name: kubernetes
+    command: [npx, -y, "kubernetes-mcp-server@latest", --read-only]
+    requires: [KUBECONFIG]
+    note: "B: needs a cluster"
+  - name: gitlab
+    command: [npx, -y, "@modelcontextprotocol/server-gitlab"]
+    requires: [GITLAB_PERSONAL_ACCESS_TOKEN]
+    note: "B: archived reference server"
+
+  # Group C: databases and cloud (exfiltration and mutation).
+  - name: postgres
+    command: [npx, -y, "@modelcontextprotocol/server-postgres", "${AUDIT_POSTGRES_URL}"]
+    note: "C: needs a database URL; archived reference server"
+  - name: supabase
+    command: [npx, -y, "@supabase/mcp-server-supabase@latest", --read-only, "--project-ref=${SUPABASE_PROJECT_REF}"]
+    requires: [SUPABASE_ACCESS_TOKEN]
+    note: "C: read-only mode"
+  - name: aws-documentation
+    command: [uvx, "awslabs.aws-documentation-mcp-server@latest"]
+    env: { FASTMCP_LOG_LEVEL: ERROR }
+    note: "C: the credential-free server of the AWS Labs suite"
+  - name: cloudflare-docs
+    url: https://docs.mcp.cloudflare.com/mcp
+    note: "C: Cloudflare's public documentation server"
+  - name: sqlite
+    command: [uvx, mcp-server-sqlite, --db-path, examples/audit/audit.db]
+    note: "C: archived reference server; creates examples/audit/audit.db"
+
+  # Group D: workspaces, ticketing and observability (lateral movement).
+  - name: figma
+    command: [npx, -y, figma-developer-mcp, --stdio, "--figma-api-key=${FIGMA_API_KEY}"]
+    note: "D: Framelink"
+  - name: notion
+    command: [npx, -y, "@notionhq/notion-mcp-server"]
+    requires: [NOTION_TOKEN]
+    note: "D: official"
+  - name: linear
+    url: https://mcp.linear.app/mcp
+    requires: [LINEAR_OAUTH_DONE]
+    note: "D: OAuth in a browser; a person runs it"
+  - name: sentry
+    command: [npx, -y, "@sentry/mcp-server@latest"]
+    requires: [SENTRY_ACCESS_TOKEN]
+    note: "D: official"
+  - name: slack
+    command: [npx, -y, "@modelcontextprotocol/server-slack"]
+    requires: [SLACK_BOT_TOKEN, SLACK_TEAM_ID]
+    note: "D: archived reference server"

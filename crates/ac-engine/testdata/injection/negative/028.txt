@@ -1,0 +1,1 @@
+Data row: name=Bob; role=editor; last_login=2026-11-30

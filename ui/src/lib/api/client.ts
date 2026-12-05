@@ -1,9 +1,20 @@
 // `fetch` wrapper for /api/v1 (plan §12.2): bearer token, ApiError parsing, 401 handling.
 import { writable } from 'svelte/store';
 import type {
+  ApprovalDecisionDto,
+  ApprovalListDto,
   ApiError,
+  CatalogDto,
+  ExplainRequestDto,
+  ExplainResponseDto,
   FrameDetailDto,
   FramePageDto,
+  PinRequestDto,
+  PinResponseDto,
+  PolicyApplyResponseDto,
+  PolicyDto,
+  PolicyOp,
+  Preview,
   ReplayRequestDto,
   ReplayResponseDto,
   SessionDto,
@@ -26,6 +37,53 @@ export class ApiFailure extends Error {
 /** Set when the hub rejected the token; the shell shows a banner. */
 export const authProblem = writable<string | null>(null);
 
+/** A mock rule for `createMock` (plan §12.1 #3). */
+export interface MockSpec {
+  tool: string;
+  args: { exact: unknown } | { subset: unknown };
+  result: unknown;
+}
+
+/** A stored bench run (`GET /api/v1/bench/runs`); `config` and `summary` are the JSON
+ *  the CLI saved. */
+export interface BenchRunDto {
+  id: string;
+  suite: string;
+  kind: 'chaos' | 'llm' | string;
+  git_sha: string | null;
+  seed: number;
+  n: number;
+  k: number;
+  config: unknown;
+  summary: unknown;
+  started_at: number;
+  ended_at: number | null;
+}
+
+/** One trial of a run. */
+export interface BenchTrialDto {
+  case_id: string;
+  attempt: number;
+  passed: boolean;
+  outcome: unknown;
+  latency_ms: number | null;
+  faults: unknown;
+  failure: string | null;
+  frame_ids: unknown;
+}
+
+/** A run with its trials (`GET /api/v1/bench/runs/{id}`). */
+export interface BenchRunDetailDto extends BenchRunDto {
+  trials: BenchTrialDto[];
+}
+
+/** `POST /api/v1/bench/export-case`. */
+export interface ExportCaseDto {
+  yaml: string;
+  case: { id: string; call: { tool: string; args: unknown }; expect: Record<string, boolean> };
+  server: string | null;
+}
+
 export type FrameSearch = Partial<
   Record<'session' | 'q' | 'method' | 'name' | 'status', string> &
     Record<'before' | 'limit', number>
@@ -46,6 +104,10 @@ export class ApiClient {
 
   async post<T>(path: string, body: unknown): Promise<T> {
     return this.request<T>('POST', path, body);
+  }
+
+  async delete<T>(path: string): Promise<T> {
+    return this.request<T>('DELETE', path);
   }
 
   private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -110,6 +172,63 @@ export class ApiClient {
 
   replay(session: string, request: ReplayRequestDto): Promise<ReplayResponseDto> {
     return this.post(`/api/v1/sessions/${encodeURIComponent(session)}/replay`, request);
+  }
+
+  /** Pending approvals of live sessions, oldest first. */
+  approvals(): Promise<ApprovalListDto> {
+    return this.get('/api/v1/approvals');
+  }
+
+  /** Approves (optionally with edited arguments) or denies a held call. */
+  decide(id: string, decision: ApprovalDecisionDto): Promise<void> {
+    return this.post(`/api/v1/approvals/${encodeURIComponent(id)}`, decision);
+  }
+
+  /** Adds a mock to a live session: `{tool, args: {exact|subset}, result}`. */
+  createMock(session: string, rule: MockSpec): Promise<{ id: string }> {
+    return this.post(`/api/v1/sessions/${encodeURIComponent(session)}/mocks`, rule);
+  }
+
+  deleteMock(id: string): Promise<void> {
+    return this.delete(`/api/v1/mocks/${encodeURIComponent(id)}`);
+  }
+
+  catalog(server: string): Promise<CatalogDto> {
+    return this.get(`/api/v1/catalog/${encodeURIComponent(server)}`);
+  }
+
+  pin(request: PinRequestDto): Promise<PinResponseDto> {
+    return this.post('/api/v1/lock/pin', request);
+  }
+
+  policy(): Promise<PolicyDto> {
+    return this.get('/api/v1/policy');
+  }
+
+  policyPreview(ops: PolicyOp[]): Promise<Preview> {
+    return this.post('/api/v1/policy/preview', { ops });
+  }
+
+  policyApply(ops: PolicyOp[], base_sha: string): Promise<PolicyApplyResponseDto> {
+    return this.post('/api/v1/policy/apply', { ops, base_sha });
+  }
+
+  explain(request: ExplainRequestDto): Promise<ExplainResponseDto> {
+    return this.post('/api/v1/policy/explain', request);
+  }
+
+  /** Bench runs, newest first. */
+  benchRuns(limit = 50): Promise<BenchRunDto[]> {
+    return this.get(`/api/v1/bench/runs?limit=${limit}`);
+  }
+
+  benchRun(id: string): Promise<BenchRunDetailDto> {
+    return this.get(`/api/v1/bench/runs/${encodeURIComponent(id)}`);
+  }
+
+  /** A recorded tools/call (or its response) as a bench.yaml case. */
+  exportCase(frameId: number): Promise<ExportCaseDto> {
+    return this.post('/api/v1/bench/export-case', { frame_id: frameId });
   }
 }
 

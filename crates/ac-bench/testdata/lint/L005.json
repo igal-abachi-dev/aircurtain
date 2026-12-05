@@ -1,0 +1,35 @@
+{
+ "tools": [
+  {
+   "name": "t",
+   "description": "Does a clearly described thing for the caller.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "user_id": {
+      "type": "string",
+      "description": "d"
+     },
+     "order_id": {
+      "type": "string",
+      "description": "d",
+      "pattern": "^[0-9]+$"
+     },
+     "limit": {
+      "type": "integer",
+      "description": "d"
+     },
+     "page": {
+      "type": "integer",
+      "description": "d",
+      "minimum": 1
+     },
+     "title": {
+      "type": "string",
+      "description": "d"
+     }
+    }
+   }
+  }
+ ]
+}

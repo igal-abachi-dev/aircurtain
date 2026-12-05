@@ -1,0 +1,1 @@
+[{"op": "add_cel_rule", "server": "db", "tool": "query", "id": "row-cap", "rule": "!has(args.limit) || args.limit <= 1000", "message": "at most 1000 rows"}]

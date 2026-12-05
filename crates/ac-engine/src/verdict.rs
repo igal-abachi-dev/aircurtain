@@ -132,6 +132,11 @@ pub struct Resolution {
     pub verdict: Verdict,
     /// Appended to the frame's findings.
     pub findings: Vec<Finding>,
+    /// Edit-and-approve (plan §15.6): replace the frame with this body and run the
+    /// **whole** pipeline again, so the edited request passes every floor and policy check;
+    /// the approval hold is skipped once (`FrameCtx::hold_approved`). `verdict` is then
+    /// ignored.
+    pub restart: Option<Value>,
 }
 
 impl From<Verdict> for Resolution {
@@ -139,6 +144,7 @@ impl From<Verdict> for Resolution {
         Self {
             verdict,
             findings: Vec::new(),
+            restart: None,
         }
     }
 }

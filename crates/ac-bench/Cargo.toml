@@ -11,3 +11,34 @@ name = "ac_bench"
 
 [lints]
 workspace = true
+
+[dependencies]
+aircurtain-engine = { path = "../ac-engine" }
+aircurtain-proto = { path = "../ac-proto" }
+aircurtain-proxy = { path = "../ac-proxy" }
+arc-swap = { workspace = true }
+bytes = { workspace = true }
+futures = { workspace = true }
+hdrhistogram = { workspace = true }
+indexmap = { workspace = true, features = ["serde"] }
+jsonschema = { workspace = true }
+quick-xml = { workspace = true }
+rand = { workspace = true }
+rand_chacha = { workspace = true }
+reqwest = { workspace = true }
+serde = { workspace = true }
+serde-saphyr = { workspace = true }
+serde_jcs = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["sync", "time", "macros", "rt", "rt-multi-thread", "process", "io-util", "net"] }
+
+[dev-dependencies]
+aircurtain-testkit = { path = "../ac-testkit" }
+aircurtain-store = { path = "../ac-store" }
+axum = { workspace = true }
+insta = { workspace = true }
+rand = { workspace = true }
+rand_chacha = { workspace = true }
+tempfile = { workspace = true }

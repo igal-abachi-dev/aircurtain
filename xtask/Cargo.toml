@@ -12,5 +12,6 @@ serde.workspace = true
 serde-saphyr.workspace = true
 serde_json.workspace = true
 hdrhistogram = { version = "7.6", default-features = false }
+sysinfo.workspace = true
 
 [lints]

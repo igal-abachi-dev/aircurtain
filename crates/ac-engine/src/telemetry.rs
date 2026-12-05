@@ -177,8 +177,85 @@ pub struct SessionRow {
     pub exit_code: Option<i64>,
 }
 
+/// A `bench_runs` row (plan §13). Defined here, like [`HoldRow`], so `ac-bench`
+/// can persist runs through [`StoreControl`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct BenchRunRow {
+    /// ULID.
+    pub id: String,
+    /// The suite file.
+    pub suite: String,
+    /// `chaos` or `llm`.
+    pub kind: String,
+    /// The git commit.
+    pub git_sha: Option<String>,
+    /// The RNG seed.
+    pub seed: i64,
+    /// Trials per case.
+    pub n: i64,
+    /// The k of pass@k.
+    pub k: i64,
+    /// JSON text.
+    pub config: String,
+    /// JSON text.
+    pub summary: Option<String>,
+    /// Microseconds since the epoch.
+    pub started_at: i64,
+    /// Microseconds since the epoch.
+    pub ended_at: Option<i64>,
+}
+
+/// A `bench_trials` row.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct BenchTrialRow {
+    /// The run.
+    pub run_id: String,
+    /// The case.
+    pub case_id: String,
+    /// The attempt number.
+    pub attempt: i64,
+    /// Passed.
+    pub passed: bool,
+    /// JSON text.
+    pub outcome: String,
+    /// Latency.
+    pub latency_us: Option<i64>,
+    /// JSON text.
+    pub faults: Option<String>,
+    /// Why it failed.
+    pub failure: Option<String>,
+    /// JSON array of frame ids.
+    pub frame_ids: Option<String>,
+}
+
+/// A `holds` row (plan §8.5, §13). Defined here, like [`SessionRow`], so the approval
+/// broker (which records holds) and the store (which persists them) share it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct HoldRow {
+    /// ULID.
+    pub id: String,
+    /// The held frame.
+    pub frame_id: Option<i64>,
+    /// The session.
+    pub session_id: String,
+    /// `pending`, `approved`, `edited`, `denied`, `timed_out` or `cancelled`.
+    pub status: String,
+    /// Who decided.
+    pub decided_by: Option<String>,
+    /// Microseconds since the epoch.
+    pub decided_at: Option<i64>,
+    /// Edited arguments, JSON text.
+    pub edited_args: Option<String>,
+    /// Microseconds since the epoch.
+    pub created_at: Option<i64>,
+    /// When the hold times out, microseconds since the epoch.
+    pub expires_at: Option<i64>,
+    /// What is held, JSON text: `{server, tool, args, rule, on_timeout}`.
+    pub detail: Option<String>,
+}
+
 /// A row that must not be lost to the lossy telemetry channel.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum StoreRecord {
     /// Insert or update a session (the whole row).
     Session(Box<SessionRow>),
@@ -215,6 +292,19 @@ pub enum StoreRecord {
         ts_us: i64,
         /// The sanitized line.
         line: String,
+    },
+    /// Insert or update a hold (the whole row; unset detail columns keep their value).
+    Hold(Box<HoldRow>),
+    /// Insert a bench run (`bench chaos`, `bench llm`).
+    BenchRun(Box<BenchRunRow>),
+    /// Insert a bench trial.
+    BenchTrial(Box<BenchTrialRow>),
+    /// A finding that belongs to no frame (a policy reload, a startup warning).
+    Finding {
+        /// The session.
+        session_id: String,
+        /// The finding.
+        finding: Box<crate::finding::Finding>,
     },
 }
 

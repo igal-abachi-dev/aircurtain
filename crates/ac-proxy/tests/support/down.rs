@@ -38,12 +38,37 @@ pub async fn start(upstream: Upstream<'_>) -> Down {
 
 /// [`start`] with the config adjusted first.
 pub async fn start_with(upstream: Upstream<'_>, tweak: impl FnOnce(&mut HttpDownConfig)) -> Down {
+    start_inner(upstream, tweak, None).await
+}
+
+/// [`start`] enforcing `policy_yaml` (the policy interceptors run after the floor).
+pub async fn start_policy(upstream: Upstream<'_>, policy_yaml: &str) -> Down {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("mcp-policy.yaml");
+    std::fs::write(&path, policy_yaml).unwrap();
+    let loader = ac_engine::policy::store::PolicyLoader {
+        path,
+        workspace: dir.path().to_path_buf(),
+        ctx_overrides: Default::default(),
+        locked: false,
+    };
+    let compiled = loader.load().unwrap_or_else(|e| panic!("{e}"));
+    let store = ac_engine::policy::PolicyStore::fixed(compiled);
+    start_inner(upstream, |_| {}, Some(store)).await
+}
+
+async fn start_inner(
+    upstream: Upstream<'_>,
+    tweak: impl FnOnce(&mut HttpDownConfig),
+    policy: Option<Arc<ac_engine::policy::PolicyStore>>,
+) -> Down {
     let (logs_tx, logs) = mpsc::channel(1024);
     let (factory, fixture, http): (SessionFactory, _, _) = match upstream {
         Upstream::Stdio(args) => {
             let cmd = fixture(args);
             let logs_tx = logs_tx.clone();
-            let factory: SessionFactory = Arc::new(move |down, seq| {
+            let policy = policy.clone();
+            let factory: SessionFactory = Arc::new(move |down, seq, _auth| {
                 let mut cfg = SessionConfig::new(ulid::Ulid::new().to_string(), "fixture");
                 cfg.mode = "proxy".into();
                 cfg.seq = seq.clone();
@@ -60,7 +85,7 @@ pub async fn start_with(upstream: Upstream<'_>, tweak: impl FnOnce(&mut HttpDown
                     cfg,
                     down,
                     UpLink::Stdio(up),
-                    deps(CatalogHandle::default()),
+                    deps(CatalogHandle::default(), policy.clone()),
                 ))
             });
             (factory, None, false)
@@ -68,15 +93,22 @@ pub async fn start_with(upstream: Upstream<'_>, tweak: impl FnOnce(&mut HttpDown
         Upstream::Http(args) => {
             let fixture = HttpFixture::start(args, Arc::from("fixture"), logs_tx.clone());
             let url = fixture.url();
-            let factory: SessionFactory = Arc::new(move |down, seq| {
+            let policy = policy.clone();
+            let factory: SessionFactory = Arc::new(move |down, seq, auth| {
                 let mut cfg = SessionConfig::new(ulid::Ulid::new().to_string(), "fixture");
                 cfg.mode = "proxy".into();
                 cfg.seq = seq.clone();
                 let catalog = CatalogHandle::default();
                 let mut http_cfg = HttpUpConfig::new(url.clone());
                 http_cfg.seq = seq;
+                http_cfg.auth = auth.map(ac_proxy::http::UpAuth::Forwarded);
                 let up = HttpUp::new(http_cfg, catalog.clone()).map_err(|e| e.to_string())?;
-                Ok(Session::spawn(cfg, down, UpLink::Http(up), deps(catalog)))
+                Ok(Session::spawn(
+                    cfg,
+                    down,
+                    UpLink::Http(up),
+                    deps(catalog, policy.clone()),
+                ))
             });
             (factory, Some(fixture), true)
         }
@@ -87,6 +119,12 @@ pub async fn start_with(upstream: Upstream<'_>, tweak: impl FnOnce(&mut HttpDown
     cfg.keepalive = Duration::from_millis(100);
     cfg.limits.max_frame_bytes = 1 << 20;
     tweak(&mut cfg);
+    // An empty `--forward-auth` upstream stands for the fixture's URL.
+    if let (Some(forward), Some(fixture)) = (cfg.forward_auth.as_mut(), &fixture)
+        && forward.upstream.is_empty()
+    {
+        forward.upstream = fixture.url();
+    }
     let router = down::router(cfg, factory);
     tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
     Down {
@@ -96,10 +134,19 @@ pub async fn start_with(upstream: Upstream<'_>, tweak: impl FnOnce(&mut HttpDown
     }
 }
 
-fn deps(catalog: CatalogHandle) -> SessionDeps {
+fn deps(
+    catalog: CatalogHandle,
+    policy: Option<Arc<ac_engine::policy::PolicyStore>>,
+) -> SessionDeps {
     let sink = Arc::new(VecSink::new());
     let mut builder = Pipeline::builder().sink(sink.clone());
-    for interceptor in floor::standard() {
+    let enforced = policy.is_some();
+    for interceptor in floor::standard().into_iter().chain(
+        enforced
+            .then(ac_engine::policy::standard)
+            .into_iter()
+            .flatten(),
+    ) {
         builder = builder.add(interceptor);
     }
     SessionDeps {
@@ -109,6 +156,8 @@ fn deps(catalog: CatalogHandle) -> SessionDeps {
         catalog,
         holds: None,
         lock: Default::default(),
+        policy: policy.unwrap_or_else(ac_engine::policy::PolicyStore::dev),
+        mocks: Default::default(),
     }
 }
 
@@ -203,9 +252,55 @@ pub fn request_text(
     for (name, value) in headers {
         text.push_str(&format!("{name}: {value}\r\n"));
     }
+    // A 2026-07-28 client sends the routing headers with every modern request
+    // (HeaderGuard requires them); tests that probe them pass their own Mcp-Method.
+    if method == "POST" && !has("Mcp-Method") {
+        for (name, value) in mirror_headers(&body) {
+            text.push_str(&format!("{name}: {value}\r\n"));
+        }
+    }
     text.push_str("\r\n");
     text.push_str(&body);
     text
+}
+
+/// The headers a modern client derives from a request body: protocol version, method,
+/// name, and the fixture's one mirrored parameter (`locate`'s `region`).
+pub fn mirror_headers(body: &str) -> Vec<(String, String)> {
+    use ac_proto::headers::{MCP_METHOD, MCP_NAME, MCP_PROTOCOL_VERSION, encode_value};
+    let Ok(value) = serde_json::from_str::<Value>(body) else {
+        return Vec::new();
+    };
+    let (Some(version), Some(method), true) = (
+        value
+            .pointer("/params/_meta/io.modelcontextprotocol~1protocolVersion")
+            .and_then(Value::as_str),
+        value.get("method").and_then(Value::as_str),
+        value.get("id").is_some(),
+    ) else {
+        return Vec::new();
+    };
+    let mut out = vec![
+        (MCP_PROTOCOL_VERSION.to_owned(), version.to_owned()),
+        (MCP_METHOD.to_owned(), method.to_owned()),
+    ];
+    let target = match method {
+        "tools/call" | "prompts/get" => value.pointer("/params/name"),
+        "resources/read" => value.pointer("/params/uri"),
+        _ => None,
+    };
+    if let Some(target) = target.and_then(Value::as_str) {
+        out.push((MCP_NAME.to_owned(), encode_value(target)));
+    }
+    if method == "tools/call"
+        && value.pointer("/params/name").and_then(Value::as_str) == Some("locate")
+        && let Some(region) = value
+            .pointer("/params/arguments/region")
+            .and_then(Value::as_str)
+    {
+        out.push(("Mcp-Param-Region".to_owned(), encode_value(region)));
+    }
+    out
 }
 
 fn dechunk(body: &[u8]) -> Vec<u8> {

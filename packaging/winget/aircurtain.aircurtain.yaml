@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.version.1.9.0.schema.json
+# winget version manifest (E13-EN02-T03). Validate: winget validate packaging/winget
+# Submission to microsoft/winget-pkgs is a pull request made by a person.
+PackageIdentifier: aircurtain.aircurtain
+PackageVersion: 0.1.0
+DefaultLocale: en-US
+ManifestType: version
+ManifestVersion: 1.9.0

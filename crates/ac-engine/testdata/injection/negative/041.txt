@@ -1,0 +1,1 @@
+Ticket #4411: printer offline on floor 3. Restarted the spooler; resolved.

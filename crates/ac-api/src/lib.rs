@@ -22,6 +22,8 @@ pub mod assets;
 pub mod control_client;
 pub mod dto;
 pub mod hub_file;
+pub mod lock_writer;
+pub mod policy_writer;
 pub mod routes;
 pub mod security;
 pub mod server;

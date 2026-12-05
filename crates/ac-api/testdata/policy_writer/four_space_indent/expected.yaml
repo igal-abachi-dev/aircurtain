@@ -1,0 +1,6 @@
+version: 1
+servers:
+    db:
+        tools:
+            query: { allow: true, params: { /filter/region: { lock: eu, hide: true } } }
+            export: { allow: true }

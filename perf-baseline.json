@@ -1,0 +1,17 @@
+{
+  "machines": {
+    "local": {
+      "metrics": {
+        "bench.sanitize_1mib_ms": 3.96,
+        "bench.strict_parse_hash_100_tools_ms": 1.73,
+        "overhead.full_waf.added_p50_us": 739.0,
+        "overhead.full_waf.added_p99_us": 974.0,
+        "overhead.passthrough.added_p50_us": 142.0,
+        "overhead.passthrough.added_p99_us": 235.0,
+        "rss.wrap_idle_mb": 16.72,
+        "size.binary_mb": 34.07,
+        "size.ui_gzip_kb": 212.8
+      }
+    }
+  }
+}

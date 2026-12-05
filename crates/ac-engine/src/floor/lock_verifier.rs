@@ -400,7 +400,9 @@ impl Interceptor for LockVerifier {
             deny = checked.deny;
             if checked.changed {
                 changed = true;
-                new_result[kind.result_field()] = Value::Array(checked.kept);
+                if let Some(map) = new_result.as_object_mut() {
+                    map.insert(kind.result_field().to_owned(), Value::Array(checked.kept));
+                }
             }
         } else if method == Method::ServerDiscover || method == Method::Initialize {
             if self.check_server(cx, &lock, result) {
@@ -419,7 +421,9 @@ impl Interceptor for LockVerifier {
                     deny |= checked.deny;
                     if checked.changed {
                         changed = true;
-                        new_result[kind.result_field()] = Value::Array(checked.kept);
+                        if let Some(map) = new_result.as_object_mut() {
+                            map.insert(kind.result_field().to_owned(), Value::Array(checked.kept));
+                        }
                     }
                 }
             }

@@ -1,0 +1,1 @@
+<div class="card"><img src="/static/logo.png" alt="logo"><p>Welcome back!</p></div>

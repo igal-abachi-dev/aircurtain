@@ -11,13 +11,21 @@ name = "ac_engine"
 
 [dependencies]
 aircurtain-proto = { path = "../ac-proto" }
+aho-corasick = { workspace = true }
 bytes = { workspace = true }
 dunce = { workspace = true }
 futures = { workspace = true }
 globset = { workspace = true }
 hex = { workspace = true }
 http = { workspace = true }
-indexmap = { workspace = true }
+indexmap = { workspace = true, features = ["serde"] }
+ipnet = { workspace = true }
+serde-saphyr = { workspace = true }
+cel = { workspace = true }
+notify = { workspace = true }
+sqlparser = { workspace = true }
+jsonschema = { workspace = true }
+arc-swap = { workspace = true }
 rand = { workspace = true }
 regex = { workspace = true }
 serde = { workspace = true }
@@ -27,16 +35,26 @@ sha2 = { workspace = true }
 smallvec = { workspace = true }
 tempfile = { workspace = true }
 thiserror = { workspace = true }
-tokio = { workspace = true, features = ["sync", "time", "macros", "rt"] }
+tokio = { workspace = true, features = ["sync", "time", "macros", "rt", "net"] }
 ulid = { workspace = true }
 unicode-normalization = { workspace = true }
 unicode-security = { workspace = true }
+url = { workspace = true }
 
 [dev-dependencies]
 proptest = { workspace = true }
+criterion = { workspace = true }
 dhat = { workspace = true }
 insta = { workspace = true }
 tokio = { workspace = true, features = ["sync", "time", "macros", "rt", "rt-multi-thread", "test-util"] }
+
+[[bench]]
+name = "sanitizer"
+harness = false
+
+[[bench]]
+name = "catalog_hash"
+harness = false
 
 [lints]
 workspace = true

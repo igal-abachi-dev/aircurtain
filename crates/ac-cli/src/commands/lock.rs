@@ -39,7 +39,7 @@ fn generated_by() -> String {
 }
 
 /// A server to fetch: its name, the source to record and the fetch target.
-type Fetch = (String, Source, Target);
+pub(crate) type Fetch = (String, Source, Target);
 
 /// The kind's name in messages.
 fn kind_label(kind: ItemKind) -> &'static str {
@@ -148,13 +148,13 @@ fn target_of(source: &Source) -> Option<Target> {
     }
 }
 
-fn program_stem(program: &str) -> String {
+pub(crate) fn program_stem(program: &str) -> String {
     Path::new(program)
         .file_stem()
         .map_or_else(|| program.to_owned(), |s| s.to_string_lossy().into_owned())
 }
 
-fn url_host(url: &str) -> String {
+pub(crate) fn url_host(url: &str) -> String {
     url.split("://")
         .nth(1)
         .and_then(|rest| rest.split(['/', ':']).next())
@@ -163,7 +163,7 @@ fn url_host(url: &str) -> String {
 }
 
 /// The stdio servers of a host config (unwrapped when aircurtain already wraps them).
-fn from_config(path: &Path) -> Result<Vec<Fetch>, String> {
+pub(crate) fn from_config(path: &Path) -> Result<Vec<Fetch>, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let is_toml = path
         .extension()

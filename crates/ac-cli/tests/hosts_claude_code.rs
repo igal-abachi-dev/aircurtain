@@ -151,17 +151,29 @@ fn claude_code_ws_entry_skipped() {
         only: Vec::new(),
         remote: true,
     };
-    let reasons: Vec<(String, String)> = rows(&file, text, &remote)
+    let reasons: Vec<(String, String, String)> = rows(&file, text, &remote)
         .into_iter()
-        .map(|r| {
-            assert_eq!(r.action, "skipped");
-            (r.entry, r.reason)
-        })
+        .map(|r| (r.entry, r.action.to_owned(), r.reason))
         .collect();
-    let reason = |name: &str| reasons.iter().find(|(n, _)| n == name).unwrap().1.clone();
-    assert!(reason("live").contains("WebSocket"));
-    assert!(reason("helper").contains("helper"));
-    assert!(reason("oauth").contains("OAuth"));
-    assert!(reason("static").contains("not implemented yet"));
-    assert_eq!(install(&file, text), text, "nothing changes");
+    let row = |name: &str| {
+        let (_, action, reason) = reasons.iter().find(|(n, _, _)| n == name).unwrap();
+        (action.clone(), reason.clone())
+    };
+    let skipped = |name: &str, why: &str| {
+        let (action, reason) = row(name);
+        assert_eq!(action, "skipped", "{name}");
+        assert!(reason.contains(why), "{name}: {reason}");
+    };
+    skipped("live", "WebSocket");
+    skipped("helper", "helper");
+    skipped("static", "HTTP+SSE");
+    // A Streamable HTTP entry without headers is bridged with OAuth.
+    let (action, reason) = row("oauth");
+    assert_eq!(action, "bridged");
+    assert!(reason.contains("OAuth"), "{reason}");
+    assert_eq!(
+        install(&file, text),
+        text,
+        "without --remote nothing changes"
+    );
 }

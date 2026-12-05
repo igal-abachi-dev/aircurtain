@@ -20,6 +20,7 @@ embed-ui = ["dep:rust-embed"]
 workspace = true
 
 [dependencies]
+ulid = { workspace = true }
 aircurtain-engine = { path = "../ac-engine" }
 aircurtain-proxy = { path = "../ac-proxy" }
 aircurtain-store = { path = "../ac-store" }
@@ -32,6 +33,9 @@ reqwest = { workspace = true }
 rust-embed = { workspace = true, optional = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+serde-saphyr = { workspace = true }
+sha2 = { workspace = true }
+similar = { workspace = true }
 subtle = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true, features = ["rt", "macros", "net", "time", "sync", "io-util"] }

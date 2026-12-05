@@ -1,0 +1,31 @@
+{
+    "version": "0.1.0-preview.1",
+    "description": "A local firewall, inspector and test harness for MCP servers.",
+    "homepage": "https://github.com/igal-abachi-dev/aircurtain",
+    "license": "BSD-3-Clause",
+    "notes": "Unsigned preview: SmartScreen may ask once (More info -> Run anyway). Get started: aircurtain doctor",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/igal-abachi-dev/aircurtain/releases/download/v0.1.0-preview.1/aircurtain-0.1.0-preview.1-x86_64-pc-windows-msvc.zip",
+            "hash": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+    },
+    "bin": [
+        "aircurtain.exe",
+        "ac.exe"
+    ],
+    "checkver": {
+        "github": "https://github.com/igal-abachi-dev/aircurtain",
+        "regex": "/releases/tag/v([0-9A-Za-z.-]+)"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/igal-abachi-dev/aircurtain/releases/download/v$version/aircurtain-$version-x86_64-pc-windows-msvc.zip",
+                "hash": {
+                    "url": "$url.sha256"
+                }
+            }
+        }
+    }
+}

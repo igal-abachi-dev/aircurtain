@@ -1,0 +1,14 @@
+---
+source: crates/ac-bench/tests/report.rs
+expression: xml
+---
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="aircurtain" tests="2" failures="1">
+  <testsuite name="bench chaos: bench.yaml" tests="2" failures="1" errors="0">
+    <testcase classname="fixture.chaos" name="echo-ok"/>
+    <testcase classname="fixture.chaos" name="echo-flaky">
+      <failure message="pass^2=0.17 pass@2=0.83 (2/4 trials passed)" type="pass_hat_k">attempt 1 (error): no_error: got -32603 internal error &lt;boom&gt; &amp; &quot;quoted&quot; [faults: malformed_frame:truncated]
+attempt 3 (error): no_error: got -32603 internal error &lt;boom&gt; &amp; &quot;quoted&quot; [faults: malformed_frame:truncated]</failure>
+    </testcase>
+  </testsuite>
+</testsuites>

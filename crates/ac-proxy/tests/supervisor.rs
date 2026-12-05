@@ -146,6 +146,8 @@ async fn upstream_start_failure_exits_3() {
             catalog: ac_engine::catalog::CatalogHandle::default(),
             holds: None,
             lock: Default::default(),
+            policy: ac_engine::policy::PolicyStore::dev(),
+            mocks: Default::default(),
         },
     })
     .await;

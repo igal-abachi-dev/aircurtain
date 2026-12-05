@@ -1,0 +1,69 @@
+{
+ "tools": [
+  {
+   "name": "ok",
+   "description": "Does a clearly described thing for the caller.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "a": {
+      "type": "string",
+      "description": "d"
+     }
+    }
+   }
+  },
+  {
+   "name": "bad_type",
+   "description": "Does a clearly described thing.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "a": {
+      "type": "strin"
+     }
+    }
+   }
+  },
+  {
+   "name": "bad_required",
+   "description": "Does a clearly described thing.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "a": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "a",
+     "b"
+    ]
+   }
+  },
+  {
+   "name": "bad_header",
+   "description": "Does a clearly described thing.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "a": {
+      "type": "object",
+      "x-mcp-header": "A"
+     }
+    }
+   }
+  },
+  {
+   "name": "bad_output",
+   "description": "Does a clearly described thing.",
+   "inputSchema": {
+    "type": "object"
+   },
+   "outputSchema": {
+    "type": "object",
+    "properties": 5
+   }
+  }
+ ]
+}

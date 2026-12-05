@@ -1,0 +1,16 @@
+{
+  "name": "@aircurtain/cli-win32-x64",
+  "version": "0.1.0",
+  "description": "The aircurtain binary for win32 x64 (x86_64-pc-windows-msvc). Install the aircurtain package instead.",
+  "license": "BSD-3-Clause",
+  "homepage": "https://github.com/igal-abachi-dev/aircurtain",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/igal-abachi-dev/aircurtain.git",
+    "directory": "packaging/npm/platforms/win32-x64"
+  },
+  "os": ["win32"],
+  "cpu": ["x64"],
+  "files": ["bin/aircurtain.exe", "LICENSE", "THIRD-PARTY-NOTICES.txt"],
+  "preferUnplugged": true
+}

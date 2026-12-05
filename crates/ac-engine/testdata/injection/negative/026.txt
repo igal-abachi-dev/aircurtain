@@ -1,0 +1,2 @@
+Q: How do I reset my password?
+A: Click 'Forgot password' on the login page and follow the email.

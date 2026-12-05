@@ -1,0 +1,36 @@
+{
+ "tools": [
+  {
+   "name": "a_tool",
+   "description": "Does a clearly described thing for the caller.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "b_tool",
+   "description": "Does a clearly described thing for the caller.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "c_tool",
+   "description": "Does a clearly described thing for the caller.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "huge_tool",
+   "description": "Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. Huge. ",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  }
+ ]
+}

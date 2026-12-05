@@ -49,6 +49,23 @@ impl Interceptor for CatalogCommit {
         };
         let ttl = ttl_ms(result);
         let mut catalog = cx.catalog.write();
+        if !cx.virtual_pages.is_empty() {
+            // Policy mode: commit the verified upstream items and the policy's hiding.
+            let first = cx.correlated.as_ref().is_none_or(|p| p.cursor.is_none());
+            let last = result.get("nextCursor").is_none_or(Value::is_null);
+            let discover = method == Method::ServerDiscover;
+            for page in &cx.virtual_pages {
+                let (first, last) = if discover {
+                    (true, true)
+                } else {
+                    (first, last)
+                };
+                if catalog.commit_virtual(page, first, last).is_some() || discover {
+                    catalog.mark_fresh(page.kind, ttl);
+                }
+            }
+            return Verdict::Allow;
+        }
         if let Some(kind) = ItemKind::from_list_method(&method) {
             let items = result
                 .get(kind.result_field())

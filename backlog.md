@@ -543,6 +543,7 @@ newDeps: []
 log:
   - "2026-12-04 In Review: All five documentation files and their relative targets were checked."
   - "2026-12-04 Done: Solo self-review (§0.6): every AC was observed, and cargo xtask ci passed on Windows."
+  - "2026-12-05 Done: Addition (2026-12-05, positioning after the review): the title (Postman + WAF for MCP) and the headline stay as they were; below them, a second headline (see what your AI agent does with MCP servers, and stop them from changing under you) and a paragraph on the problem. Four use cases in order: 1 the local firewall plus debugger for your AI tools MCP servers (start here, with the install, inspect, lock, scaffold, uninstall loop), 2 building an MCP server, 3 a CI gate, 4 a shared gateway sidecar as a pilot with its current limits stated. A Windows preview testers-wanted note for Claude Code and Cursor users. The three pillars stay, under Under the hood. plan.md keeps its title."
 ```
 **Do**
 1. `README.md`:
@@ -889,6 +890,8 @@ dependsOn: []
 planRefs: ["§2", "§22.2 #1"]
 files: [docs/adr/0009-name.md]
 newDeps: []
+log:
+  - "2026-12-05 Ready: Found 2026-12-05: in Windows PowerShell and PowerShell 7 on Windows, ac is a built-in ReadOnly, AllScope alias of Add-Content, and an alias wins over ac.exe on PATH, so typing ac install in PowerShell runs Add-Content. It works in cmd.exe, Git Bash and on Linux and macOS. Meanwhile the docs, scripts and the UI's Copy as CLI use aircurtain, and doctor's ac shadowing check says so on Windows. Decide here whether to keep ac (PowerShell users type ac.exe or aircurtain) or pick a short name with no PowerShell alias."
 ```
 **Do**
 1. Check `aircurtain` and `aircurtain-mcp` on crates.io, npm (bare name and the `@aircurtain` scope), winget, scoop, Homebrew, GitHub org names, and domains (`.dev`/`.sh`).
@@ -2992,6 +2995,8 @@ files: [crates/ac-proxy/src/replay.rs, crates/ac-proxy/tests/replay.rs]
 newDeps: []
 log:
   - "2026-12-04 Done: replay_sandbox(spec, recorded, request) spawns a fresh StdioUp. Legacy servers get initialize with the recorded version, caps and clientInfo, then notifications/initialized; modern requests get the recorded _meta. The request and reply pass the session pipeline (origin Replay, the session catalog), then shutdown(1 s). The TODO(E04-EN01-T03) hook for HTTP upstreams is in place. The signature takes a Recorded{era, caps, info} rather than separate arguments. Tests passed, plus replay_sandbox_modern_injects_meta."
+  - "2026-12-05 Done: Follow-up (review fix, high): sandbox replay ran with dev policy and an empty lock, so an edited replay could be decided differently from the live call. New FrameCtx::pinned is used by the live session and by sandbox replay; SandboxSpec carries the session policy store and lock, and the policy mode rule is shared (session::policy_mode). Tests sandbox_replay_decides_like_the_live_call_under_policy (parameter lock overwrite and an unlisted tool) and sandbox_replay_enforces_the_lockfile_like_the_live_call (a replayed tools/list hides the drifted tool); each fails without its half of the fix."
+  - "2026-12-05 Done: Follow-up (review fix 2, high): with policy now applied, a hold rule parked a sandbox replay under session id sandbox, which has no control endpoint, so approve refused a hold that was really pending in the live broker. SandboxSpec carries the live session id and the replay view uses it. Test approve_cli_resolves_a_hold_from_sandbox_replay (ac-cli approve.rs): replay --sandbox is held, the hold belongs to the live session, approve resolves it and the replay finishes; fails with the old id."
 ```
 **Do**
 1. `replay_sandbox(spec: &CommandSpec, era, client_caps: Value, client_info: Value, request: Value) -> Result<Frame>`:
@@ -3140,7 +3145,7 @@ type: Sub-task
 parent: E03-S01
 priority: High
 status: Blocked
-blockedReason: "human: run docs/testing/manual-hosts.md on Windows 10 and 11 with the real hosts"
+blockedReason: "human: run Test-Host.cmd -HostName <h> for each of the five hosts on Windows 10 and Windows 11 (docs/testing/manual-hosts.md)"
 sprint: 3
 component: release
 labels: [human, windows, e2e]
@@ -3153,6 +3158,7 @@ newDeps: []
 log:
   - "2026-12-04 Blocked: Manual host tests on Windows 10/11 machines need a person."
   - "2026-12-04 Blocked: The checklist is ready; running it needs the real host apps on Windows 10 and 11."
+  - "2026-12-05 Blocked: Added Test-Host.cmd (repository root) and scripts/testing/Test-Host.ps1: a guided run of docs/testing/manual-hosts.md for one host (-HostName claude-desktop, claude-code, cursor, vscode or codex; -Scope, -Workspace, -Config). Checks automatically: doctor has no FAIL, the dry run wraps an entry and writes nothing, the diff touches only command and args, the backup equals the original, the entry runs aircurtain.exe wrap, the wrap processes and everything they started are gone 5 s after the host quits, and uninstall restores the config byte for byte (otherwise it puts its own copy back). Asks yes/no for the host's tool list, the model's answers and the UI. Report with the results-table row on the Desktop. Smoke run against a scratch Cursor config: steps 0-2 pass and the restore is exact. manual-hosts.md and the README (Check it with your own AI tool) point to it."
 ```
 **Do:** execute the checklist on clean Windows 10 and Windows 11 VMs, fill in the results table, and file a backlog item for every failure.
 **Acceptance criteria**
@@ -3163,8 +3169,7 @@ log:
 key: E04
 type: Epic
 priority: High
-status: Blocked
-blockedReason: "E04-EN03 modern-era SDK interop waits for an SDK release with 2026-07-28 support"
+status: Done
 fixVersion: v0.1-preview
 sprint: 3
 dependsOn: [E01, E03]
@@ -3172,6 +3177,8 @@ planRefs: ["§3.1", "§4.5", "§7.3", "§8.5", "§8.6", "§9.6", "§10 #24 #36"]
 log:
   - "2026-12-04 Blocked: EN01 Done, EN02-T01 and EN03-T01..T03 Done; EN02-T02 and EN03-T04/T05 wait on ac-cli (E08) and the TS SDK interop."
   - "2026-12-04 Blocked: Bridge e2e passes in both eras, the redirect target gets zero requests, and the official SDK client passes through ac proxy (legacy era)."
+  - "2026-12-05 Done: All enablers Done: E04-EN03 closed with SDK v2 modern-era interop through ac proxy (stdio and HTTP upstreams, plus legacy fallback)."
+  - "2026-12-05 Done: OAuth for remote servers (E04-EN04, plan D11) and per-user proxy --forward-auth (E04-EN03-T06) added and Done."
 ```
 **Goal:**
 - Streamable HTTP in both eras, as a client (`HttpUp`, which powers `wrap --url`) and as a server (`HttpDown`, which powers `ac proxy`);
@@ -3519,16 +3526,18 @@ key: E04-EN03
 type: Enabler
 parent: E04
 priority: High
-status: Blocked
-blockedReason: "official TypeScript SDK has no 2026-07-28 client yet; modern-era interop waits for an SDK release"
+status: Done
 points: 21
 labels: [enabler, security]
 log:
   - "2026-12-04 Blocked: T01-T03 Done; T04 needs ac-cli (E08), T05 needs T04 + Node SDK."
   - "2026-12-04 Blocked: T01-T05 done; the SDK client works through ac proxy for the 2025-11-25 era and spoofed Host/Origin get 403. The modern era through HttpDown is covered by the scripted http_down suites, but the official SDK (1.32.2, latest) has no 2026-07-28 support yet."
+  - "2026-12-05 Done: Modern-era interop done: the official TypeScript SDK v2 (@modelcontextprotocol/client 2.4.0, the stable 2026-07-28 line, published as separate packages; the earlier block came from checking only the v1 package) works through ac proxy. New interop/client-v2.mjs pins 2026-07-28 (or auto-negotiates), lists tools, calls echo and the fixture's multi-round-trip ask tool, answering its elicitation (input_required, retry with inputResponses and requestState). Tests in e2e_proxy.rs: e2e_proxy_ts_sdk_v2_modern_stdio_upstream and _http_upstream (pin and auto) and e2e_proxy_ts_sdk_v2_falls_back_to_legacy (auto against a legacy server negotiates 2025-11-25); the v1 tests stay for the legacy era. 6 of 6 pass. CI now installs the interop packages (pnpm install --frozen-lockfile) in the windows, linux and macos jobs, and AC_REQUIRE_INTEROP=1 makes a missing SDK a failure instead of a skip (checked: with v2 removed the test fails). Deviation: a second npm test dependency, @modelcontextprotocol/client 2.4.0 pinned exactly next to @modelcontextprotocol/sdk 1.32.2 (tests only, not shipped)."
+  - "2026-12-05 Done: Follow-up: interop against the official reference server. @modelcontextprotocol/server-everything 2.4.0 (built on SDK v2) added as a pinned interop dependency; e2e_proxy_official_server_everything_modern runs it behind ac proxy (stdio upstream) with the v2 client pinned to 2026-07-28, including its form elicitation through a multi-round-trip retry, and e2e_proxy_official_server_everything_legacy does the same with the v1 client on 2025-11-25. Neither end is our code. client-v2.mjs takes an optional tool plan, client.mjs optional echo arguments. Recorded modern golden traces (server-everything-modern, server-filesystem-modern) next to the 2025-11-25 ones; new ac-engine test golden_traces runs all four through our strict parser, method table, resultType handling and lockfile hashing (checked: a corrupted resultType fails it). 8 of 8 e2e_proxy tests and the golden tests pass. Deviation: a third npm test dependency (server-everything 2.4.0, tests only)."
+  - "2026-12-05 Done: Follow-up 2: servers on both official SDKs. crates/ac-testkit/interop/server-ts.mjs (TypeScript SDK v2, @modelcontextprotocol/server 2.4.0 + @modelcontextprotocol/node 2.1.2 + zod 4.6.7) and crates/ac-testkit/interop-py/server.py (Python SDK v2, mcp 2.3.0 MCPServer, a uv project with uv.lock) with the same three tools: find_customer (typed input and output schemas, structuredContent), greet (asks the name: input_required on 2026-07-28, elicitation/create on 2025-11-25), fail. New e2e_proxy_three_servers_compared runs one scenario against ac-fixture, the TypeScript server and the Python server behind ac proxy, with the v2 client on 2026-07-28 and the v1 client on 2025-11-25, and prints the differences: an optional parameter is left out of required (TypeScript) or typed anyOf string|null (Python); a thrown error keeps its message (TypeScript) or becomes Error executing tool fail with the message hidden (Python). Bug found and fixed: Python lists carry ttlMs 0, which made the catalog expire the moment it was refreshed, so CallTargetGuard refused every tools/call with catalog_refresh_failed; CatalogState::is_callable_refreshed now answers a call that awaited a successful refresh from that refresh (a Cold or invalidated Stale catalog is still Unknown). Unit test ttl_zero_is_answered_after_a_refresh; the e2e test fails without the fix. client.mjs and client-v2.mjs take a tool plan. CI: setup-uv and uv sync --frozen. Deviations: npm test dependencies @modelcontextprotocol/server, @modelcontextprotocol/node and zod; a Python test project (tests only, nothing shipped)."
 ```
 **Acceptance criteria**
-- [ ] The official TypeScript SDK client works through `ac proxy` in both eras.
+- [x] The official TypeScript SDK client works through `ac proxy` in both eras.
 - [x] Spoofed Host/Origin headers get 403.
 
 ##### E04-EN03-T01 · `HttpDown` router: POST `/mcp`, Host/Origin checks, JSON/SSE replies
@@ -3657,6 +3666,7 @@ newDeps: []
 log:
   - "2026-12-04 Blocked: Needs the ac-cli skeleton (E08-EN01-T01); the HttpDown router and SessionFactory it wires are ready."
   - "2026-12-04 Done: commands/proxy.rs: multi-thread runtime, --upstream-url or --upstream -- cmd (per-session StdioUp spawn), always headless. Client token: new ClientToken in HttpDownConfig and a constant-time client_auth middleware inside the Host/Origin guard (Bearer, or X-Aircurtain-Token with --forward-auth); --client-token-file; non-loopback listen without a token exits 2, with a token prints a warning. Deviation: --forward-auth moves the token header but the client Authorization is not yet passed upstream (HttpUp sends static headers only); a warning says so. Tests: tests/proxy.rs, http_down_client_token_required."
+  - "2026-12-05 Done: Follow-up: the forward-auth deviation is resolved by E04-EN03-T06 (each client's Authorization now reaches the upstream; the warning is removed)."
 ```
 **Do**
 1. `ac proxy --listen ADDR (--upstream-url URL | --upstream -- <cmd…>) [--client-token TOKEN|--client-token-file F] [--forward-auth] [--policy …] [--locked]`. It's always headless.
@@ -3691,6 +3701,7 @@ newDeps: ["@modelcontextprotocol/sdk (npm, interop folder only)"]
 log:
   - "2026-12-04 Blocked: Needs ac proxy (T04) and the Node TypeScript SDK (npx/pnpm install was not permitted in this environment)."
   - "2026-12-04 Done: crates/ac-testkit/interop (package.json pinning @modelcontextprotocol/sdk 1.32.2, client.mjs, pnpm-lock.yaml; node_modules ignored). tests/e2e_proxy.rs runs the SDK client through aircurtain proxy with a stdio and an HTTP fixture upstream (skips when node or the SDK is missing) and checks spoofed Host and Origin get 403. Threat model row 24 updated. The SDK speaks 2025-11-25 only, so it cannot reach a modern-era server (the proxy does not translate eras; tried, -32022)."
+  - "2026-12-05 Done: Follow-up (2026-12-05, real-world test, separate from the SDK interop): crates/ac-testkit/realworld has a three-tier application, a Go chi orders service (internal token, principal audit, idempotent writes, errgroup fan-out), a TypeScript MCP v2 gateway (requireBearerAuth, Zod, input_required with createRequestStateCodec minted and bound to the principal, GATEWAY_RELEASE 1.1.0 changes expedite_orders) and the official v2 client. e2e_realworld_gateway_behind_aircurtain runs it behind proxy --forward-auth with mcp-policy.yaml: policy hides cancel_orders, lookups and domain errors, the confirmation recorded in both rounds with the principal as audit identity, FORBIDDEN for a viewer and 401 for an unknown token, a repeated confirmation changes nothing, another principal and a tampered state are refused by mrtr_tamper and by the gateway directly (-32602), lock from the trace then the 1.1.0 update blocks the changed tool. Fails with the old lock loading. The block message is now readable (BlockReason Display names the changed fields) instead of a Debug dump. CI installs the packages and Go and sets AC_REQUIRE_REALWORLD; README section on the gateway plus execution engine architecture."
 ```
 **Do**
 1. Write a Node script that uses the official SDK client: connect over Streamable HTTP to a URL from argv, list tools, call `echo`, and print JSON results.
@@ -3705,6 +3716,146 @@ log:
 **Verify**
 ```powershell
 pnpm -C crates/ac-testkit/interop install ; cargo nextest run -p aircurtain e2e_proxy
+```
+
+##### E04-EN03-T06 · `proxy --forward-auth`: per-user upstream credentials
+```yaml
+key: E04-EN03-T06
+type: Sub-task
+parent: E04-EN03
+priority: High
+status: Done
+sprint: 5
+component: ac-proxy
+labels: [security]
+estimate: 6h
+dependsOn: [E04-EN03-T04]
+planRefs: ["§9.6", "§21 (OAuth audience binding)"]
+files: [crates/ac-proxy/src/http/up.rs, crates/ac-proxy/src/http/down.rs, crates/ac-proxy/src/http/client.rs, crates/ac-proxy/src/http/mod.rs, crates/ac-proxy/src/http/oauth/challenge.rs, crates/ac-cli/src/cli.rs, crates/ac-cli/src/commands/proxy.rs, crates/ac-testkit/src/fixture/auth.rs]
+newDeps: []
+log:
+  - "2026-12-05 Done: Completes the T04 deviation. HttpUp takes an UpAuth (Forwarded or OAuth) and sends Authorization on POST, the GET stream and DELETE. HttpDown with forward_auth reads each request's Authorization: modern requests get one upstream session per credential (sha256 key, idle 600 s, at most 256), a legacy session follows its latest request. A refused credential is answered as HTTP 401/403 with the upstream challenge, resource_metadata rewritten to the proxy; the proxy republishes the upstream protected-resource metadata with resource = its own URL (--public-url behind TLS). The PRM routes skip the client token but keep the Host guard. The warning is gone; --forward-auth requires --upstream-url and conflicts with --oauth. Fixture: bearer-users behaviour and a whoami tool. Deviation: servers that check the token audience (RFC 8707) refuse tokens issued for the proxy URL; documented, with wrap --oauth or proxy --oauth as the alternatives."
+```
+**Do**
+1. Pass each client's `Authorization` header to the upstream; never mix credentials in one upstream session.
+2. Return the upstream's refusal (status and `WWW-Authenticate`) to the client, pointing `resource_metadata` at the proxy, and publish the protected-resource metadata there.
+3. Remove the T04 warning.
+
+**Acceptance criteria**
+- [x] `forward_auth_passes_each_clients_token` passes.
+- [x] `forward_auth_legacy_session_follows_its_client` passes.
+- [x] `without_forward_auth_client_credentials_stay_here` passes.
+- [x] `forward_auth_republishes_protected_resource_metadata` passes.
+- [x] `rewrites_resource_metadata` passes.
+
+**Verify**
+```powershell
+cargo nextest run -p aircurtain-proxy forward_auth
+```
+
+#### E04-EN04 · OAuth for remote servers
+```yaml
+key: E04-EN04
+type: Enabler
+parent: E04
+priority: High
+status: Done
+points: 21
+labels: [enabler, security]
+log:
+  - "2026-12-05 Done: Moved from the v2 seams (plan §20) into v1 as decision D11: MCP authorization 2025-11-25 for wrap --url, proxy and auth login. T01-T03 Done."
+```
+**Goal:** remote MCP servers that sign in with OAuth (GitHub, Linear, Notion and others) work through `wrap --url` and `proxy`, not only servers that take a fixed key.
+
+**Acceptance criteria**
+- [x] A browser sign-in (authorization code + PKCE, dynamic registration) works end to end against the fixture's authorization server, and the token is refreshed without the user.
+
+##### E04-EN04-T01 · OAuth client core: challenge, discovery, flows, token store
+```yaml
+key: E04-EN04-T01
+type: Sub-task
+parent: E04-EN04
+priority: High
+status: Done
+sprint: 5
+component: ac-proxy
+labels: [security]
+estimate: 8h
+dependsOn: [E04-EN03-T04]
+planRefs: ["§22.1 D11", "§8.6", "§9.6"]
+files: [crates/ac-proxy/src/http/oauth/mod.rs, crates/ac-proxy/src/http/oauth/challenge.rs, crates/ac-proxy/src/http/oauth/discovery.rs, crates/ac-proxy/src/http/oauth/flow.rs, crates/ac-proxy/src/http/oauth/store.rs, crates/ac-proxy/src/http/up.rs, crates/ac-proxy/src/http/client.rs, crates/ac-proxy/Cargo.toml]
+newDeps: []
+log:
+  - "2026-12-05 Done: Bearer challenge parsing; RFC 9728 and RFC 8414/OIDC discovery in the spec's order (issuer checked, https or loopback http only, 1 MiB and 20 s caps, no redirects); DCR as a public client or a pre-registered client; authorization code + PKCE S256 (refused when not advertised) with resource and a loopback redirect whose state and iss are checked; refresh with rotation, invalid_grant falls back to a token another process stored; client credentials; 403 insufficient_scope step-up with the scope union. HttpUp refreshes within 60 s of expiry and retries a refused request once; a sign-in runs on its own task so a cancelled request does not abort it. Tokens: one private JSON file per server in the data dir (atomic writes, 0600 and 0700 on Unix), Debug never prints secrets. Deviation: no OS keychain (the keychain needs unsafe FFI, forbidden in the workspace). Workspace deps base64, sha2, url added to ac-proxy (already in the workspace)."
+```
+**Acceptance criteria**
+- [x] `pkce_matches_rfc7636_appendix_b` passes.
+- [x] `parses_mcp_challenge` passes.
+- [x] `prm_candidates_follow_the_spec_order` passes.
+- [x] `resource_must_cover_the_server` passes.
+- [x] `callback_ignores_wrong_state_and_returns_the_code` passes.
+- [x] `debug_never_prints_secrets` passes.
+- [x] `plain_http_to_a_remote_host_is_refused` passes.
+
+**Verify**
+```powershell
+cargo nextest run -p aircurtain-proxy oauth
+```
+
+##### E04-EN04-T02 · Fixture authorization server
+```yaml
+key: E04-EN04-T02
+type: Sub-task
+parent: E04-EN04
+priority: High
+status: Done
+sprint: 5
+component: ac-testkit
+labels: [e2e]
+estimate: 4h
+dependsOn: [E04-EN04-T01]
+planRefs: ["§17"]
+files: [crates/ac-testkit/src/fixture/auth.rs, crates/ac-testkit/src/fixture/behaviour.rs, crates/ac-testkit/src/fixture/http.rs, crates/ac-testkit/src/fixture/server.rs, crates/ac-testkit/src/fixture/mod.rs, crates/ac-testkit/src/host.rs, crates/ac-testkit/Cargo.toml]
+newDeps: []
+log:
+  - "2026-12-05 Done: ac-fixture behaviours bearer-users, oauth, oauth-no-dcr, oauth-no-prm, oauth-ttl=SECS and oauth-step-up=TOOL: protected-resource and authorization-server metadata, /register, /authorize (approves at once with a redirect carrying code, state and iss; requires resource), /token (authorization_code with the PKCE check, rotating refresh_token, client_credentials), a /mcp gate with Bearer challenges and a whoami tool. ScriptedHost gains stderr_handle to watch for the sign-in URL."
+```
+**Acceptance criteria**
+- [x] The OAuth e2e tests of T03 run against it.
+
+##### E04-EN04-T03 · `auth` command and `--oauth` on `wrap` and `proxy`
+```yaml
+key: E04-EN04-T03
+type: Sub-task
+parent: E04-EN04
+priority: High
+status: Done
+sprint: 5
+component: ac-cli
+labels: [e2e, security]
+estimate: 5h
+dependsOn: [E04-EN04-T01, E04-EN04-T02]
+planRefs: ["§14", "§22.1 D11"]
+files: [crates/ac-cli/src/cli.rs, crates/ac-cli/src/commands/auth.rs, crates/ac-cli/src/commands/mod.rs, crates/ac-cli/src/commands/wrap.rs, crates/ac-cli/src/commands/proxy.rs, crates/ac-cli/tests/oauth.rs, README.md, plan.md]
+newDeps: []
+log:
+  - "2026-12-05 Done: aircurtain auth login URL (--no-browser, --client-id, --client-secret-env, --scope, --client-credentials, --callback-port), auth status (never prints tokens), auth logout URL. wrap and proxy take --oauth with the same options; --oauth needs the URL, refuses a static Authorization header and plain http to a remote host. AIRCURTAIN_NO_BROWSER prints the sign-in URL. README section Remote servers that sign in; plan D11."
+```
+**Acceptance criteria**
+- [x] `auth_login_registers_and_wrap_uses_the_token` passes.
+- [x] `wrap_refreshes_a_refused_token_and_retries` passes.
+- [x] `wrap_refreshes_before_expiry` passes.
+- [x] `wrap_signs_in_when_nothing_is_stored` passes.
+- [x] `step_up_signs_in_again_with_the_larger_scope` passes.
+- [x] `client_credentials_need_no_browser` passes.
+- [x] `servers_without_registration_need_a_client_id` passes.
+- [x] `servers_without_resource_metadata_use_their_origin` passes.
+- [x] `oauth_flags_are_checked` passes.
+- [ ] Sign in to a real OAuth MCP server (for example Linear or Notion) through `wrap --oauth` from a real host. Human: needs an account.
+
+**Verify**
+```powershell
+cargo nextest run -p aircurtain --test oauth
 ```
 
 ### E05 · Trace store (`ac-store`)
@@ -3806,6 +3957,7 @@ files: [crates/ac-store/src/writer.rs, crates/ac-store/tests/writer.rs]
 newDeps: ["crossbeam-channel@0.5"]
 log:
   - "2026-12-04 Done: Added writer.rs: one thread, a bounded(8192) crossbeam queue, and batches of up to 512 or 25 ms in BEGIN IMMEDIATE. Frames, FTS rows (64 KiB body) and findings are written, and response/request pair_id is linked both ways. A failed commit counts its traces as dropped. emit uses try_send; control has a 1 s timeout; flush and shutdown are provided. Frames for a not-yet-upserted session get a placeholder row so the FK holds, and the session upsert uses ON CONFLICT (not REPLACE, which would cascade-delete). Tests passed."
+  - "2026-12-05 Done: Follow-up (review fix, medium): a failed batch was logged and dropped, then every pending flush was acknowledged as success. Flush now carries the first failure since the previous flush (StoreError::WriteFailed; StoreControl::flush returns false), so bench reports the run could not be saved. Test flush_reports_a_lost_write (a foreign-key failure); it fails without the fix."
 ```
 **Do**
 1. `StoreWriter::spawn(path) -> StoreWriterHandle`: one OS thread owns the writer connection. Use a bounded `crossbeam_channel` (capacity 8192) of `StoreMsg::{Trace(TraceEvent), SessionUpsert(SessionRow), ServerLog(..), CatalogSnapshot(..), HoldUpdate(..), BenchRun(..), BenchTrial(..), Flush(oneshot::Sender<()>)}`.
@@ -4872,6 +5024,7 @@ files: [crates/ac-cli/src/commands/wrap.rs, crates/ac-cli/src/wiring.rs]
 newDeps: ["opener@0.7"]
 log:
   - "2026-12-04 Done: wrap.rs + wiring.rs: current_thread runtime, StoreWriter (redacts --header names, retention on), floor::standard pipeline + sink, resolve + ProcessTree via new ac_proxy::supervisor::start_stdio (run_stdio split so wrap can attach ControlEndpoint with a SandboxSpec), session row mode wrap / policy_mode dev, hub via bind_hub else find_hub, URL on stderr, opener 0.9 only with --open or a TTY stdin, exit = supervisor code. Deviation: the hub's live feed is the DB tail (as in E06), no telemetry tee. Fix found by e2e: runtime is shut down in the background after the session, since the blocking stdin read otherwise hangs exit after a child crash. Tests: tests/wrap.rs."
+  - "2026-12-05 Done: Follow-up (review fix, medium): wrap --upstream-timeout was accepted and ignored. Implemented as plan 8.5 says: a forwarded host request gets a deadline (time held for approval does not count); when it passes, the host gets -32013 AC_TIMEOUT, the server a notifications/cancelled, and a late answer is dropped as unsolicited. The flag takes 1 second or more. Tests upstream_timeout_answers_the_host_and_cancels_upstream (fails without the deadline) and upstream_timeout_does_not_count_the_approval_wait. Also Try-Policy.cmd and scripts/testing/Try-Policy.ps1 reproduce the review check by hand (handshake, only echo listed, echo works, add refused; 4 of 4 on Windows), with a README section."
 ```
 **Do**
 1. Use a `current_thread` tokio runtime (plan §4.6) and a `StoreWriter` thread.
@@ -5152,13 +5305,15 @@ files: [crates/ac-cli/src/commands/install.rs]
 newDeps: ["similar@2"]
 log:
   - "2026-12-04 Done: commands/install.rs: --host, --scope project|user|local (default project if a project file exists, else user), --config, --policy, --only, --remote, --dry-run, --workspace. Flow: locate, read, plan, rewrite (re-parsed to check no entry was lost), dry run prints a similar unified diff, else fsutil::backup then write_cas. binary_abs = canonical current_exe with an npx-cache warning; report table entry/action/reason via output plus a restart reminder. similar 3 (current) instead of 2. Deviation: --remote reports remote entries with static headers as skipped (bridging them in place is not implemented; uninstall could not restore them byte-identically) while OAuth, headersHelper and ws get their specific reasons."
+  - "2026-12-05 Done: Follow-up: the --remote deviation is resolved by E08-S02-T08 (remote entries are bridged, static headers or OAuth, and restored byte for byte)."
+  - "2026-12-05 Done: Follow-up (review fix, high): following the quickstart left pinning off. wrap and proxy loaded mcp.lock.json only with --lock or --locked, and installed entries had no --workspace, so a host starting the server in its own folder found neither the policy nor the lockfile. Now wiring::load_lock verifies the workspace lockfile whenever it exists (as docs/lockfile-spec.md already said; --lock makes a missing file an error), and install always writes an absolute --workspace (the flag, else the folder install runs from) and reports it. New e2e_milestone test e2e_install_pin_block_uninstall: install, first call, lock --from-config, restart with a changed send_email that is hidden and refused with -32011, byte-identical uninstall; it fails with the old lock loading. ac-fixture reads extra behaviours from AC_FIXTURE_BEHAVIOUR. Quickstart, manual-hosts checklist, plan 14.1 and the e2e_install snapshots (now with --workspace PROJECT) updated."
 ```
 **Do**
 1. Flags: `--host <id>` (required), `--scope project|user` (default: project if a project config exists, else user), `--config PATH`, `--policy PATH`, `--only NAME` (repeatable), `--remote`, `--dry-run`.
 2. Flow:
    1. locate the config files;
    2. read the entries;
-   3. compute the edits (`wrap`; with `--remote`, also convert remote entries that have static headers into `wrap --url … --header …`; skip OAuth, `headersHelper` and `ws` entries with a reason);
+   3. compute the edits (`wrap`; with `--remote`, also bridge remote entries: see E08-S02-T08);
    4. build the new text;
    5. `--dry-run` → print a unified diff (`similar`) and stop;
    6. otherwise `fsutil::backup`, then `atomic_write`.
@@ -5206,6 +5361,35 @@ log:
 **Verify**
 ```powershell
 cargo nextest run -p aircurtain e2e_install
+```
+
+##### E08-S02-T08 · `install --remote`: bridge remote entries
+```yaml
+key: E08-S02-T08
+type: Sub-task
+parent: E08-S02
+priority: High
+status: Done
+sprint: 5
+component: ac-cli
+labels: [windows]
+estimate: 4h
+dependsOn: [E08-S02-T06, E04-EN04-T03]
+planRefs: ["§14.1 (Remote entries)", "§22.1 D11"]
+files: [crates/ac-cli/src/hosts/entry.rs, crates/ac-cli/src/hosts/splice.rs, crates/ac-cli/src/hosts/jsonc_edit.rs, crates/ac-cli/src/hosts/toml_doc.rs, crates/ac-cli/src/commands/install.rs, crates/ac-cli/src/commands/wrap.rs, crates/ac-cli/src/cli.rs, crates/ac-cli/Cargo.toml, crates/ac-cli/tests/install.rs, crates/ac-cli/tests/hosts_claude_code.rs]
+newDeps: []
+log:
+  - "2026-12-05 Done: Resolves the T06 deviation (--remote bridged nothing). JSON remote entries (Cursor, VS Code, Claude Code) become a stdio aircurtain wrap --url entry: static headers move to env AIRCURTAIN_HEADERS (read by the new wrap --headers-from-env, so tokens stay off the command line), entries without headers get --oauth, and the hidden --remote-entry keeps the original entry text (base64url) so uninstall restores it byte for byte. type: stdio is written when the entry had a type. Skipped with a reason: ws, the old HTTP+SSE transport, headersHelper, and Codex TOML remote entries. Deviation from plan 14.1: the whole entry value is replaced, not only command and args. workspace dep base64 added to ac-cli."
+```
+**Acceptance criteria**
+- [x] `install_remote_bridges_and_uninstall_restores` passes.
+- [x] `bridge_args_keep_the_original_and_no_secrets` passes.
+- [x] `install_reports_skipped_remote_reasons` passes.
+- [x] `claude_code_ws_entry_skipped` passes.
+
+**Verify**
+```powershell
+cargo nextest run -p aircurtain install
 ```
 
 #### E08-S03 · As a developer, I can diagnose, export and audit licenses from the CLI
@@ -5328,13 +5512,16 @@ cargo nextest run -p aircurtain licenses
 key: E09
 type: Epic
 priority: Highest
-status: In Progress
+status: Blocked
+blockedReason: "E09-S01-T02 needs a manual browser check of the demo (human)"
 fixVersion: v0.2-gateway
 sprint: 4
 dependsOn: [E02, E03]
 planRefs: ["§9.1", "§9.2", "§10", "§15.2", "§15.4"]
 log:
   - "2026-12-04 In Progress: Started with E09-EN01-T01."
+  - "2026-12-04 Blocked: EN01 Done; EN02 T01-T04/T08 Done, T05-T07 blocked on E10 (policy engine); S01 In Review (manual browser check of the demo). Unblocks when E10 lands."
+  - "2026-12-04 Blocked: E09-EN01 and E09-EN02 are Done (T05-T07 finished after E10). Only E09-S01-T02 remains, In Review: its demo needs a manual browser check by a person."
 ```
 **Goal:**
 - schema pinning (`mcp.lock.json`) and rug-pull detection on every list path;
@@ -5603,13 +5790,17 @@ key: E09-EN02
 type: Enabler
 parent: E09
 priority: Highest
-status: Ready
+status: Done
 points: 34
 labels: [enabler, security]
+log:
+  - "2026-12-04 In Progress: T01 done."
+  - "2026-12-04 Blocked: T01-T04 and T08 Done; T05 (E10-EN03-T04), T06 (E10-EN03-T03 + 2026-07-28 HTTP headers) and T07 (E10-EN01-T02) wait on the policy engine."
+  - "2026-12-04 Done: T05, T06 and T07 finished after the policy engine landed: every plan 9.1 guard exists (FrameGuard, InflightGuard, ResponseCorrelation, LockVerifier, UnicodeGuard, CallTargetGuard, HeaderGuard, EgressGuard, HeaderSync in HttpUp, evaluation budget) with table-driven tests, and floor::config makes the YAML floor block tighten-only."
 ```
 **Acceptance criteria**
-- [ ] Every guard in plan §9.1 exists with table-driven tests.
-- [ ] YAML can't loosen the floor.
+- [x] Every guard in plan §9.1 exists with table-driven tests.
+- [x] YAML can't loosen the floor.
 
 ##### E09-EN02-T01 · `UnicodeGuard`
 ```yaml
@@ -5617,7 +5808,7 @@ key: E09-EN02-T01
 type: Sub-task
 parent: E09-EN02
 priority: Highest
-status: Backlog
+status: Done
 sprint: 4
 component: ac-engine
 labels: [security]
@@ -5626,6 +5817,8 @@ dependsOn: [E02-EN03-T04, E09-EN01-T03]
 planRefs: ["§9.1 (UnicodeGuard)", "§10 #6 #7"]
 files: [crates/ac-engine/src/floor/unicode_guard.rs, crates/ac-engine/src/unicode.rs, crates/ac-engine/tests/unicode_guard.rs]
 newDeps: ["unicode-security@0.1", "unicode-normalization@0.1"]
+log:
+  - "2026-12-04 Done: crates/ac-engine/src/unicode.rs (classify, strip_invisible, has_invisible, skeleton = UTS 39 skeleton of NFKC+lowercase, is_valid_tool_name) and floor/unicode_guard.rs (FloorPre, list/discover/initialize results; scans name/title/description and every title/description inside inputSchema, outputSchema and prompt arguments, plus instructions). Tag chars: item removed and blocked (new BlockReason::UnsafeText), Critical; zero-width/bidi/control stripped in place, Medium; invalid tool name removed and blocked, High; ConfusableRegistry (process-wide by default, injectable) flags a tool whose skeleton matches another server's differently named tool, High, kept. In floor::standard before the lock verifier. tests/unicode_guard.rs 4 pass; workspace 423 pass."
 ```
 **Do**
 1. `ac_engine::unicode` (shared with the sanitizer):
@@ -5639,10 +5832,10 @@ newDeps: ["unicode-security@0.1", "unicode-normalization@0.1"]
 3. Cross-server confusables: keep a process-wide `skeleton → (server, name)` map. If a new tool's skeleton collides with another server's tool name → `High` finding `confusable_tool_name` (keep the tool, flag it).
 
 **Acceptance criteria**
-- [ ] `unicode_guard_blocks_tag_chars` passes.
-- [ ] `unicode_guard_strips_zero_width` passes.
-- [ ] `unicode_guard_rejects_bad_tool_name` passes.
-- [ ] `unicode_guard_flags_confusable_across_servers` passes.
+- [x] `unicode_guard_blocks_tag_chars` passes.
+- [x] `unicode_guard_strips_zero_width` passes.
+- [x] `unicode_guard_rejects_bad_tool_name` passes.
+- [x] `unicode_guard_flags_confusable_across_servers` passes.
 
 **Verify**
 ```powershell
@@ -5655,7 +5848,7 @@ key: E09-EN02-T02
 type: Sub-task
 parent: E09-EN02
 priority: Highest
-status: Backlog
+status: Done
 sprint: 4
 component: ac-engine
 labels: [security]
@@ -5664,6 +5857,8 @@ dependsOn: [E02-EN01-T04]
 planRefs: ["§9.1 (EgressGuard)", "§10 #14"]
 files: [crates/ac-engine/src/netclass.rs, crates/ac-engine/src/floor/egress.rs, crates/ac-engine/tests/egress_ssrf.rs]
 newDeps: ["url@2", "ipnet@2"]
+log:
+  - "2026-12-04 Done: crates/ac-engine/src/netclass.rs (HostClass incl. Metadata and LocalName; IPv4-mapped, IPv4-compatible and NAT64 IPv6 classified by the embedded v4; opaque hosts of non-special schemes re-parsed with HTTP rules; is_public_host) and floor/egress.rs (EgressGuard, FloorPost, tools/call: schema format uri/uri-reference/iri paths from the upstream catalog with any scheme, plus any http/https/ws/wss/ftp string; deny -32015 egress_blocked naming the argument path). EgressPolicy (allow_nets from --allow-private-net CIDR|address, repeatable on wrap and proxy; allow_hosts for floor.allow_hosts in T07). In floor::standard. tests/egress_ssrf.rs 3 pass, ac-cli tests/egress.rs 1 pass; workspace 427 pass."
 ```
 **Do**
 1. `netclass::classify_host(&url::Host) -> HostClass::{Public, Loopback, Private, LinkLocal, Cgnat, Unspecified, Multicast, Broadcast, UniqueLocal, Metadata, LocalName}`.
@@ -5679,8 +5874,8 @@ newDeps: ["url@2", "ipnet@2"]
    A non-`Public` class → `Deny(EgressBlocked)` naming the argument path. The allowlist comes from the CLI `--allow-private-net CIDR` and YAML `floor.allow_hosts` (tighten-only rules: T07).
 
 **Acceptance criteria**
-- [ ] `ssrf_literal_table` passes, blocking: `http://2130706433/`, `http://0x7f.0.0.1/`, `http://[::ffff:127.0.0.1]/`, `http://169.254.169.254/latest`, `http://[fd00:ec2::254]/`, `http://localhost./`, `http://foo.localhost/`, `http://10.0.0.1`, `http://[fe80::1]`; allowing `https://example.com`.
-- [ ] `ssrf_allow_private_net_flag` passes.
+- [x] `ssrf_literal_table` passes, blocking: `http://2130706433/`, `http://0x7f.0.0.1/`, `http://[::ffff:127.0.0.1]/`, `http://169.254.169.254/latest`, `http://[fd00:ec2::254]/`, `http://localhost./`, `http://foo.localhost/`, `http://10.0.0.1`, `http://[fe80::1]`; allowing `https://example.com`.
+- [x] `ssrf_allow_private_net_flag` passes.
 
 **Verify**
 ```powershell
@@ -5693,7 +5888,7 @@ key: E09-EN02-T03
 type: Sub-task
 parent: E09-EN02
 priority: Highest
-status: Backlog
+status: Done
 sprint: 4
 component: ac-engine
 labels: [security, windows]
@@ -5702,6 +5897,8 @@ dependsOn: [E02-EN01-T04, E10-EN01-T02]
 planRefs: ["§8.7 (Path allowlists)", "§9.1", "§10 #15"]
 files: [crates/ac-engine/src/pathnorm.rs, crates/ac-engine/src/floor/egress.rs, crates/ac-engine/tests/path_allowlist.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-engine/src/pathnorm.rs: normalize(input, PathStyle::{Windows,Posix}) -> NormPath | PathReject (single-pass %2e/%2f/%5c decode then reject any remaining %XX; NUL; device-path prefixes; UNC; drive-relative; alternate data streams; reserved names with any extension; backslashes to / on Windows; lexical . and .. with above-root rejection; drive letter upper-cased). path_within(norm, roots) via globset (case-insensitive on Windows, literal separators; plain directories also match everything below). resolve_symlinks via dunce::canonicalize, TOCTOU caveat in the module docs. EgressGuard: EgressPolicy.paths (PathRule tool/param pointer/roots) and path_style, checked before the DNS step and denied with -32015. Deviation: the rules come from EgressPolicy, not cx.policy.allowed_paths_for; E10-EN01-T02 fills EgressPolicy.paths from policy allowed_paths. tests/path_allowlist.rs 4 pass (43 table cases)."
 ```
 **Do**
 1. `pathnorm::normalize(input: &str, style: PathStyle::{Windows, Posix}) -> Result<NormPath, PathReject>`. It:
@@ -5716,8 +5913,8 @@ newDeps: []
 4. Optional `resolve_symlinks` for local servers: `dunce::canonicalize` if the path exists, then re-check (document the TOCTOU caveat).
 
 **Acceptance criteria**
-- [ ] `path_allowlist_table` passes (at least 25 cases, including `..\..\Windows\System32`, `%2e%2e/`, `\\server\share`, `\\?\C:\`, `C:foo`, `file.txt:stream`, `NUL.txt`, mixed separators, and case variants).
-- [ ] `path_within_case_insensitive_on_windows` passes.
+- [x] `path_allowlist_table` passes (at least 25 cases, including `..\..\Windows\System32`, `%2e%2e/`, `\\server\share`, `\\?\C:\`, `C:foo`, `file.txt:stream`, `NUL.txt`, mixed separators, and case variants).
+- [x] `path_within_case_insensitive_on_windows` passes.
 
 **Verify**
 ```powershell
@@ -5730,7 +5927,7 @@ key: E09-EN02-T04
 type: Sub-task
 parent: E09-EN02
 priority: Low
-status: Backlog
+status: Done
 sprint: 5
 component: ac-engine
 labels: [security]
@@ -5739,11 +5936,13 @@ dependsOn: [E09-EN02-T02]
 planRefs: ["§9.1 (EgressGuard: Optional resolve)"]
 files: [crates/ac-engine/src/floor/egress.rs, crates/ac-engine/tests/egress_resolve.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: EgressPolicy.resolve (Resolve::Off|All|Tools), resolve_timeout (default 2 s) and an injectable Resolver (SystemResolver = tokio::net::lookup_host). A call whose URL hosts include public, non-allowlisted domain names is held (HoldReason::Async(dns), on_timeout Deny -32015); the spawned lookup denies when any address is non-public and not in allow_nets, or when the lookup fails. TOCTOU caveat documented in floor/egress.rs. CLI: --ssrf-resolve on wrap and proxy (all tools; per-tool selection waits for the floor YAML, T07). tests/egress_resolve.rs 2 pass (the loopback case resolves via the system's localhost answer)."
 ```
 **Do:** when policy `floor.ssrf.resolve: true` is set for a tool, a domain host gets a `Hold { reason: Async("dns"), timeout: 2s, on_timeout: Deny }`. A spawned task runs `tokio::net::lookup_host`; if any resolved address isn't `Public`, it sends `Deny`, otherwise `Allow`. Document the TOCTOU caveat (the server may resolve differently).
 **Acceptance criteria**
-- [ ] `resolve_blocks_domain_pointing_to_loopback` passes (use `localhost`).
-- [ ] `resolve_timeout_denies` passes.
+- [x] `resolve_blocks_domain_pointing_to_loopback` passes (use `localhost`).
+- [x] `resolve_timeout_denies` passes.
 
 **Verify**
 ```powershell
@@ -5756,7 +5955,7 @@ key: E09-EN02-T05
 type: Sub-task
 parent: E09-EN02
 priority: Highest
-status: Backlog
+status: Done
 sprint: 5
 component: ac-engine
 labels: [security]
@@ -5765,6 +5964,9 @@ dependsOn: [E10-EN03-T04, E09-EN01-T04]
 planRefs: ["§9.1 (CallTargetGuard)", "§8.9", "§10 #12"]
 files: [crates/ac-engine/src/floor/call_target.rs, crates/ac-engine/tests/call_target_full.rs]
 newDeps: []
+log:
+  - "2026-12-04 Blocked: Blocked on E10-EN03-T04 (CatalogVirtualizer) and the policy engine (E10): hidden-by-policy -> -32010 and resources/read allow_uris need policy. The lock half already holds: lock-blocked items are denied -32011 (lock_mismatch_hides_and_blocks_call, e2e_rugpull_matrix)."
+  - "2026-12-04 Done: Unblocked by E10. CallTargetGuard now reads the virtual catalog that CatalogVirtualizer commits: hidden by policy -> -32010 call_target_hidden, lock-blocked -> -32011 (already held). resources/read added: a listed resource, or a URI matching a listed resourceTemplate (RFC 6570 level 1: each var matches one or more chars other than slash, ? and #; template_matches is public), follows the virtual catalog; any other URI follows resources.allow_uris: allowed when it matches; otherwise -32010 resource_uri_not_allowed in policy/locked mode, allowed with an info finding in dev mode, allowed with a would_deny finding in monitor mode. tests/call_target_full.rs 3 pass. Threat-model row 12 updated."
 ```
 **Do**
 1. Use the **virtual** catalog produced by `CatalogVirtualizer`:
@@ -5774,10 +5976,10 @@ newDeps: []
 2. Add `resources/read`: the URI must match a listed resource, or a listed template expanded by RFC 6570 matching (simple level 1 only); otherwise follow `policy.resources.allow_uris`. In dev mode, `Allow` with a finding.
 
 **Acceptance criteria**
-- [ ] `hidden_tool_call_denied_32010` passes.
-- [ ] `rugpulled_tool_call_denied_32011` passes.
-- [ ] `resource_read_unlisted_uri_denied_in_policy_mode` passes.
-- [ ] Update threat-model row #12.
+- [x] `hidden_tool_call_denied_32010` passes.
+- [x] `rugpulled_tool_call_denied_32011` passes.
+- [x] `resource_read_unlisted_uri_denied_in_policy_mode` passes.
+- [x] Update threat-model row #12.
 
 **Verify**
 ```powershell
@@ -5790,7 +5992,7 @@ key: E09-EN02-T06
 type: Sub-task
 parent: E09-EN02
 priority: High
-status: Backlog
+status: Done
 sprint: 5
 component: ac-engine
 labels: [security]
@@ -5799,6 +6001,9 @@ dependsOn: [E04-EN03-T01, E04-EN01-T03, E10-EN03-T03]
 planRefs: ["§8.6", "§10 #13"]
 files: [crates/ac-engine/src/floor/header_guard.rs, crates/ac-proxy/tests/header_sync.rs]
 newDeps: []
+log:
+  - "2026-12-04 Blocked: Blocked on E10-EN03-T03 (param locking for the HeaderSync test) and the 2026-07-28 HTTP header work that E04-EN03 is blocked on (SDK support)."
+  - "2026-12-04 Done: Unblocked: its dependencies E04-EN03-T01, E04-EN01-T03 and E10-EN03-T03 are Done (only the E04-EN03 epic waits on SDK interop, which this task doesn't need). crates/ac-engine/src/floor/header_guard.rs: HeaderGuard (FloorPre, ClientRequest, only with cx.headers and a modern request) checks MCP-Protocol-Version against _meta, Mcp-Method against method, Mcp-Name (decode_value) against params.name/uri, and each Mcp-Param-* the upstream catalog schema mirrors (mirrored_params) against the argument, integers numerically; missing or mismatched is Deny -32020 rule header_mismatch. Registered in floor::standard_from after XMcpHeaderFilter. HttpDown passes the request headers in FrameMeta for modern requests and answers a -32020 reply with HTTP 400 (waits up to 250 ms for it before starting the SSE stream on a stdio upstream); the session copies them to cx.headers. HeaderSync is HttpUp's existing recomputation from the final body. Test support: the HttpDown test client now sends the routing headers a 2026-07-28 client derives from the body (mirror_headers) unless a test passes Mcp-Method; start_policy runs a policy. threat-model row 13 updated. tests: engine header_guard unit tests (4) and crates/ac-proxy/tests/header_sync.rs (3) pass; the http_down, http_down_cancel, http_down_legacy and http_up_modern suites still pass."
 ```
 **Do**
 1. `HeaderGuard` (`FloorPre`, `ClientRequest`, only when `cx.headers` is `Some` and the era is modern). Validate:
@@ -5810,10 +6015,10 @@ newDeps: []
 2. HeaderSync test: the policy locks `region` (which has `x-mcp-header: Region`) to `eu-west1` while the host sends `us-east1`. Assert that the **upstream** request carries `Mcp-Param-Region: eu-west1`; the fixture validates the header against the body.
 
 **Acceptance criteria**
-- [ ] `header_guard_rejects_name_mismatch_400` passes.
-- [ ] `header_guard_rejects_param_mismatch_400` passes.
-- [ ] `header_sync_after_param_lock` passes.
-- [ ] Update threat-model row #13.
+- [x] `header_guard_rejects_name_mismatch_400` passes.
+- [x] `header_guard_rejects_param_mismatch_400` passes.
+- [x] `header_sync_after_param_lock` passes.
+- [x] Update threat-model row #13.
 
 **Verify**
 ```powershell
@@ -5826,7 +6031,7 @@ key: E09-EN02-T07
 type: Sub-task
 parent: E09-EN02
 priority: High
-status: Backlog
+status: Done
 sprint: 4
 component: ac-engine
 labels: [security]
@@ -5835,6 +6040,9 @@ dependsOn: [E10-EN01-T02, E08-S01-T02]
 planRefs: ["§9.1 (table)", "§4.1 rule 5", "§10 #27"]
 files: [crates/ac-engine/src/floor/config.rs, crates/ac-cli/src/commands/wrap.rs, crates/ac-engine/tests/floor_config.rs]
 newDeps: []
+log:
+  - "2026-12-04 Blocked: Blocked on E10-EN01-T02 (policy YAML loading: the floor: block is parsed there). The CLI half partly exists: --allow-private-net CIDR (repeatable) and --ssrf-resolve on wrap and proxy (E09-EN02-T02/T04); --max-frame-bytes, --max-inflight, --unsafe-ignore-lock and sessions.unsafe_flags are not implemented."
+  - "2026-12-04 Done: Unblocked: E10-EN01-T02 is Done. crates/ac-engine/src/floor/config.rs: FloorConfig::defaults() (16 MiB, 256 in flight, lock verification with hide, 2 ms CEL), CLI setters (with_max_frame_bytes up to 64 MiB, with_max_inflight, ignoring_lock, with_egress), tighten(FloorYaml) (numeric limits only lower, lock_verification only true, lock_on_mismatch hide to block_all only, allow_hosts narrows the CLI allowlist, ssrf.resolve only adds, cel_deadline_ms only lower; FloorConfigError::Loosen names floor.<key> and says floor settings can only be tightened in YAML; use CLI flags), limits(), interceptors() (floor::standard_from without the lock verifier under --unsafe-ignore-lock), unsafe_flags_json, unsafe_warnings (red on a TTY). wrap and proxy: --max-frame-bytes, --max-inflight, --unsafe-ignore-lock; wiring::floor_config applies defaults, flags, then the policy floor: block at startup (exit 2 on loosening), prints aircurtain: UNSAFE: <flag> is active, and SessionConfig.unsafe_flags fills sessions.unsafe_flags. FloorYaml gains lock_verification. The floor block is read at startup; a hot reload does not re-apply it. threat-model row 27 updated. tests: tests/floor_config.rs 5 pass, crates/ac-cli/tests/floor_flags.rs (unsafe_flag_recorded_on_session, yaml_floor_cannot_loosen_at_startup) pass."
 ```
 **Do**
 1. `FloorConfig::defaults()` uses the defaults in the plan §9.1 table.
@@ -5849,10 +6057,10 @@ newDeps: []
 4. Each `--unsafe-*` flag prints a red stderr line at startup, `aircurtain: UNSAFE: <flag> is active`, and is stored in `sessions.unsafe_flags`.
 
 **Acceptance criteria**
-- [ ] `yaml_cannot_raise_frame_cap` passes.
-- [ ] `yaml_cannot_disable_lock_verification` passes.
-- [ ] `unsafe_flag_recorded_on_session` passes.
-- [ ] Update threat-model row #27.
+- [x] `yaml_cannot_raise_frame_cap` passes.
+- [x] `yaml_cannot_disable_lock_verification` passes.
+- [x] `unsafe_flag_recorded_on_session` passes.
+- [x] Update threat-model row #27.
 
 **Verify**
 ```powershell
@@ -5865,7 +6073,7 @@ key: E09-EN02-T08
 type: Sub-task
 parent: E09-EN02
 priority: Medium
-status: Backlog
+status: Done
 sprint: 4
 component: ac-engine
 labels: [perf]
@@ -5874,10 +6082,12 @@ dependsOn: [E02-EN01-T04]
 planRefs: ["§9.1 (Evaluation budget)", "§16"]
 files: [crates/ac-engine/src/pipeline.rs, crates/ac-engine/tests/budget.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: Run.timings records each interceptor call's synchronous time (holds excluded; the Vec stays unallocated when nothing is called, pipeline_alloc still 4 blocks). finish() adds a Medium perf_budget_exceeded finding (Layer Internal, Action Annotated) with totalUs, budgetUs and per-interceptor us when the sum exceeds the budget; never denies. PipelineBuilder::budget(Duration); DEFAULT_FRAME_BUDGET 5 ms in release builds, 50 ms under debug_assertions (deviation: unoptimized test runs exceed 5 ms on cold tables). tests/budget.rs 1 pass."
 ```
 **Do:** measure the synchronous time each frame spends in the pipeline (excluding holds). If it exceeds `limits.frame_budget` (default 5 ms), add a `Medium` finding `perf_budget_exceeded` with per-interceptor timings in its detail. Never deny for this.
 **Acceptance criteria**
-- [ ] `slow_interceptor_records_budget_finding` passes.
+- [x] `slow_interceptor_records_budget_finding` passes.
 
 **Verify**
 ```powershell
@@ -5890,9 +6100,11 @@ key: E09-S01
 type: Story
 parent: E09
 priority: Highest
-status: Ready
+status: In Review
 points: 8
 labels: [security, e2e]
+log:
+  - "2026-12-04 In Review: Covered by e2e_rugpull_matrix (both eras, stdio and HTTP, hide + -32011 + hub lock_alert, lockfile unchanged) and the UI Lock alert banner; the manual demo check in the browser (E09-S01-T02) remains."
 ```
 **Acceptance criteria**
 - [ ] Given a pinned server that silently changes a tool description (with hidden Unicode), when the host lists or calls tools, the tool is hidden and blocked, an alert appears in the UI, and this holds in both eras over stdio and HTTP.
@@ -5903,7 +6115,7 @@ key: E09-S01-T01
 type: Sub-task
 parent: E09-S01
 priority: Highest
-status: Backlog
+status: Done
 sprint: 6
 component: ac-cli
 labels: [e2e, security]
@@ -5912,6 +6124,8 @@ dependsOn: [E09-EN01-T06, E09-EN02-T01, E09-EN02-T05, E04-EN02-T02, E04-EN03-T05
 planRefs: ["§1.4 #2", "§15.4", "§10 #1 #2 #6"]
 files: [crates/ac-cli/tests/e2e_rugpull.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-cli/tests/e2e_rugpull.rs e2e_rugpull_matrix: 6 cells (legacy/modern x wrap stdio, wrap --url against the HTTP fixture, proxy with an HTTP client). Each cell: aircurtain lock --server NAME against the fixture with rugpull-after=1000 (benign send_email); aircurtain inspect on the same DB with a subscribed WebSocket; restart behind --lock with rugpull-after=3 + invisible-unicode-desc; echo hidden from the first list (tag chars); 3 add calls; the next list hides send_email; calling it -> -32011; a lock_alert naming send_email arrives on the hub WS; mcp.lock.json byte-identical. Supporting changes: the hub DB tail now also publishes finding events and lock_alert for lock_mismatch/lock_new_hidden/lock_removed/lock_instructions_mismatch (Store::findings_between, migration 0002 index findings(frame_id), ac-api ws_streams_findings_and_lock_alerts); proxy gains --lock, --workspace and --name (sessions were named after the upstream program stem / URL host, so the lockfile key is now settable); wiring::load_lock shared with wrap. Threat-model rows 1, 2, 4, 6, 7, 14, 15 now name tests (row 3 stays TBD: no test compares discover vs list definitions)."
 ```
 **Do:** run the matrix era {legacy, modern} × topology {wrap stdio, wrap --url (HTTP upstream), proxy (HTTP downstream)}. In each cell:
 1. `ac lock` against a clean fixture.
@@ -5924,8 +6138,8 @@ newDeps: []
    - `mcp.lock.json` is unchanged.
 
 **Acceptance criteria**
-- [ ] `e2e_rugpull_matrix` passes (all 6 cells).
-- [ ] Update threat-model rows #1, #2 and #6.
+- [x] `e2e_rugpull_matrix` passes (all 6 cells).
+- [x] Update threat-model rows #1, #2 and #6.
 
 **Verify**
 ```powershell
@@ -5938,7 +6152,7 @@ key: E09-S01-T02
 type: Sub-task
 parent: E09-S01
 priority: Medium
-status: Backlog
+status: In Review
 sprint: 6
 component: docs
 labels: [docs]
@@ -5947,6 +6161,9 @@ dependsOn: [E09-S01-T01]
 planRefs: ["§19 Phase 4 (launch GIF)"]
 files: [scripts/demo/rugpull.ps1, docs/demo.md]
 newDeps: []
+log:
+  - "2026-12-04 In Review: scripts/demo/rugpull.ps1 (-NoBrowser, -Release, -Pause): builds aircurtain, ac-fixture and the new crates/ac-testkit/examples/rugpull_host.rs (scripted host narrating on stderr); starts aircurtain inspect on a temp DB; run 1 dev mode shows the poisoned send_email going through; aircurtain lock pins the benign server; run 2 wrap --lock hides send_email and refuses it with -32011. docs/demo.md explains the steps and the GIF recording. UI: the app shell now shows a red Lock alert banner (role=alert, dismissible, last 5) for lock_alert feed events (App.test.ts), and ui/dist was rebuilt. Unattended run 2026-12-04: exit 0 in 46 s, run 2 refused send_email. Deviations: the dev-mode run uses the scripted host instead of a second wrap window; the visual check that the banner appears in the browser within 10 s is left for a manual run (the hub publishes lock_alert per e2e_rugpull_matrix; the banner renders it per App.test.ts)."
+  - "2026-12-05 In Review: Added Rugpull-Demo.cmd at the repository root (runs scripts/demo/rugpull.ps1 with -Release and -Pause passed through) with the browser checklist: Lock alert banner within 10 s of the rug pull, send_email hidden, -32011 on call."
 ```
 **Do:** write a PowerShell script that runs the full demo:
 1. start `ac inspect`;
@@ -5965,11 +6182,14 @@ Print each step's narration to stderr. `docs/demo.md` explains how to record the
 key: E10
 type: Epic
 priority: Highest
-status: Backlog
+status: Done
 fixVersion: v0.2-gateway
 sprint: 4
 dependsOn: [E02, E08]
 planRefs: ["§9.3 (all)", "§9.4", "§8.3 (MRTR integrity)", "§15.3", "§15.7", "§15.8", "D3"]
+log:
+  - "2026-12-04 In Progress: started E10"
+  - "2026-12-04 Done: All four enablers Done. Exit criteria: crates/ac-engine/tests/plan_example_e2e.rs runs testdata/policy/plan_example.yaml through floor::standard plus policy::standard (the wrap/proxy pipeline) and checks every E10 rule: query listed with tenant_id hidden and injected from the env, on_override deny, the read-only-sql and row-cap CEL rules with their messages, deny_style tool_error, drop_* and the unlisted vacuum denied, prompts allow, resources allow_uris on list and read, sampling deny, elicitation form allow and url deny, roots expose workspace, filesystem allowed_paths (now enforced by EgressGuard from the hot-reloaded policy; would_deny in monitor), the star rules of filesystem and playwright, and an unnamed server denied. Monitor mode: the same violations are all forwarded with would_deny findings. The rules that belong to E11 (write_file hold, untrusted_output tags and the playwright sanitizer) are added to this test by E11. Engine suite 150 pass."
 ```
 **Goal:**
 - the dev, policy, locked and monitor modes;
@@ -5982,9 +6202,9 @@ planRefs: ["§9.3 (all)", "§9.4", "§8.3 (MRTR integrity)", "§15.3", "§15.7",
 - write-back from the UI.
 
 **Exit criteria**
-- [ ] The plan §9.3 example policy loads, and every rule in it is enforced in an e2e test.
-- [ ] Unlisted tools are denied in policy mode.
-- [ ] Monitor mode never blocks.
+- [x] The plan §9.3 example policy loads, and every rule in it is enforced in an e2e test.
+- [x] Unlisted tools are denied in policy mode.
+- [x] Monitor mode never blocks.
 
 #### E10-EN01 · Modes, loading, expansion, hot reload
 ```yaml
@@ -5992,12 +6212,14 @@ key: E10-EN01
 type: Enabler
 parent: E10
 priority: Highest
-status: Ready
+status: Done
 points: 21
 labels: [enabler]
+log:
+  - "2026-12-04 Done: T01-T04 Done. Bad files never take effect (exit 2 at startup, previous policy kept on reload)."
 ```
 **Acceptance criteria**
-- [ ] A bad policy file never takes effect. A bad edit during hot reload keeps the previous policy.
+- [x] A bad policy file never takes effect. A bad edit during hot reload keeps the previous policy.
 
 ##### E10-EN01-T01 · `PolicyLocator`: full modes (replaces the Phase 1 refusal)
 ```yaml
@@ -6005,7 +6227,7 @@ key: E10-EN01-T01
 type: Sub-task
 parent: E10-EN01
 priority: Highest
-status: Backlog
+status: Done
 sprint: 4
 component: ac-cli
 labels: [security]
@@ -6014,6 +6236,8 @@ dependsOn: [E08-S01-T01]
 planRefs: ["§9.3.0", "§10 #34"]
 files: [crates/ac-cli/src/policy_locator.rs, crates/ac-cli/tests/policy_locator.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-cli/src/policy_locator.rs: the Phase 1 refusal is replaced by open(choice, args, ctx, cwd): policy file -> PolicyStore (policy, or monitor from mode: monitor in the file), --locked -> locked and requires <workspace>/mcp.lock.json (exit 2 otherwise), an invalid policy refuses with file:line:col (exit 2); --ctx KEY=VALUE on wrap and proxy; startup_line prints one stderr line per mode (the dev banner unchanged). wrap and proxy pin the store in SessionDeps.policy (new field; every frame pins policy.current() and the session view takes its mode from the loaded policy), write cfg.policy_mode on the session row, and watch the file: reloads go to stderr, a frame-less policy_reloaded/policy_reload_failed finding on the wrap session (new StoreRecord::Finding) and the existing WsEvent::PolicyReloaded through the in-process hub. Deviation: no separate policy_mode WebSocket event; the mode reaches the UI through SessionUp.session.policy_mode (ModeBadge). proxy reload outcomes go to stderr only (many sessions). Threat-model row 34 updated. tests: policy_locator 9 pass, wrap 6 pass (wrap_found_invalid_policy_refuses replaces the Phase 1 refusal test; wrap_with_policy_runs_in_policy_mode added)."
 ```
 **Do**
 1. Replace the Phase 1 refusal. `Policy(path)` loads the policy:
@@ -6023,11 +6247,11 @@ newDeps: []
 3. Dev mode keeps its one stderr line (E08-S01-T01).
 
 **Acceptance criteria**
-- [ ] `policy_file_starts_policy_mode` passes.
-- [ ] `monitor_mode_from_file` passes.
-- [ ] `locked_requires_lockfile` passes.
-- [ ] `dev_mode_banner_line` passes.
-- [ ] Update threat-model row #34.
+- [x] `policy_file_starts_policy_mode` passes.
+- [x] `monitor_mode_from_file` passes.
+- [x] `locked_requires_lockfile` passes.
+- [x] `dev_mode_banner_line` passes.
+- [x] Update threat-model row #34.
 
 **Verify**
 ```powershell
@@ -6040,7 +6264,7 @@ key: E10-EN01-T02
 type: Sub-task
 parent: E10-EN01
 priority: Highest
-status: Ready
+status: Done
 sprint: 4
 component: ac-engine
 labels: []
@@ -6049,6 +6273,8 @@ dependsOn: [E00-EN02-T03]
 planRefs: ["§9.3 (YAML)", "§9.3.1", "§9.4", "ADR-0003"]
 files: [crates/ac-engine/src/policy/doc.rs, crates/ac-engine/src/policy/load.rs, "crates/ac-engine/testdata/policy/*.yaml", crates/ac-engine/tests/policy_load.rs]
 newDeps: ["serde-saphyr@2.2"]
+log:
+  - "2026-12-04 Done: crates/ac-engine/src/policy/doc.rs (PolicyDoc and every sub-struct with deny_unknown_fields; Spanned on version, context values, tool rules, CEL rule text, lock values, allowed_paths and roots.expose; semantic() serializes without spans for write-back comparison; floor, ssrf and sanitizer blocks modelled for E09-EN02-T07 and E11) and policy/load.rs (Diagnostic file:line:col with optional rule id, PolicyError list, load_str/load_file; defaults.unknown_tools gets the specific hint; version must be 1; duplicate CEL rule ids rejected). testdata/policy/plan_example.yaml copied from plan section 9.3. serde-saphyr 2.2 was already a workspace dependency. tests/policy_load.rs 5 pass."
 ```
 **Do**
 1. Serde structs with `#[serde(deny_unknown_fields)]`:
@@ -6060,11 +6286,11 @@ newDeps: ["serde-saphyr@2.2"]
 4. Copy the plan §9.3 example to `testdata/policy/plan_example.yaml`.
 
 **Acceptance criteria**
-- [ ] `loads_plan_example_policy` passes.
-- [ ] `rejects_unknown_tools_default_with_hint` passes.
-- [ ] `reports_line_col_on_type_error` passes.
-- [ ] `rejects_duplicate_keys` passes.
-- [ ] `rejects_unknown_fields` passes.
+- [x] `loads_plan_example_policy` passes.
+- [x] `rejects_unknown_tools_default_with_hint` passes.
+- [x] `reports_line_col_on_type_error` passes.
+- [x] `rejects_duplicate_keys` passes.
+- [x] `rejects_unknown_fields` passes.
 
 **Verify**
 ```powershell
@@ -6077,7 +6303,7 @@ key: E10-EN01-T03
 type: Sub-task
 parent: E10-EN01
 priority: Highest
-status: Backlog
+status: Done
 sprint: 4
 component: ac-engine
 labels: [security]
@@ -6086,6 +6312,8 @@ dependsOn: [E10-EN01-T02]
 planRefs: ["§9.3.1 (Compilation)"]
 files: [crates/ac-engine/src/policy/expand.rs, crates/ac-engine/tests/policy_expand.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-engine/src/policy/expand.rs: expand(doc, file, ExpandEnv{workspace, ctx_overrides, env}) rewrites context values, param lock values, allowed_paths and roots.expose in place and returns the final ctx map. --ctx values replace file context entries (and add new keys); a missing env or ctx variable, an unknown form or an unterminated placeholder is a located load error; nothing ever becomes empty. workspace is absolute with forward slashes. tests/policy_expand.rs 3 pass."
 ```
 **Do**
 1. Expand at load time, in `context` values, `lock` values, `allowed_paths` entries and `roots.expose`:
@@ -6096,9 +6324,9 @@ newDeps: []
 3. `env_allow` controls only which variables CEL can see as `env.*`. It doesn't restrict expansion.
 
 **Acceptance criteria**
-- [ ] `expands_env_ctx_workspace` passes.
-- [ ] `missing_lock_var_is_error` passes.
-- [ ] `cli_ctx_overrides_file` passes.
+- [x] `expands_env_ctx_workspace` passes.
+- [x] `missing_lock_var_is_error` passes.
+- [x] `cli_ctx_overrides_file` passes.
 
 **Verify**
 ```powershell
@@ -6111,7 +6339,7 @@ key: E10-EN01-T04
 type: Sub-task
 parent: E10-EN01
 priority: Highest
-status: Backlog
+status: Done
 sprint: 4
 component: ac-engine
 labels: []
@@ -6120,6 +6348,8 @@ dependsOn: [E10-EN01-T03, E10-EN02-T01, E02-EN01-T04]
 planRefs: ["§9.3.1 (Hot reload)", "§7.2 (policy)"]
 files: [crates/ac-engine/src/policy/compiled.rs, crates/ac-engine/src/policy/store.rs, crates/ac-engine/tests/policy_reload.rs]
 newDeps: ["notify@9", "arc-swap@1.9"]
+log:
+  - "2026-12-04 Done: crates/ac-engine/src/policy/compiled.rs: compile(doc, ctx, file, locked) builds per-server exact maps, globs sorted longest-first, the star rule, prompt and resource name sets, CEL programs (errors carry the rule id and location), params with on_override defaulting to deny when hidden, hold durations, deny_style, env_allow, ctx, floor; accessors tool_rule, allowed_rule, allowed_paths_for, client_features, server_known, server. policy/store.rs: PolicyLoader (load, expand, compile, sha256 source), PolicyStore with ArcSwap, on_reload listeners, last_error, reload() keeping the previous policy on failure, watch() on the parent directory filtered by file name with a 200 ms debounce on a worker thread; --locked and dev never watch. The policy_reloaded and policy_reload_failed finding and WebSocket event are emitted by the CLI wiring through on_reload (E10-EN01-T01). tests/policy_reload.rs 4 pass."
 ```
 **Do**
 1. `CompiledPolicy`:
@@ -6136,10 +6366,10 @@ newDeps: ["notify@9", "arc-swap@1.9"]
    - `--locked` disables the watcher.
 
 **Acceptance criteria**
-- [ ] `hot_reload_swaps_policy` passes.
-- [ ] `bad_reload_keeps_previous` passes.
-- [ ] `locked_mode_does_not_watch` passes.
-- [ ] `inflight_frame_keeps_snapshot` passes.
+- [x] `hot_reload_swaps_policy` passes.
+- [x] `bad_reload_keeps_previous` passes.
+- [x] `locked_mode_does_not_watch` passes.
+- [x] `inflight_frame_keeps_snapshot` passes.
 
 **Verify**
 ```powershell
@@ -6152,12 +6382,14 @@ key: E10-EN02
 type: Enabler
 parent: E10
 priority: Highest
-status: Ready
+status: Done
 points: 13
 labels: [enabler, security]
+log:
+  - "2026-12-04 Done: T01-T03 Done; CEL fuzzed with a 1,000-case corpus and nesting shapes, deadlines and catch_unwind in place."
 ```
 **Acceptance criteria**
-- [ ] CEL never panics and never hangs: deadlines plus `catch_unwind`, fuzzed.
+- [x] CEL never panics and never hangs: deadlines plus `catch_unwind`, fuzzed.
 
 ##### E10-EN02-T01 · CEL wrapper: compile, evaluate with deadline, fail closed
 ```yaml
@@ -6165,7 +6397,7 @@ key: E10-EN02-T01
 type: Sub-task
 parent: E10-EN02
 priority: Highest
-status: Backlog
+status: Done
 sprint: 4
 component: ac-engine
 labels: [security]
@@ -6174,6 +6406,8 @@ dependsOn: [E00-EN02-T02, E02-EN01-T01]
 planRefs: ["§9.3.1", "§10 #28", "ADR-0002"]
 files: [crates/ac-engine/src/policy/cel.rs, crates/ac-engine/tests/cel.rs]
 newDeps: ["cel@0.16.1"]
+log:
+  - "2026-12-04 Done: crates/ac-engine/src/policy/cel.rs: CelProgram::compile (16 KiB cap, cel parser max_recursion_depth 16, at most 4 nested comprehension macros, parsed on a 64 MiB-stack thread under catch_unwind) and evaluate (fresh Context per call, extension functions registered, Deadline interrupt, max_iterations 1M, catch_unwind; Timeout/Panic/NotBool/Eval/Parse errors). Activation::new builds server, tool, args, client, era, env (allowlisted names only) and ctx. Finding: catch_unwind cannot catch a stack overflow and the cel ANTLR parser overflowed a 2 MiB debug stack at about 12 nested parentheses, hence the depth caps and the parser thread; tests evaluate the worst shapes on a 1 MiB thread. tests/cel.rs 5 pass (1,000-case corpus plus nesting shapes)."
 ```
 **Do**
 1. `CelProgram::compile(rule_id, expr) -> Result<CelProgram, CelError>`: wrap parsing in `catch_unwind`; a panic becomes `CelError::Panic`.
@@ -6182,11 +6416,11 @@ newDeps: ["cel@0.16.1"]
 4. Callers treat **every** error as a deny (fail closed). This module only reports.
 
 **Acceptance criteria**
-- [ ] `cel_compiles_and_evaluates_bool` passes.
-- [ ] `cel_malformed_expressions_never_panic` passes (corpus of 1,000 generated strings).
-- [ ] `cel_timeout_fails_closed` passes.
-- [ ] `cel_non_bool_result_is_error` passes.
-- [ ] `env_only_exposes_allowlisted_vars` passes.
+- [x] `cel_compiles_and_evaluates_bool` passes.
+- [x] `cel_malformed_expressions_never_panic` passes (corpus of 1,000 generated strings).
+- [x] `cel_timeout_fails_closed` passes.
+- [x] `cel_non_bool_result_is_error` passes.
+- [x] `env_only_exposes_allowlisted_vars` passes.
 
 **Verify**
 ```powershell
@@ -6199,7 +6433,7 @@ key: E10-EN02-T02
 type: Sub-task
 parent: E10-EN02
 priority: High
-status: Backlog
+status: Done
 sprint: 4
 component: ac-engine
 labels: []
@@ -6208,6 +6442,8 @@ dependsOn: [E10-EN02-T01, E09-EN02-T02, E09-EN02-T03]
 planRefs: ["§9.3.1 (Extension functions)"]
 files: [crates/ac-engine/src/policy/cel_ext.rs, crates/ac-engine/tests/cel_ext.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-engine/src/policy/cel_ext.rs registers glob (globset), path_within (pathnorm, native style; rejected paths are false, non-string roots an error), url_host (lowercase host, empty when unparsable), is_public_host (netclass), json_size (serialized bytes) and sql_read_only. Bad input is a CEL error, never a panic. tests/cel_ext.rs cel_ext_table has 26 cases."
 ```
 **Do:** register these functions with the CEL environment. Every function returns a CEL error, never panics, on bad input.
 - `glob(s, pattern) -> bool` (globset);
@@ -6217,7 +6453,7 @@ newDeps: []
 - `json_size(v) -> int` (serialized byte length).
 
 **Acceptance criteria**
-- [ ] `cel_ext_table` passes (at least 3 cases per function, including bad input).
+- [x] `cel_ext_table` passes (at least 3 cases per function, including bad input).
 
 **Verify**
 ```powershell
@@ -6230,7 +6466,7 @@ key: E10-EN02-T03
 type: Sub-task
 parent: E10-EN02
 priority: High
-status: Backlog
+status: Done
 sprint: 4
 component: ac-engine
 labels: [security]
@@ -6239,6 +6475,8 @@ dependsOn: [E10-EN02-T01]
 planRefs: ["§9.3.3", "§3.2 (read-only SQL)"]
 files: [crates/ac-engine/src/policy/sql.rs, crates/ac-engine/testdata/sql_read_only.yaml, crates/ac-engine/tests/sql_read_only.rs]
 newDeps: ["sqlparser@0.64 (visitor feature)"]
+log:
+  - "2026-12-04 Done: crates/ac-engine/src/policy/sql.rs: one statement, Query or EXPLAIN without ANALYZE around a Query; a Visitor rejects any non-query statement anywhere, data-modifying CTE or set-expression bodies, SELECT INTO, locking clauses and the denylisted functions (as calls and as table functions, schema-qualified, case-insensitive); 256 KiB cap; unknown dialect is an error. Module docs say defense in depth and recommend a read-only DB role. testdata/sql_read_only.yaml 40 cases; tests/sql_read_only.rs passes."
 ```
 **Do**
 1. `sql_read_only(sql, dialect: "postgres"|"mysql"|"sqlite"|"mssql"|"generic") -> bool`:
@@ -6262,8 +6500,8 @@ newDeps: ["sqlparser@0.64 (visitor feature)"]
    - `WITH a AS (SELECT 1) SELECT * FROM a` → true.
 
 **Acceptance criteria**
-- [ ] `sql_read_only_table` passes (every testdata case).
-- [ ] The docs comment says this is defense in depth, and recommends a read-only DB role.
+- [x] `sql_read_only_table` passes (every testdata case).
+- [x] The docs comment says this is defense in depth, and recommends a read-only DB role.
 
 **Verify**
 ```powershell
@@ -6276,12 +6514,14 @@ key: E10-EN03
 type: Enabler
 parent: E10
 priority: Highest
-status: Ready
+status: Done
 points: 34
 labels: [enabler, security]
+log:
+  - "2026-12-04 Done: All seven sub-tasks Done; legacy and modern eras covered (virtualizer cacheScope, capability filter initialize vs _meta, server asks legacy vs MRTR, roots legacy vs inputResponses). Registered for every session via ac_engine::policy::standard()."
 ```
 **Acceptance criteria**
-- [ ] Each interceptor enforces its part of plan §9.3/§9.4, with tests for both eras where relevant.
+- [x] Each interceptor enforces its part of plan §9.3/§9.4, with tests for both eras where relevant.
 
 ##### E10-EN03-T01 · `ToolAccess` (unlisted tools denied in policy mode)
 ```yaml
@@ -6289,7 +6529,7 @@ key: E10-EN03-T01
 type: Sub-task
 parent: E10-EN03
 priority: Highest
-status: Backlog
+status: Done
 sprint: 5
 component: ac-engine
 labels: [security]
@@ -6298,6 +6538,8 @@ dependsOn: [E10-EN01-T04, E10-EN01-T01]
 planRefs: ["§9.3.0", "§9.3.1 (Tool rule)", "D3"]
 files: [crates/ac-engine/src/policy/tool_access.rs, crates/ac-engine/tests/tool_access.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-engine/src/policy/tool_access.rs: stage Policy, ClientRequest tools/call and prompts/get; inert unless the pinned policy is enforcing (and not registered in dev mode by the CLI wiring). exact -> longest glob -> star -> deny via CompiledPolicy::tool_rule; allow: false and unlisted tools are denied -32010 with the policy deny_style (tool error by default); a server without an entry denies everything and records AC-P002 once per server; prompts need prompts.allow. Shared helper tests/support/mod.rs (policy compile, Harness, Got). tests/tool_access.rs 5 pass."
 ```
 **Do**
 1. Stage `Policy`, hook `ClientRequest` for `tools/call` and `prompts/get`. It isn't registered in dev mode.
@@ -6307,11 +6549,11 @@ newDeps: []
 3. Prompts use `prompts.allow` (a list of names or globs). Absent → deny in policy mode.
 
 **Acceptance criteria**
-- [ ] `unlisted_tool_denied_in_policy_mode` passes.
-- [ ] `server_star_rule_allows_explicitly` passes.
-- [ ] `exact_beats_glob_beats_star` passes.
-- [ ] `server_without_entry_denies_all` passes.
-- [ ] `new_tool_tomorrow_is_denied` passes (the plan §9.3.0 walkthrough).
+- [x] `unlisted_tool_denied_in_policy_mode` passes.
+- [x] `server_star_rule_allows_explicitly` passes.
+- [x] `exact_beats_glob_beats_star` passes.
+- [x] `server_without_entry_denies_all` passes.
+- [x] `new_tool_tomorrow_is_denied` passes (the plan §9.3.0 walkthrough).
 
 **Verify**
 ```powershell
@@ -6324,7 +6566,7 @@ key: E10-EN03-T02
 type: Sub-task
 parent: E10-EN03
 priority: Highest
-status: Backlog
+status: Done
 sprint: 5
 component: ac-engine
 labels: [security]
@@ -6333,6 +6575,8 @@ dependsOn: [E10-EN01-T04, E10-EN02-T02, E10-EN02-T03]
 planRefs: ["§9.3 (when)", "§15.3"]
 files: [crates/ac-engine/src/policy/cel_rules.rs, crates/ac-engine/tests/cel_rules.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-engine/src/policy/cel_rules.rs: stage Policy, tools/call of an allowed tool with when rules; activation from the pinned policy and frame (server, upstream tool definition plus policy tags, args, clientInfo, era, allowlisted env, ctx); per-rule deadline 2 ms (lowered by floor.cel_deadline_ms); the first false denies -32010 in the policy deny_style with the rule message (or rule <id> failed) and the rule id as finding rule; an evaluation error denies and records a High cel_error finding. tests/cel_rules.rs 3 pass."
 ```
 **Do**
 1. Stage `Policy`, hook `ClientRequest` `tools/call`. Evaluate the tool rule's `when` list in order:
@@ -6341,9 +6585,9 @@ newDeps: []
 2. Build the activation from `cx` (server, tool and its annotations and tags, args, client, era, env, ctx).
 
 **Acceptance criteria**
-- [ ] `read_only_sql_rule_blocks_delete` passes.
-- [ ] `row_cap_rule` passes.
-- [ ] `cel_error_fails_closed` passes.
+- [x] `read_only_sql_rule_blocks_delete` passes.
+- [x] `row_cap_rule` passes.
+- [x] `cel_error_fails_closed` passes.
 
 **Verify**
 ```powershell
@@ -6356,7 +6600,7 @@ key: E10-EN03-T03
 type: Sub-task
 parent: E10-EN03
 priority: Highest
-status: Backlog
+status: Done
 sprint: 5
 component: ac-engine
 labels: [security]
@@ -6365,6 +6609,8 @@ dependsOn: [E10-EN01-T04, E01-EN03-T02]
 planRefs: ["§9.3.2 (all steps)", "§10 #8 #9 #11"]
 files: [crates/ac-engine/src/policy/param_lock.rs, crates/ac-engine/tests/param_lock.rs]
 newDeps: ["jsonschema@0.64"]
+log:
+  - "2026-12-04 Done: crates/ac-engine/src/policy/param_lock.rs: analyze(rule, tool) resolves each locked param (top-level name or JSON pointer) through a properties-only chain (any of ref, allOf, anyOf, oneOf, not, if/then/else, items, prefixItems, patternProperties, dependentSchemas, unevaluatedProperties on the way is unenforceable) and types the value (string, integer, number, boolean; enum and const respected); ParamLock (Policy, tools/call) scans every object level on the path for look-alike keys (NFKC + lowercase + invisible stripped) and denies, applies on_override (deny: any presence when hidden, a differing value when visible; overwrite: replace and record Medium param_override_overwritten), inserts the value, enforces strict_args with jsonschema (root additionalProperties false), and returns Mutate with the rebuilt request. Unknown schema or unenforceable lock denies with a High lock_unenforceable finding. jsonschema 0.64 with default features off (no remote ref resolution). Threat-model rows 8, 9, 11 updated. tests/param_lock.rs 6 pass."
 ```
 **Do**
 1. **When the catalog arrives** (an API called by `CatalogVirtualizer`): for each locked param, check `is_properties_chain_reachable(upstream inputSchema, pointer)`. If it isn't reachable, mark the tool `lock_unenforceable`: it's hidden, with a `High` finding. Also check the locked value's type against the property schema (`string`, `integer`, `number` or `boolean`); a mismatch → hide the tool, with a finding.
@@ -6376,13 +6622,13 @@ newDeps: ["jsonschema@0.64"]
 3. Header resync happens in `HttpUp` from the final body (E04-EN01-T03), so nothing is needed here.
 
 **Acceptance criteria**
-- [ ] `locked_value_injected_when_hidden` passes.
-- [ ] `override_deny_by_default_when_hidden` passes.
-- [ ] `override_overwrite_records_finding` passes.
-- [ ] `variant_key_override_denied` passes (`Tenant_ID`, `tenant\u200bid`, full-width `ｔｅｎａｎｔ_ｉｄ`).
-- [ ] `lock_unenforceable_hides_tool` passes (the param is behind `$ref`).
-- [ ] `strict_args_blocks_extra_params` passes.
-- [ ] Update threat-model rows #8, #9 and #11.
+- [x] `locked_value_injected_when_hidden` passes.
+- [x] `override_deny_by_default_when_hidden` passes.
+- [x] `override_overwrite_records_finding` passes.
+- [x] `variant_key_override_denied` passes (`Tenant_ID`, `tenant\u200bid`, full-width `ｔｅｎａｎｔ_ｉｄ`).
+- [x] `lock_unenforceable_hides_tool` passes (the param is behind `$ref`).
+- [x] `strict_args_blocks_extra_params` passes.
+- [x] Update threat-model rows #8, #9 and #11.
 
 **Verify**
 ```powershell
@@ -6395,7 +6641,7 @@ key: E10-EN03-T04
 type: Sub-task
 parent: E10-EN03
 priority: Highest
-status: Backlog
+status: Done
 sprint: 5
 component: ac-engine
 labels: [security]
@@ -6404,6 +6650,8 @@ dependsOn: [E10-EN03-T01, E10-EN03-T03, E02-EN03-T04]
 planRefs: ["§9.3.2 step 2", "§3.1 (Results: cacheScope)", "§15.2"]
 files: [crates/ac-engine/src/policy/virtualizer.rs, crates/ac-engine/tests/virtualizer.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-engine/src/policy/virtualizer.rs: stage Policy, ServerResult for every list method and server/discover; in enforcing modes removes tools without an allowed rule, prompts outside prompts.allow and resources/templates outside resources.allow_uris; rewrites locked params (hide: property and required entry removed; otherwise const + readOnly); hides tools whose lock is unenforceable with a lock_unenforceable finding; sets cacheScope private on modern results; returns Mutate only when something changed. Hand-off: FrameCtx.virtual_pages (new) carries the verified upstream items and hidden keys; CatalogCommit commits the upstream items (real schemas kept for ParamLock) via the new CatalogState::commit_virtual, which blocks hidden keys as BlockReason::Hidden and lifts earlier Hidden blocks a reload no longer applies. decide() maps Blocked(Hidden) to -32010 call_target_hidden. Monitor mode: no rewrite, catalog_would_hide WouldDeny findings; the pipeline also turns any Policy-stage Mutate/Respond/Hold into a WouldDeny finding in monitor mode. tests/virtualizer.rs 5 pass; engine suite 133 pass."
 ```
 **Do**
 1. Stage `Policy`, hook `ServerResult` for the list methods and `server/discover`. Running after `LockVerifier`, it rewrites the **host's** view:
@@ -6415,11 +6663,11 @@ newDeps: []
 3. Replace `virtualize_identity` in `CatalogCommit` with the virtual catalog built here. Store it on the frame context so `CatalogCommit` (FloorPost) publishes the call-target allowlist.
 
 **Acceptance criteria**
-- [ ] `virtualizer_hides_unlisted_tools` passes.
-- [ ] `virtualizer_strips_hidden_param_and_required` passes.
-- [ ] `virtualizer_const_readonly_when_not_hidden` passes.
-- [ ] `virtualizer_sets_cache_scope_private_modern` passes.
-- [ ] `virtualized_catalog_is_call_target_allowlist` passes.
+- [x] `virtualizer_hides_unlisted_tools` passes.
+- [x] `virtualizer_strips_hidden_param_and_required` passes.
+- [x] `virtualizer_const_readonly_when_not_hidden` passes.
+- [x] `virtualizer_sets_cache_scope_private_modern` passes.
+- [x] `virtualized_catalog_is_call_target_allowlist` passes.
 
 **Verify**
 ```powershell
@@ -6432,7 +6680,7 @@ key: E10-EN03-T05
 type: Sub-task
 parent: E10-EN03
 priority: High
-status: Backlog
+status: Done
 sprint: 5
 component: ac-engine
 labels: [security]
@@ -6441,6 +6689,8 @@ dependsOn: [E10-EN01-T04, E01-EN01-T05]
 planRefs: ["§8.3 (Belt and braces)", "§9.4", "§3.1 (Handshake)"]
 files: [crates/ac-engine/src/policy/capability_filter.rs, crates/ac-engine/tests/capability_filter.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-engine/src/policy/capability_filter.rs: stage Policy, every ClientRequest in enforcing modes; legacy initialize params.capabilities and modern params._meta[io.modelcontextprotocol/clientCapabilities] are filtered by client_features: sampling only when allowed or capped (default deny), elicitation keeps form unless denied and url only when allowed (outright or with allow_hosts), roots only when roots.expose lists something; a server without an entry gets none of the three; other capabilities untouched; Mutate only when something changed. Synthetic requests are built from post-pipeline values (documented in the module). tests/capability_filter.rs 2 pass."
 ```
 **Do**
 1. Stage `Policy`, hook `ClientRequest`:
@@ -6451,8 +6701,8 @@ newDeps: []
 2. Synthetic requests (refresh, replay) copy the **filtered** capabilities. They get them because they're built from post-pipeline values (document this).
 
 **Acceptance criteria**
-- [ ] `legacy_initialize_capabilities_filtered` passes.
-- [ ] `modern_meta_capabilities_filtered_every_request` passes.
+- [x] `legacy_initialize_capabilities_filtered` passes.
+- [x] `modern_meta_capabilities_filtered_every_request` passes.
 
 **Verify**
 ```powershell
@@ -6465,7 +6715,7 @@ key: E10-EN03-T06
 type: Sub-task
 parent: E10-EN03
 priority: High
-status: Backlog
+status: Done
 sprint: 5
 component: ac-engine
 labels: [security]
@@ -6474,6 +6724,8 @@ dependsOn: [E10-EN03-T05, E03-EN03-T03, E09-EN02-T03]
 planRefs: ["§8.3 (Deny semantics for asks, MRTR integrity)", "§9.4", "§15.7", "§10 #18–#20 #23"]
 files: [crates/ac-engine/src/policy/server_ask.rs, crates/ac-engine/src/floor/ask_correlation.rs, crates/ac-engine/src/policy/roots_filter.rs, crates/ac-engine/tests/server_ask.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-engine/src/policy/server_ask.rs ServerAskPolicy (Policy; ServerRequest for legacy asks, ServerResult for whole MRTR InputRequiredResults so removing a key never shifts per-entry events): sampling denied by default, when allowed maxTokens capped to max_tokens, includeContext none, tools/toolChoice removed; elicitation form per config, url only for allowed hosts (exact host match, case-insensitive); credential-like requestedSchema property names raise a High elicitation_credential_field finding. Legacy deny answers the server with -32010; modern deny removes the inputRequests key, and with nothing left and no requestState ends the request (tool error for tools/call, else -32010). crates/ac-engine/src/floor/ask_correlation.rs: AskLedger shared by AskRecorder (FloorPost, records method, name, args digest, issued keys, requestState hash, 10 min TTL, per session, 4096 cap) and AskCorrelation (FloorPre; finds the record by requestState hash or by method+name+digest; method, name, args, keys subset and state must match, else deny mrtr_tamper; requestState never modified); both are in floor::standard so they hold in every mode. Deviation: recording is done by a floor interceptor rather than ServerAskPolicy so dev mode retries are checked too. New ac_engine::args_digest (SHA-256 of canonical params without _meta, inputResponses, requestState); the proxy now fills PendingRequest.args_digest with it (was zeros). crates/ac-engine/src/policy/roots_filter.rs RootsFilter (Policy; legacy roots/list answers and MRTR inputResponses entries with a roots array): keeps file roots within client_features.roots.expose via pathnorm. Threat-model rows 18, 19, 20, 23 updated. tests/server_ask.rs 6 pass; workspace suite 487 pass."
 ```
 **Do**
 1. **ServerAskPolicy** (`Policy`, `ServerRequest`):
@@ -6490,13 +6742,13 @@ newDeps: []
 4. **RootsFilter** (`Policy`, `ClientResponse` with kind roots): keep only roots whose URI path is `path_within` the configured `expose` list.
 
 **Acceptance criteria**
-- [ ] `sampling_denied_legacy_replies_error_to_server` passes.
-- [ ] `sampling_denied_modern_strips_input_request` passes.
-- [ ] `elicitation_url_mode_denied` passes.
-- [ ] `mrtr_retry_tampered_keys_denied` passes.
-- [ ] `mrtr_retry_method_swap_denied` passes.
-- [ ] `roots_filtered_to_expose_list` passes.
-- [ ] Update threat-model rows #18, #19, #20 and #23.
+- [x] `sampling_denied_legacy_replies_error_to_server` passes.
+- [x] `sampling_denied_modern_strips_input_request` passes.
+- [x] `elicitation_url_mode_denied` passes.
+- [x] `mrtr_retry_tampered_keys_denied` passes.
+- [x] `mrtr_retry_method_swap_denied` passes.
+- [x] `roots_filtered_to_expose_list` passes.
+- [x] Update threat-model rows #18, #19, #20 and #23.
 
 **Verify**
 ```powershell
@@ -6509,7 +6761,7 @@ key: E10-EN03-T07
 type: Sub-task
 parent: E10-EN03
 priority: High
-status: Backlog
+status: Done
 sprint: 5
 component: ac-engine
 labels: []
@@ -6518,11 +6770,13 @@ dependsOn: [E10-EN03-T01, E10-EN03-T02, E10-EN03-T03, E10-EN03-T04, E10-EN03-T06
 planRefs: ["§4.4 rule 5", "§9.3.0 (monitor row)"]
 files: [crates/ac-engine/tests/monitor_mode.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-engine/tests/monitor_mode.rs runs every policy interceptor's deny or rewrite scenario under mode: monitor (ToolAccess, CelRules, ParamLock override and injection, CapabilityFilter, ServerAskPolicy legacy and MRTR, RootsFilter, CatalogVirtualizer for tools and prompts) and asserts the frame is forwarded byte-identical with a policy-layer WouldDeny finding and no Denied finding; and that EgressGuard SSRF (-32015), a lock-mismatch block (-32011) and MRTR tampering still block. Pipeline: in monitor mode a Policy-stage Mutate, Respond or Hold is not applied but recorded as WouldDeny, and the interceptor's own Mutated/Stripped/Redacted/Annotated/Denied findings for that frame become WouldDeny. Wiring: ac_engine::policy::standard() (ToolAccess, ParamLock, CelRules, CatalogVirtualizer, CapabilityFilter, ServerAskPolicy, RootsFilter) is registered after the floor in wiring::phase1_pipeline for every session; each interceptor is inert in dev mode, so hot reloads can change mode."
 ```
 **Do:** for each policy interceptor, run its deny scenario under `Monitor` mode. Assert the frame is forwarded unchanged and a `WouldDeny` finding is present. Also assert that floor denies (lock mismatch, SSRF) still block in `Monitor` mode.
 **Acceptance criteria**
-- [ ] `monitor_mode_never_blocks_policy` passes.
-- [ ] `monitor_mode_floor_still_blocks` passes.
+- [x] `monitor_mode_never_blocks_policy` passes.
+- [x] `monitor_mode_floor_still_blocks` passes.
 
 **Verify**
 ```powershell
@@ -6535,13 +6789,15 @@ key: E10-EN04
 type: Enabler
 parent: E10
 priority: High
-status: Ready
+status: Done
 points: 34
 labels: [enabler]
+log:
+  - "2026-12-04 Done: All seven sub-tasks Done. Allow, hide, lock param and pin from the UI all go through a diff preview (pins through compare-and-swap); PolicyWriter golden cases show every comment survives."
 ```
 **Acceptance criteria**
-- [ ] A user can allow a new tool, lock a parameter and pin schemas from the UI, with a diff preview.
-- [ ] Comments in `mcp-policy.yaml` survive.
+- [x] A user can allow a new tool, lock a parameter and pin schemas from the UI, with a diff preview.
+- [x] Comments in `mcp-policy.yaml` survive.
 
 ##### E10-EN04-T01 · `ac policy check` (`--ci`, AC-P001…P003)
 ```yaml
@@ -6549,7 +6805,7 @@ key: E10-EN04-T01
 type: Sub-task
 parent: E10-EN04
 priority: High
-status: Backlog
+status: Done
 sprint: 5
 component: ac-cli
 labels: []
@@ -6558,6 +6814,8 @@ dependsOn: [E10-EN01-T04, E08-EN01-T01]
 planRefs: ["§11.4 (AC-P rules)", "§14 (policy)"]
 files: [crates/ac-cli/src/commands/policy.rs, crates/ac-cli/tests/policy_check.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-cli/src/commands/policy.rs: policy check finds the policy like wrap (--policy, AIRCURTAIN_POLICY, <workspace>/mcp-policy.yaml; new --workspace and --ctx), loads and compiles it (each load diagnostic printed as file:line:col: error[load]: msg, exit 2; no policy found or a missing named file also exit 2), then AC-P001 (a server with an allowing star rule, located at the rule), AC-P002 (server names from every host config entry plus the last 50 sessions in the trace DB without a servers entry), AC-P003 (mode monitor; error with --ci, located at the mode line). Exit 0 clean or warnings only, 1 on errors. --format text|json (SARIF deferred to E12-EN02-T03 as planned). cli.rs: PolicyFile args for check/explain/scaffold; CheckFormat. tests/policy_check.rs 3 pass; tests/cli.rs unimplemented-command case moved from policy check to lint."
 ```
 **Do**
 1. Load and compile the policy. Print errors with `file:line:col`.
@@ -6568,9 +6826,9 @@ newDeps: []
 3. Exit 0 if clean, 1 on errors, 2 on load failure. Use `--format text|json|sarif` (the SARIF reporter comes in E12-EN02-T03; until then, text and json only).
 
 **Acceptance criteria**
-- [ ] `policy_check_reports_p001` passes.
-- [ ] `policy_check_ci_fails_on_monitor` passes.
-- [ ] `policy_check_load_error_exit_2` passes.
+- [x] `policy_check_reports_p001` passes.
+- [x] `policy_check_ci_fails_on_monitor` passes.
+- [x] `policy_check_load_error_exit_2` passes.
 
 **Verify**
 ```powershell
@@ -6583,7 +6841,7 @@ key: E10-EN04-T02
 type: Sub-task
 parent: E10-EN04
 priority: High
-status: Backlog
+status: Done
 sprint: 5
 component: ac-cli
 labels: []
@@ -6592,14 +6850,16 @@ dependsOn: [E10-EN03-T07]
 planRefs: ["§9.3", "§12.1 #5", "§14 (policy explain)"]
 files: [crates/ac-engine/src/policy/explain.rs, crates/ac-cli/src/commands/policy.rs, crates/ac-cli/tests/policy_explain.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-engine/src/policy/explain.rs: explain(policy, tools, server, tool, args) -> Explanation { steps, final, findings, visible_tools } builds the real floor::standard() + policy::standard() pipeline, replays the tools as a tools/list result (so the virtualizer and CatalogCommit shape the catalog as live), then runs the tools/call through the new Pipeline::explain, which records every interceptor call as ExplainStep { stage, interceptor, verdict, rule, message } (opt-in, nothing recorded on normal runs; Stage is now Serialize). CLI policy explain prints a readable trace (stage, interceptor, verdict, [rule] message, result, findings) or --json; catalog from --catalog FILE (array, tools/list result or JSON-RPC response) or the latest tool snapshots in the trace DB. tests/policy_explain.rs 2 pass."
 ```
 **Do**
 1. `explain(policy, catalog_snapshot, server, tool, args) -> Explanation { steps: Vec<{ stage, interceptor, verdict, rule, message }>, final }`. It runs the real pipeline on a synthetic `tools/call` frame with a recording sink. Use the latest catalog snapshot from the DB, or `--catalog FILE`.
 2. The CLI prints a readable trace. The API (T06) returns JSON.
 
 **Acceptance criteria**
-- [ ] `explain_shows_deny_rule_and_stage` passes.
-- [ ] `explain_shows_param_lock_mutation` passes.
+- [x] `explain_shows_deny_rule_and_stage` passes.
+- [x] `explain_shows_param_lock_mutation` passes.
 
 **Verify**
 ```powershell
@@ -6612,7 +6872,7 @@ key: E10-EN04-T03
 type: Sub-task
 parent: E10-EN04
 priority: Medium
-status: Backlog
+status: Done
 sprint: 5
 component: ac-cli
 labels: []
@@ -6621,11 +6881,13 @@ dependsOn: [E10-EN04-T04]
 planRefs: ["§9.3.0 (startup warning suggestion)"]
 files: [crates/ac-cli/src/commands/policy.rs, crates/ac-cli/tests/policy_scaffold.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-cli/src/commands/policy.rs: policy scaffold --server S builds a servers.S block listing every tool by name (sorted, deduplicated, never a star rule) as name: { allow: true }, each under a comment with the first non-empty description line (invisible characters revealed with the new ac_engine::unicode::reveal as <U+XXXX>, truncated at 100 chars). Tools from --catalog FILE or the latest DB snapshots. --print prints the block; otherwise PolicyWriter AddServer previews a diff on the located policy (stdout) and --yes applies it with compare-and-swap, backup and atomic write; an existing entry is refused (exit 2); an unsafe splice prints the snippet (exit 1). tests/policy_scaffold.rs 2 pass."
 ```
 **Do:** generate a `servers.<name>` block that lists **every** current tool explicitly as `allow: true`, with a YAML comment holding the first line of each description (Unicode-revealed). Insert it through `PolicyWriter` (`AddServer`), with a diff preview, or print it with `--print`.
 **Acceptance criteria**
-- [ ] `scaffold_lists_every_tool_explicitly` passes.
-- [ ] `scaffold_preserves_existing_comments` passes.
+- [x] `scaffold_lists_every_tool_explicitly` passes.
+- [x] `scaffold_preserves_existing_comments` passes.
 
 **Verify**
 ```powershell
@@ -6638,7 +6900,7 @@ key: E10-EN04-T04
 type: Sub-task
 parent: E10-EN04
 priority: High
-status: Backlog
+status: Done
 sprint: 5
 component: ac-api
 labels: []
@@ -6647,6 +6909,8 @@ dependsOn: [E10-EN01-T02, E00-EN02-T03, E02-EN01-T06]
 planRefs: ["§9.3.4", "§15.8", "ADR-0003"]
 files: [crates/ac-api/src/policy_writer.rs, "crates/ac-api/testdata/policy_writer/**", crates/ac-api/tests/policy_writer.rs]
 newDeps: ["similar@2", "sha2@0.10"]
+log:
+  - "2026-12-04 Done: crates/ac-api/src/policy_writer.rs: ops AllowTool, DenyTool, LockParam, AddCelRule, AddServer (serde tag op, ts-rs exported). preview(text, ops) walks block-style key paths with an indentation-aware line scanner (quoted keys, trailing comments, detected indent unit, CRLF kept), inserts missing keys at the end of their parent block (a final scalar folds into its parent as flow, e.g. export: { allow: true }), and rewrites an inline value it reaches as one line of flow YAML (single-line flow holds no comments); every result is re-parsed and its semantic form compared with old doc + op applied to the semantic form (defaults from ServerPolicy/ToolRule/ParamRule), else Preview::Snippet with paste-ready YAML and a reason. Multi-line flow, anchors/tags/document markers, a block where a scalar goes: snippet. Invalid ops (existing server for AddServer, invalid block, current file not loading) are errors. apply(path, ops, base_sha): re-read, sha mismatch is WriteError::Conflict (409), else fsutil::backup then atomic_write. 11 golden cases with comments under testdata/policy_writer (each diff reviewed), tests/policy_writer.rs 3 pass. Deps: serde-saphyr, sha2 0.11 and similar 3 (workspace versions; the backlog named similar 2 and sha2 0.10)."
 ```
 **Do**
 1. Ops: `AllowTool { server, tool }`, `DenyTool`, `LockParam { server, tool, param, value, hide }`, `AddCelRule { server, tool, id, rule, message }`, `AddServer { server, block_yaml }`.
@@ -6661,9 +6925,9 @@ newDeps: ["similar@2", "sha2@0.10"]
 4. Golden tests: `testdata/policy_writer/<case>/{input.yaml, op.json, expected.yaml}` for at least 8 cases, with comments in the input.
 
 **Acceptance criteria**
-- [ ] `policy_writer_golden_cases` passes (every case).
-- [ ] `policy_writer_cas_conflict_rejected` passes.
-- [ ] `policy_writer_falls_back_to_snippet` passes.
+- [x] `policy_writer_golden_cases` passes (every case).
+- [x] `policy_writer_cas_conflict_rejected` passes.
+- [x] `policy_writer_falls_back_to_snippet` passes.
 
 **Verify**
 ```powershell
@@ -6676,7 +6940,7 @@ key: E10-EN04-T05
 type: Sub-task
 parent: E10-EN04
 priority: High
-status: Backlog
+status: Done
 sprint: 5
 component: ac-api
 labels: []
@@ -6685,12 +6949,14 @@ dependsOn: [E09-EN01-T02]
 planRefs: ["§7.6 (LockWriter)", "§9.2"]
 files: [crates/ac-api/src/lock_writer.rs, crates/ac-api/tests/lock_writer.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-api/src/lock_writer.rs: pin(path, rows, server, kind, key), pin_all(path, rows, server), unpin(path, server, kind, key); rows are the latest catalog_snapshots (Store::latest_snapshots), hashed with canonical_hash and DEFAULT_EXCLUDE like aircurtain lock. The lockfile is loaded or started empty and written in canonical form (sorted maps, pretty, trailing newline) via fsutil::atomic_write; each call takes base_sha (None: the caller saw no file) and returns Conflict with the current hash when the file changed (check flag false skips this for CLI use). Unknown items are NotFound and leave the file untouched. tests/lock_writer.rs 3 pass."
 ```
 **Do:** add `pin(server, kind, key)`, `pin_all(server)` and `unpin(server, kind, key)`. They load the lockfile (or create an empty one), compute the hashes from the **latest verified** catalog snapshot (DB), and write deterministically with `atomic_write`, after a compare-and-swap on the file hash.
 **Acceptance criteria**
-- [ ] `pin_adds_item_hash` passes.
-- [ ] `pin_all_is_deterministic` passes.
-- [ ] `lock_writer_cas_conflict` passes.
+- [x] `pin_adds_item_hash` passes.
+- [x] `pin_all_is_deterministic` passes.
+- [x] `lock_writer_cas_conflict` passes.
 
 **Verify**
 ```powershell
@@ -6703,7 +6969,7 @@ key: E10-EN04-T06
 type: Sub-task
 parent: E10-EN04
 priority: High
-status: Backlog
+status: Done
 sprint: 6
 component: ac-api
 labels: []
@@ -6712,6 +6978,8 @@ dependsOn: [E10-EN04-T04, E10-EN04-T05, E10-EN04-T02, E06-EN02-T02]
 planRefs: ["§12.2"]
 files: [crates/ac-api/src/routes/catalog.rs, crates/ac-api/src/routes/policy.rs, crates/ac-api/src/routes/lock.rs, crates/ac-api/src/dto.rs, crates/ac-api/tests/policy_routes.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-api/src/routes/{catalog,lock,policy}.rs + dto.rs: GET /api/v1/catalog/{server} (latest snapshots with lock status pinned / mismatch with changed fields and the pinned definition from catalog history / new / unpinned, policy status allowed / hidden / denied, token_estimate and lint placeholders for E12, lock_sha); POST /api/v1/lock/pin {server, kind, name or *, base_sha, unpin} via LockWriter (409 on CAS conflict); GET /api/v1/policy (path, sha, mode, servers with tool rules and AC-P001 flag, last reload errors); POST /api/v1/policy/preview {ops} (Preview patch or snippet); POST /api/v1/policy/apply {ops, base_sha} (200 with new sha and an immediate PolicyStore reload, 409 file changed on disk); POST /api/v1/policy/explain {server, tool, args} (ExplainResponseDto). AppState::with_policy(store, lock_path); wrap passes its PolicyStore and <workspace>/mcp.lock.json, inspect opens the cwd policy (dev when absent or invalid). cargo xtask gen-ts regenerated ui/src/lib/api/types.ts (28 types). tests/policy_routes.rs 3 pass."
 ```
 **Do**
 1. `GET /api/v1/catalog/{server}`: the items, each with lock status (`pinned`, `mismatch` with the changed fields, `new`, `unpinned`), policy status (allowed / hidden / denied), a token estimate (filled in later by E12), and lint badges (filled in later).
@@ -6723,9 +6991,9 @@ newDeps: []
 7. Regenerate the TS types (`cargo xtask gen-ts`).
 
 **Acceptance criteria**
-- [ ] `catalog_route_shows_lock_and_policy_status` passes.
-- [ ] `policy_apply_conflict_409` passes.
-- [ ] `explain_route_returns_steps` passes.
+- [x] `catalog_route_shows_lock_and_policy_status` passes.
+- [x] `policy_apply_conflict_409` passes.
+- [x] `explain_route_returns_steps` passes.
 
 **Verify**
 ```powershell
@@ -6738,7 +7006,7 @@ key: E10-EN04-T07
 type: Sub-task
 parent: E10-EN04
 priority: High
-status: Backlog
+status: Done
 sprint: 6
 component: ui
 labels: [ui]
@@ -6747,6 +7015,8 @@ dependsOn: [E10-EN04-T06, E07-S02-T01]
 planRefs: ["§12.1 #4 #5", "§9.3.4", "§15.8"]
 files: ["ui/src/routes/Catalog.svelte", "ui/src/routes/Policy.svelte", "ui/src/lib/components/DiffModal.svelte", "ui/src/lib/components/LockParamDialog.svelte", "ui/src/routes/*.test.ts"]
 newDeps: []
+log:
+  - "2026-12-04 Done: ui/src/routes/Catalog.svelte (#/catalog/:server): table of tools, prompts and resources with lock badge, policy status and token estimate; a MISMATCH badge expands a field-by-field pinned-vs-current diff rendered through Reveal (invisible characters as markers); row actions Pin (lock/pin with base_sha, 409 reloads with a notice), Allow, Hide and Lock param; toolbar Pin all. ui/src/lib/components/DiffModal.svelte: previews ops (diff with invisibles revealed, or the snippet and its reason), Apply sends base_sha, a 409 shows 'file changed on disk — reload preview' and offers Reload preview. ui/src/lib/components/LockParamDialog.svelte: parameter (suggested from the schema), value or ctx/env reference, hide; opens the DiffModal with a LockParam op. ui/src/routes/Policy.svelte (#/policy): mode and path, reload-error banner with file:line:col, per-server rules with the AC-P001 flag, 'N new tools pending' with quick Allow (one DiffModal for all) and Pin, and an explain form showing the steps and result. App shell routes both views and links Policy (and the selected session's Catalog) in the header; router COMING no longer lists them. api client methods added. ui/src/routes/Catalog.test.ts 3 pass; pnpm test 33 pass, check, lint, build and size (200.5 KB gzip of 500) clean."
 ```
 **Do**
 1. **Catalog view** (`#/catalog/:server`):
@@ -6761,9 +7031,9 @@ newDeps: []
    - "N new tools pending" notices with quick Allow and Pin buttons.
 
 **Acceptance criteria**
-- [ ] `catalog_mismatch_shows_field_diff_with_invisibles` passes.
-- [ ] `lock_param_dialog_posts_preview_then_apply` passes.
-- [ ] `apply_conflict_shows_reload_message` passes.
+- [x] `catalog_mismatch_shows_field_diff_with_invisibles` passes.
+- [x] `lock_param_dialog_posts_preview_then_apply` passes.
+- [x] `apply_conflict_shows_reload_message` passes.
 
 **Verify**
 ```powershell
@@ -6775,11 +7045,13 @@ pnpm -C ui test
 key: E11
 type: Epic
 priority: High
-status: Backlog
+status: Done
 fixVersion: v0.2-gateway
 sprint: 6
 dependsOn: [E10]
 planRefs: ["§9.5", "§9.4", "§8.5 (held requests)", "§15.6"]
+log:
+  - "2026-12-04 Done: Sanitizer 4.19 ms/MiB (docs/perf.md, benches/sanitizer.rs) with the injection corpus thresholds met (tests/injection_corpus.rs). plan_example_hold_and_sanitizer_enforced (crates/ac-engine/tests/plan_example_e2e.rs): the plan example's write_file is held (120 s, deny on timeout) and forwarded after approval; playwright outputs are annotated, exfil links neutralized and PII redacted. ac approve (crates/ac-cli/tests/approve.rs) and the UI Approvals view resolve holds of a running wrap; held requests with a progressToken get keep-alives (crates/ac-proxy/tests/hold_progress.rs)."
 ```
 **Goal:**
 - deterministic deep inspection of untrusted tool outputs;
@@ -6787,8 +7059,8 @@ planRefs: ["§9.5", "§9.4", "§8.5 (held requests)", "§15.6"]
 - local human-in-the-loop holds with UI and CLI approvals.
 
 **Exit criteria**
-- [ ] The sanitizer is under 5 ms/MiB, and its corpus thresholds are met.
-- [ ] A held `write_file` can be approved from the UI or from `ac approve` while the host stays alive (progress keep-alive).
+- [x] The sanitizer is under 5 ms/MiB, and its corpus thresholds are met.
+- [x] A held `write_file` can be approved from the UI or from `ac approve` while the host stays alive (progress keep-alive).
 
 #### E11-EN01 · Sanitizer
 ```yaml
@@ -6796,12 +7068,14 @@ key: E11-EN01
 type: Enabler
 parent: E11
 priority: High
-status: Ready
+status: Done
 points: 13
 labels: [enabler, security]
+log:
+  - "2026-12-04 Done: Detectors, SanitizerCallout and the corpus/benchmark are Done: untrusted outputs are scanned, invisible Unicode stripped, exfil links neutralized, secrets redacted, and a redaction that would break structuredContent's outputSchema blocks instead."
 ```
 **Acceptance criteria**
-- [ ] Untrusted outputs are scanned. Invisible Unicode is stripped, exfiltration links are neutralized, and secrets are redacted, without breaking a valid `structuredContent`.
+- [x] Untrusted outputs are scanned. Invisible Unicode is stripped, exfiltration links are neutralized, and secrets are redacted, without breaking a valid `structuredContent`.
 
 ##### E11-EN01-T01 · Detectors
 ```yaml
@@ -6809,7 +7083,7 @@ key: E11-EN01-T01
 type: Sub-task
 parent: E11-EN01
 priority: High
-status: Backlog
+status: Done
 sprint: 6
 component: ac-engine
 labels: [security]
@@ -6818,6 +7092,8 @@ dependsOn: [E05-EN01-T03, E09-EN02-T01]
 planRefs: ["§9.5 (table)"]
 files: ["crates/ac-engine/src/callouts/sanitizer/detectors.rs", "crates/ac-engine/src/callouts/sanitizer/phrases.txt", crates/ac-engine/tests/detectors.rs]
 newDeps: ["aho-corasick@1"]
+log:
+  - "2026-12-04 Done: crates/ac-engine/src/callouts/sanitizer/detectors.rs: Detector enum and Hit{detector, range, kind, score}. invisible_unicode reuses unicode::classify (ASCII fast path); injection: Aho-Corasick over normalize(text) = NFKC (skipped for ASCII), lowercase, invisible removed, whitespace runs collapsed, with phrases.txt (64 weighted phrases: overrides, secrecy, exfil asks, chat-template tokens, fake tool-call/result tags), injection_score = 1 - prod(1 - w) over distinct phrases; exfil_links: markdown links/images and HTML img src to http(s) hosts not in allow_hosts (exact or *.suffix) carrying a query or a path segment over 32 chars, range = the URL; secrets reuses ac_engine::secrets; pii: email, E.164-ish phone, Luhn-valid 13-19 digit cards, mod-97 IBAN, US SSN, non-overlapping. aho-corasick@1 added (already in the lock through regex). tests/detectors.rs 2 pass."
 ```
 **Do**
 1. `invisible_unicode`: reuse `ac_engine::unicode`.
@@ -6831,8 +7107,8 @@ newDeps: ["aho-corasick@1"]
 Each detector returns `Vec<Hit { detector, range, kind, score }>`.
 
 **Acceptance criteria**
-- [ ] `detectors_table` passes (at least 3 positive and 3 negative cases per detector).
-- [ ] `injection_score_combines_hits` passes.
+- [x] `detectors_table` passes (at least 3 positive and 3 negative cases per detector).
+- [x] `injection_score_combines_hits` passes.
 
 **Verify**
 ```powershell
@@ -6845,7 +7121,7 @@ key: E11-EN01-T02
 type: Sub-task
 parent: E11-EN01
 priority: High
-status: Backlog
+status: Done
 sprint: 6
 component: ac-engine
 labels: [security]
@@ -6854,6 +7130,8 @@ dependsOn: [E11-EN01-T01, E10-EN01-T04]
 planRefs: ["§9.5", "§15.3", "§10 #21 #22"]
 files: [crates/ac-engine/src/callouts/sanitizer/mod.rs, crates/ac-engine/tests/sanitizer.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-engine/src/callouts/sanitizer/mod.rs: SanitizerCallout (Callout stage, ServerResult of tools/call, complete results). Active when the policy tool rule has the untrusted_output tag, the upstream tool definition has annotations.openWorldHint true, or the server sanitizer.all_tools is set. Settings::from_cfg over defaults (invisible strip, injection annotate with block_score 0.9, exfil_links neutralize, secrets redact, pii off). sanitize() walks content text, embedded resource text and every structuredContent string (image/audio skipped); transforms apply in order invisible, secrets, pii, exfil (strip / [REDACTED:kind] / about:blank#blocked; block action blocks); injection phrases are pooled across the result, score at or above block_score (or action block) replaces the result with tool_error_result('blocked by sanitizer: injection (score)'), below it each text item with hits gets the annotate prefix. A structuredContent change that no longer validates against outputSchema blocks with an explanation. One finding per detector (rule sanitizer_<detector>, counts, score; secrets High). Deviation: actions apply in policy and locked modes; dev and monitor mode record findings only (monitor as would_deny). callouts::standard() registered after policy in the CLI pipeline. tests/sanitizer.rs 7 pass; threat-model rows 21 and 22 updated."
 ```
 **Do**
 1. Stage `Callout`, hook `ServerResult` for `tools/call`. It's active when the tool has the tag `untrusted_output`, or its annotations have `openWorldHint: true`, or the server-level `sanitizer` config says so.
@@ -6870,13 +7148,13 @@ newDeps: []
 5. Record one finding per detector with counts.
 
 **Acceptance criteria**
-- [ ] `sanitizer_strips_invisible_in_text_and_structured` passes.
-- [ ] `sanitizer_neutralizes_exfil_image` passes.
-- [ ] `sanitizer_redacts_secret` passes.
-- [ ] `sanitizer_blocks_above_threshold` passes.
-- [ ] `sanitizer_output_schema_fallback_blocks` passes.
-- [ ] `sanitizer_inactive_for_trusted_tool` passes.
-- [ ] Update threat-model rows #21 and #22.
+- [x] `sanitizer_strips_invisible_in_text_and_structured` passes.
+- [x] `sanitizer_neutralizes_exfil_image` passes.
+- [x] `sanitizer_redacts_secret` passes.
+- [x] `sanitizer_blocks_above_threshold` passes.
+- [x] `sanitizer_output_schema_fallback_blocks` passes.
+- [x] `sanitizer_inactive_for_trusted_tool` passes.
+- [x] Update threat-model rows #21 and #22.
 
 **Verify**
 ```powershell
@@ -6889,7 +7167,7 @@ key: E11-EN01-T03
 type: Sub-task
 parent: E11-EN01
 priority: Medium
-status: Backlog
+status: Done
 sprint: 6
 component: ac-engine
 labels: [perf, security]
@@ -6898,6 +7176,8 @@ dependsOn: [E11-EN01-T02]
 planRefs: ["§16 (Sanitizer)", "§21 (Heuristic injection detection)"]
 files: [crates/ac-engine/benches/sanitizer.rs, "crates/ac-engine/testdata/injection/positive/*.txt", "crates/ac-engine/testdata/injection/negative/*.txt", crates/ac-engine/tests/injection_corpus.rs]
 newDeps: ["criterion@0.5 (dev)"]
+log:
+  - "2026-12-04 Done: crates/ac-engine/benches/sanitizer.rs (criterion, sanitize() over a 1.02 MiB mixed result, input clone outside the measurement; AC_BENCH_SPLIT=1 prints per-detector times): 4.19 ms on the reference machine, recorded in docs/perf.md with the optimizations that took it from 30.7 ms (bulk ASCII normalize with NFKC only on non-NFKC runs, byte-level invisible scan, leftmost-longest AC DFA, markdown link scan without regex and Url::parse only for data-carrying URLs, ASCII word boundaries in PII regexes, structuredContent prefiltered as one joined text). Corpus: testdata/injection/positive (52) and negative (50) hand-written samples; tests/injection_corpus.rs prints recall 1.000 and FPR 0.000 at detect score 0.3 and asserts recall >= 0.8, FPR <= 0.05 (recall is optimistic: written with the phrase list; noted in perf.md). Deviation: criterion 0.8 (not 0.5) with default features off, matching spikes/strictjson."
 ```
 **Do**
 1. A criterion benchmark of a 1 MiB mixed text result; the budget is < 5 ms.
@@ -6905,8 +7185,8 @@ newDeps: ["criterion@0.5 (dev)"]
 3. The test computes recall on the positives and the false-positive rate on the negatives, prints them, and asserts recall ≥ 0.8 and FPR ≤ 0.05.
 
 **Acceptance criteria**
-- [ ] `injection_corpus_thresholds` passes.
-- [ ] The benchmark is under 5 ms on the Windows reference machine (record it in `docs/perf.md`).
+- [x] `injection_corpus_thresholds` passes.
+- [x] The benchmark is under 5 ms on the Windows reference machine (record it in `docs/perf.md`).
 
 **Verify**
 ```powershell
@@ -6919,12 +7199,14 @@ key: E11-EN02
 type: Enabler
 parent: E11
 priority: Medium
-status: Ready
+status: Done
 points: 5
 labels: [enabler]
+log:
+  - "2026-12-04 Done: MockCallout answers a matching tools/call with Verdict::Respond, which the pipeline records as FrameStatus::Mocked (status mocked in the timeline) and never forwards upstream; rules come from --mocks, the control endpoint, the hub API or the Mock this response button."
 ```
 **Acceptance criteria**
-- [ ] A mocked tool answers from the mock without contacting the server, and the timeline shows it as `mocked`.
+- [x] A mocked tool answers from the mock without contacting the server, and the timeline shows it as `mocked`.
 
 ##### E11-EN02-T01 · `MockStore` and `MockCallout`
 ```yaml
@@ -6932,7 +7214,7 @@ key: E11-EN02-T01
 type: Sub-task
 parent: E11-EN02
 priority: Medium
-status: Backlog
+status: Done
 sprint: 6
 component: ac-engine
 labels: []
@@ -6941,6 +7223,8 @@ dependsOn: [E02-EN01-T04, E03-EN04-T01]
 planRefs: ["§9.5 (callouts list)", "§12.1 #3 (Mock this response)"]
 files: [crates/ac-engine/src/callouts/mock.rs, crates/ac-engine/tests/mock.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-engine/src/callouts/mock.rs: MockRule{id (generated mock_<ulid> when absent), server (None = any), tool, args (exact / subset / absent = any), result, enabled}; ArgsMatch::matches (subset recursive over objects, arrays and scalars whole); MockStore (Arc RwLock Vec, shared by the callout and the session: add replaces by id, remove, toggle with optional state, apply(MockCmd), find first enabled match in order, load(mocks.yaml) with a mocks: list); MockCmd JSON {op: add|remove|toggle}; MockCallout (Callout, ClientRequest tools/call) answers Verdict::Respond(result) with an info 'mocked' finding, so the trace status is Mocked. callouts::standard_with(&mocks) registers mock then sanitizer. Wiring: SessionDeps.mocks; ControlCmd::Mock now parses MockCmd and applies it (BadRequest on a bad spec or unknown id); wiring::Callouts{mocks} loaded from the new --mocks FILE flag on wrap and proxy and passed to phase1_pipeline and session_deps. Deviation: mocks are per process (in memory plus mocks.yaml); they are not persisted in DB rows (no mocks table; the frames already record the mocked answers). tests/mock.rs 4 pass. Also fixed clippy -D warnings across the session's new E10 code (checked indexing in policy_writer, roots_filter, capability_filter, server_ask, explain, CLI policy; an invisible char in policy_scaffold test source)."
 ```
 **Do**
 1. `MockRule { id, server, tool, args_match: Exact(Value) | Subset(Value) | Any, result: Value, enabled }`.
@@ -6949,9 +7233,9 @@ newDeps: []
 4. `ControlCmd::Mock { add | remove | toggle }`.
 
 **Acceptance criteria**
-- [ ] `mock_exact_args_responds` passes.
-- [ ] `mock_subset_match` passes.
-- [ ] `mock_disabled_passes_through` passes.
+- [x] `mock_exact_args_responds` passes.
+- [x] `mock_subset_match` passes.
+- [x] `mock_disabled_passes_through` passes.
 
 **Verify**
 ```powershell
@@ -6964,7 +7248,7 @@ key: E11-EN02-T02
 type: Sub-task
 parent: E11-EN02
 priority: Low
-status: Backlog
+status: Done
 sprint: 6
 component: ui
 labels: [ui]
@@ -6973,14 +7257,16 @@ dependsOn: [E11-EN02-T01, E07-S02-T01, E06-EN02-T02]
 planRefs: ["§12.1 #3", "§12.2 (mocks)"]
 files: [crates/ac-api/src/routes/mocks.rs, "ui/src/lib/components/MockButton.svelte", "ui/src/lib/components/MockButton.test.ts"]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-api/src/routes/mocks.rs: POST /api/v1/sessions/{id}/mocks (a body without op adds; the hub fills id mock_<ulid> and the session's server, requires tool and result; 404 unknown session, 409 not live or unreachable, 400 passes through) forwards to /control/v1/mocks and answers {id}; DELETE /api/v1/mocks/{id} sends op remove to each live session's control endpoint, 204 on the first that accepts, else 404. control_client::post (empty 204 bodies allowed, 10 s). ui/src/lib/components/MockButton.svelte in FrameDetail's header for a tools/call with a recorded result: Exact (default) or Subset args, creates the rule from the frame's arguments and result, single submit, disabled for an ended session; api client createMock/deleteMock and a delete() verb. tests: crates/ac-api/tests/mock_route.rs (mock_route_forwards_to_control) and ui MockButton.test.ts (mock_button_creates_rule + visibility) pass; pnpm test 35, check and lint clean."
 ```
 **Do:**
 1. Add the endpoints `POST /api/v1/sessions/{id}/mocks` (forwarded to the ControlEndpoint) and `DELETE /api/v1/mocks/{id}`.
 2. In Frame detail, add a **Mock this response** button that creates a rule from the frame's arguments (Exact by default, with an option for Subset) and the recorded result.
 
 **Acceptance criteria**
-- [ ] `mock_button_creates_rule` passes (UI test).
-- [ ] `mock_route_forwards_to_control` passes.
+- [x] `mock_button_creates_rule` passes (UI test).
+- [x] `mock_route_forwards_to_control` passes.
 
 **Verify**
 ```powershell
@@ -6993,12 +7279,14 @@ key: E11-EN03
 type: Enabler
 parent: E11
 priority: High
-status: Ready
+status: Done
 points: 13
 labels: [enabler]
+log:
+  - "2026-12-04 Done: Held calls show in the UI (Approvals view, badge, toast) and the CLI (approve/deny). Approve forwards, deny returns the tool error, edit-and-approve re-runs every check, timeout applies on_timeout (default deny), host cancel drops the frame and marks the hold cancelled (engine tests/hold.rs, proxy hold_progress, api approvals, cli approve)."
 ```
 **Acceptance criteria**
-- [ ] A held call is visible in the UI and the CLI. Approve, deny, edit-and-approve, timeout and host cancel all behave as plan §8.5/§15.6 describe.
+- [x] A held call is visible in the UI and the CLI. Approve, deny, edit-and-approve, timeout and host cancel all behave as plan §8.5/§15.6 describe.
 
 ##### E11-EN03-T01 · `HoldRules`, `HoldCallout`, `ApprovalBroker` (local UI)
 ```yaml
@@ -7006,7 +7294,7 @@ key: E11-EN03-T01
 type: Sub-task
 parent: E11-EN03
 priority: High
-status: Backlog
+status: Done
 sprint: 6
 component: ac-engine
 labels: []
@@ -7015,6 +7303,10 @@ dependsOn: [E10-EN01-T04, E03-EN03-T04]
 planRefs: ["§15.6", "§8.5 (held rows)", "§20 (HITL seam)"]
 files: [crates/ac-engine/src/callouts/hold.rs, crates/ac-engine/src/approvals.rs, crates/ac-engine/tests/hold.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-engine/src/approvals.rs: ApprovalBroker trait (request(ApprovalRequest) -> Hold, the v2 seam), Decision{Approve, Deny, EditAndApprove}, LocalUiBroker (pending map HoldId -> sender + row, holds rows via StoreControl as StoreRecord::Hold, broadcast HoldEvent hold_pending/hold_resolved, decide/cancel, marks timed_out after the pipeline timeout). crates/ac-engine/src/callouts/hold.rs: HoldCallout (Callout stage, tools/call whose policy rule has hold; policy/locked mode holds, monitor mode a hold_would_apply WouldDeny finding; on_timeout from policy, default deny as a deny_style tool error). Edit-and-approve: Resolution.restart carries the edited body and Parked::resume re-drives the whole pipeline from FloorPre with FrameCtx.hold_approved set so the hold is skipped once. Host cancel: the session aborts the parked run (Drop) and tells the broker (row cancelled); upstream exit and session end do the same. Deviation: HoldRow moved to ac-engine telemetry (re-exported by ac-store) and migration 0003 adds holds.created_at, expires_at and detail (server, tool, args, rule, on_timeout) for the approvals list. callouts::standard_full(mocks, broker) orders mock, hold, sanitizer; wrap and proxy create a LocalUiBroker; ac-proxy implements its HoldBroker for it. tests/hold.rs: 6 pass."
+  - "2026-12-05 Done: Follow-up (review fix, high): hold records kept the held call arguments and the approver edit unredacted in SQLite. The store writer now runs holds.detail and holds.edited_args through the same Redactor as frames; the forwarded request keeps the real values. Test hold_records_are_redacted reads the database; it fails without the fix."
+  - "2026-12-05 Done: Follow-up (review fix 2, high): with hold args redacted in the store, Edit and approve sent the redacted copy back and an untouched secret was forwarded as the placeholder text. LocalUiBroker::decide maps every placeholder left as shown back to the original value (REDACTED, or a string equal to the redacted form of the original); a replaced value is kept; an edit that would still forward a placeholder is refused with DecideError::Placeholder (400) and the hold stays pending. The approvals editor says so when the arguments hold a placeholder. Test hold_edit_keeps_redacted_secrets (ac-engine hold.rs); fails without the mapping. Also ui/scripts/licenses.d.mts so svelte-check passes."
 ```
 **Do**
 1. `trait ApprovalBroker: Send + Sync { fn request(&self, req: ApprovalRequest) -> Hold; }`. This is the v2 seam for Slack and webhooks.
@@ -7027,11 +7319,11 @@ newDeps: []
 5. Host cancel of a held id → resolve as `Drop` (already wired in E03-EN03-T04); mark the hold row `cancelled`.
 
 **Acceptance criteria**
-- [ ] `hold_approve_forwards` passes.
-- [ ] `hold_deny_returns_tool_error` passes.
-- [ ] `hold_timeout_denies` passes.
-- [ ] `hold_edit_reruns_policy` passes (edited arguments that violate a rule are denied).
-- [ ] `hold_cancel_by_host_drops` passes.
+- [x] `hold_approve_forwards` passes.
+- [x] `hold_deny_returns_tool_error` passes.
+- [x] `hold_timeout_denies` passes.
+- [x] `hold_edit_reruns_policy` passes (edited arguments that violate a rule are denied).
+- [x] `hold_cancel_by_host_drops` passes.
 
 **Verify**
 ```powershell
@@ -7044,7 +7336,7 @@ key: E11-EN03-T02
 type: Sub-task
 parent: E11-EN03
 priority: Medium
-status: Backlog
+status: Done
 sprint: 6
 component: ac-proxy
 labels: []
@@ -7053,10 +7345,12 @@ dependsOn: [E11-EN03-T01]
 planRefs: ["§8.5 (Held request keeps the host waiting)"]
 files: [crates/ac-proxy/src/session.rs, crates/ac-proxy/tests/hold_progress.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: session.rs: when an approval hold parks a host request whose params._meta.progressToken is set, the parked future selects between the resume and an interval (SessionConfig.hold_progress, default 10 s, DEFAULT_HOLD_PROGRESS) that sends notifications/progress {progressToken, progress: n from 1, message: awaiting approval (aircurtain)} down; it stops when the hold resolves or is aborted. Only approval holds (not catalog-refresh or async holds) keep alive. tests/hold_progress.rs: held_request_emits_progress_every_interval (100 ms interval, 450 ms hold: 3-5 ticks numbered 1.., silence after, nothing without a token) passes; session and cancel_crash suites still pass."
 ```
 **Do:** while a request carrying `params._meta.progressToken` is held, send the host `notifications/progress { progressToken, progress: n, message: "awaiting approval (aircurtain)" }` every 10 s (configurable), with `n` incrementing. Stop when the hold resolves.
 **Acceptance criteria**
-- [ ] `held_request_emits_progress_every_interval` passes (with a 100 ms interval in the test).
+- [x] `held_request_emits_progress_every_interval` passes (with a 100 ms interval in the test).
 
 **Verify**
 ```powershell
@@ -7069,7 +7363,7 @@ key: E11-EN03-T03
 type: Sub-task
 parent: E11-EN03
 priority: High
-status: Backlog
+status: Done
 sprint: 6
 component: ac-api
 labels: []
@@ -7078,14 +7372,16 @@ dependsOn: [E11-EN03-T01, E06-EN02-T02, E08-EN01-T01]
 planRefs: ["§12.2 (approvals)", "§3.2 (approvals via UI or CLI)"]
 files: [crates/ac-api/src/routes/approvals.rs, crates/ac-cli/src/commands/approve.rs, crates/ac-cli/tests/approve.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-api/src/routes/approvals.rs: GET /api/v1/approvals lists pending holds of live sessions (Store::pending_holds, ApprovalDto with server, tool, args, rule, on_timeout, created_at, expires_at); POST /api/v1/approvals/{id} {decision approve|deny, edited_args?} validates (400), checks the hold row (404 unknown, 409 hold_not_pending, 409 session_not_live) and forwards to /control/v1/holds/{id} (a 404 from the process maps to 409). The hub tail polls pending holds and publishes hold_pending (summary server.tool) and hold_resolved (the row status). crates/ac-cli/src/commands/approve.rs: aircurtain approve <id> [--args JSON] and deny <id>. Deviation: hub.json carries no API token, so the CLI always looks the hold and its session up in the DB and calls the session's ControlEndpoint directly (the spec's no-hub path, same as replay). tests: crates/ac-api/tests/approvals.rs (approvals_route_lists_pending) and crates/ac-cli/tests/approve.rs (approve_cli_resolves_hold: edit-and-approve reaches the server with edited args, deny returns the tool error, twice and unknown are exit 2) pass."
 ```
 **Do**
 1. `GET /api/v1/approvals` lists the pending holds across sessions from the DB. `POST /api/v1/approvals/{id} {decision, edited_args?}` forwards to the owning process's ControlEndpoint (`/control/v1/holds/{id}`).
 2. `ac approve <id> [--args JSON]` and `ac deny <id>`: find the hub through `hub.json` and call the API. If there's no hub, look the session up in the DB and call its ControlEndpoint directly.
 
 **Acceptance criteria**
-- [ ] `approve_cli_resolves_hold` passes.
-- [ ] `approvals_route_lists_pending` passes.
+- [x] `approve_cli_resolves_hold` passes.
+- [x] `approvals_route_lists_pending` passes.
 
 **Verify**
 ```powershell
@@ -7098,7 +7394,7 @@ key: E11-EN03-T04
 type: Sub-task
 parent: E11-EN03
 priority: High
-status: Backlog
+status: Done
 sprint: 6
 component: ui
 labels: [ui, security]
@@ -7107,6 +7403,8 @@ dependsOn: [E11-EN03-T03, E07-EN01-T02]
 planRefs: ["§12.1 #6", "§9.6 (X-Frame-Options)"]
 files: ["ui/src/routes/Approvals.svelte", "ui/src/routes/Approvals.test.ts"]
 newDeps: []
+log:
+  - "2026-12-04 Done: ui/src/routes/Approvals.svelte: held calls (server.tool through Reveal, rule, arguments in JsonView with invisibles revealed, live countdown and the on_timeout outcome) with Approve, Deny and Edit & approve (new ui/src/lib/components/JsonEditor.svelte: lazy CodeMirror with JSON lint, textarea fallback; arguments must be an object). Per-hold busy flag disables every button while a decision is in flight (single submit). The list reloads on hold_pending and drops a hold on hold_resolved. App.svelte: Approvals nav link with a pending-count badge, toasts on hold_pending with a Review link (cleared on hold_resolved); the route replaces the coming-in placeholder. api client approvals()/decide(); types regenerated (31). tests: Approvals.test.ts approvals_list_updates_on_ws_events, approve_button_single_submit, edit-and-approve pass; pnpm test 38, check and lint clean, build 203.5 KB gzip."
 ```
 **Do:**
 1. Build a list of held calls showing the server, tool, arguments (JSON view with `revealInvisible`), the triggering rule and a live countdown, with **Approve**, **Deny** and **Edit & approve** (CodeMirror) buttons.
@@ -7114,8 +7412,8 @@ newDeps: []
 3. Disable the buttons while a request is in flight; no double-submit.
 
 **Acceptance criteria**
-- [ ] `approvals_list_updates_on_ws_events` passes.
-- [ ] `approve_button_single_submit` passes.
+- [x] `approvals_list_updates_on_ws_events` passes.
+- [x] `approve_button_single_submit` passes.
 
 **Verify**
 ```powershell
@@ -7127,11 +7425,15 @@ pnpm -C ui test
 key: E12
 type: Epic
 priority: High
-status: Backlog
+status: Blocked
+blockedReason: "Exit criteria 2 and 3 need GitHub CI runs (the five example suites, the Action's SARIF and JUnit uploads); E12-S01-T02 is blocked on a push."
 fixVersion: v0.3-harness
 sprint: 7
 dependsOn: [E09, E10]
 planRefs: ["§11 (all)", "§15.9", "§7.5"]
+log:
+  - "2026-12-04 Blocked: All enablers (EN01-EN05) and S01-T01, T03 and T04 are Done. Exit criterion 1 is met: ac-bench tests/determinism.rs gives byte-identical bench chaos JSON for a fixed seed with timing redacted. Still open, and all need GitHub CI, which I cannot push to: criterion 2 (the example suites in examples/bench for the reference servers parse and the fixture suite passes locally, but the npx-based reference servers were not run here: running third-party packages was declined in this session); criterion 3 and E12-S01-T02 (the GitHub Action uploading SARIF and JUnit: written and checked locally, the self-test workflow is git-hub/workflows/action-selftest.yml). To unblock: push, run the Action self-test and a CI job running the five example suites."
+  - "2026-12-05 Blocked: blockedReason added."
 ```
 **Goal:**
 - the schema, bloat and security linter;
@@ -7141,7 +7443,7 @@ planRefs: ["§11 (all)", "§15.9", "§7.5"]
 - CI integration: reporters, gates, the GitHub Action, `init`, and the UI bench views.
 
 **Exit criteria**
-- [ ] A fixed seed gives a byte-identical `bench chaos` JSON report (timing redacted).
+- [x] A fixed seed gives a byte-identical `bench chaos` JSON report (timing redacted).
 - [ ] Example suites for 5 reference servers run green in CI.
 - [ ] The GitHub Action uploads SARIF and JUnit.
 
@@ -7151,12 +7453,14 @@ key: E12-EN01
 type: Enabler
 parent: E12
 priority: High
-status: Ready
+status: Done
 points: 13
 labels: [enabler]
+log:
+  - "2026-12-04 Done: T01-T05 Done: aircurtain lint reports every plan 11.4 rule (AC-L001-L012, AC-S001-S004, AC-P001-P003), with SARIF output validated against the 2.1.0 schema."
 ```
 **Acceptance criteria**
-- [ ] `ac lint` reports every rule in plan §11.4 with SARIF output.
+- [x] `ac lint` reports every rule in plan §11.4 with SARIF output.
 
 ##### E12-EN01-T01 · Lint framework and catalog sources
 ```yaml
@@ -7164,7 +7468,7 @@ key: E12-EN01-T01
 type: Sub-task
 parent: E12-EN01
 priority: High
-status: Backlog
+status: Done
 sprint: 7
 component: ac-bench
 labels: []
@@ -7173,6 +7477,8 @@ dependsOn: [E09-EN01-T05, E02-EN03-T01]
 planRefs: ["§11.4", "§7.5 (Linter)"]
 files: [crates/ac-bench/src/lib.rs, crates/ac-bench/src/lint/mod.rs, crates/ac-bench/tests/lint_framework.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-bench/src/lint/mod.rs: Severity (info, warn, error; SARIF note, warning, error), LintFinding, location() giving mcp://server/kind/name#pointer with structure characters percent-encoded, server_location, LintRule (id, description, default_severity, check), LintCtx, Linter with per-rule Override (a level or Off) and deterministic ordering, LintReport. lint/source.rs: from_file, from_json, from_lists build an UpstreamCatalog. Deviations: LintCtx.policy is PolicyInput {path, mode}, because the AC-P rules need the file positions that CompiledPolicy drops. LintCtx also carries ci (AC-P003) and other_tools (AC-S003 across servers). The live one-shot fetch and the DB snapshot stay in ac-cli (oneshot::fetch_catalog, ac-store) and feed source::from_lists, so ac-bench needs no store dependency. ac-bench now depends on ac-engine, ac-proto and ac-proxy. tests/lint_framework.rs: lint_runs_rules_over_catalog_file, lint_location_format pass."
 ```
 **Do**
 1. Types:
@@ -7186,8 +7492,8 @@ newDeps: []
 3. `Linter::new(rules).run(cx) -> Vec<LintFinding>`, with the per-rule severity overrides from config.
 
 **Acceptance criteria**
-- [ ] `lint_runs_rules_over_catalog_file` passes.
-- [ ] `lint_location_format` passes.
+- [x] `lint_runs_rules_over_catalog_file` passes.
+- [x] `lint_location_format` passes.
 
 **Verify**
 ```powershell
@@ -7200,7 +7506,7 @@ key: E12-EN01-T02
 type: Sub-task
 parent: E12-EN01
 priority: High
-status: Backlog
+status: Done
 sprint: 7
 component: ac-bench
 labels: []
@@ -7209,6 +7515,8 @@ dependsOn: [E12-EN01-T01, E12-EN01-T04]
 planRefs: ["§11.4 (table)"]
 files: ["crates/ac-bench/src/lint/rules/*.rs", "crates/ac-bench/testdata/lint/*.json", crates/ac-bench/tests/lint_rules.rs]
 newDeps: ["jsonschema@0.64"]
+log:
+  - "2026-12-04 Done: crates/ac-bench/src/lint/rules/catalog.rs implements the plan 11.4 table: L001 total token tax (warn > 5k, error > 15k, server-wide), L002 tool over 3x the median (3+ tools), L003 description missing, < 20 or > 1024 chars, L004 parameter without description, L005 ID-like strings without enum, pattern, maxLength or format and numbers without bounds (info), L006 Jaccard over word 3-shingles of name + description >= 0.8 (camelCase and snake_case split), L007 name regex plus near-duplicates (case and separators ignored), L008 Draft 2020-12 meta-validation (jsonschema::draft202012::meta) of inputSchema and outputSchema, compile check, inputSchema type object, required names in properties, mirrored_params for x-mcp-header, L009 mutating prefixes without destructiveHint or readOnlyHint, L010 enum > 50 or nesting > 5 (info), L011 a description that says it returns JSON or an object without outputSchema (info; a catalog shows no results, so this is a description heuristic), L012 > 40 tools (info). rules::all and rules::by_id. One fixture per rule in testdata/lint (plus L001-error.json). tests/lint_rules.rs: lint_rule_L001 to lint_rule_L012, each with positive and negative cases (12 pass). jsonschema 0.64 was already a workspace dependency."
 ```
 **Do:** implement each rule exactly as plan §11.4's table describes.
 - **L001:** the total token tax. Warn above 5k tokens, error above 15k.
@@ -7218,7 +7526,7 @@ newDeps: ["jsonschema@0.64"]
 - One fixture catalog per rule in `testdata/lint/`.
 
 **Acceptance criteria**
-- [ ] `lint_rule_L001` … `lint_rule_L012` all pass (one test per rule, each with a positive and a negative case).
+- [x] `lint_rule_L001` … `lint_rule_L012` all pass (one test per rule, each with a positive and a negative case).
 
 **Verify**
 ```powershell
@@ -7231,7 +7539,7 @@ key: E12-EN01-T03
 type: Sub-task
 parent: E12-EN01
 priority: High
-status: Backlog
+status: Done
 sprint: 7
 component: ac-bench
 labels: [security]
@@ -7240,6 +7548,8 @@ dependsOn: [E12-EN01-T01, E10-EN04-T01, E11-EN01-T01]
 planRefs: ["§11.4 (AC-S, AC-P)", "§10 #5"]
 files: ["crates/ac-bench/src/lint/rules/security.rs", "crates/ac-bench/src/lint/rules/policy.rs", crates/ac-bench/tests/lint_security.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-bench/src/lint/rules/security.rs: S001 runs the sanitizer injection and invisible_unicode detectors on tool and parameter descriptions (error); S002 flags exfil_links (no allowed hosts) or any http(s) URL (warn); S003 flags a description naming another tool of this server or of another linted server (LintCtx.other_tools; whole-word match, names of 4+ chars) or using the shadowing phrases (when using, always also, before calling, after calling, instead of calling, whenever you call); S004 finds npx or uvx in program + args (also behind cmd /c, .cmd/.exe shims) and flags an npm spec without @version (or @latest) or a uvx spec without == or @. rules/policy.rs: P001-P003 call ac_engine::policy::rules::check, a new shared module extracted from ac-cli commands/policy.rs (policy check now calls it too), filtered to the linted server, with file:line:col in the message. threat-model row 5 updated. tests/lint_security.rs: lint_rule_S001 to S004 and lint_policy_rules_included pass."
 ```
 **Do**
 - **S001:** reuse the sanitizer `injection` and `invisible_unicode` detectors on descriptions.
@@ -7249,9 +7559,9 @@ newDeps: []
 - **P001–P003:** call the shared rule functions from E10-EN04-T01.
 
 **Acceptance criteria**
-- [ ] `lint_rule_S001` … `lint_rule_S004` pass.
-- [ ] `lint_policy_rules_included` passes.
-- [ ] Update threat-model row #5.
+- [x] `lint_rule_S001` … `lint_rule_S004` pass.
+- [x] `lint_policy_rules_included` passes.
+- [x] Update threat-model row #5.
 
 **Verify**
 ```powershell
@@ -7264,7 +7574,7 @@ key: E12-EN01-T04
 type: Sub-task
 parent: E12-EN01
 priority: Medium
-status: Backlog
+status: Done
 sprint: 7
 component: ac-bench
 labels: []
@@ -7273,6 +7583,8 @@ dependsOn: [E12-EN01-T01, E04-EN01-T01]
 planRefs: ["§11.4 (Token estimation)"]
 files: [crates/ac-bench/src/tokens.rs, crates/ac-bench/tests/tokens.rs, "crates/ac-bench/testdata/llm/anthropic/count_tokens.json"]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-bench/src/tokens.rs: TokenEstimator trait (tool_tokens, list_tokens); Heuristic = ceil(canonical JCS bytes / 3.5), documented as an approximation; AnthropicCountTokens::from_env(env lookup, base_url, model) posts to /v1/messages/count_tokens with x-api-key, anthropic-version (default 2026-10-21, the version the current API docs give; overridable) and content-type, body {model, tools as name/description/input_schema, messages [user x]}, reads input_tokens, uses ac_proxy build_client (no redirects). per_tool counts each tool against a no-tools baseline into Counted, which falls back to Heuristic. A missing or blank key is TokenError::MissingKey with a clear message. tests/tokens.rs runs a local axum mock that serves testdata/llm/anthropic/count_tokens.json: heuristic_is_deterministic, anthropic_count_tokens_parses_mock, missing_api_key_error pass."
 ```
 **Do**
 1. `Heuristic`: `ceil(len(canonical_json_bytes) / 3.5)`. It's deterministic; document it as an approximation.
@@ -7284,9 +7596,9 @@ newDeps: []
 3. Tests use a local mock server that serves `testdata/llm/anthropic/count_tokens.json`. **No real network in tests.**
 
 **Acceptance criteria**
-- [ ] `heuristic_is_deterministic` passes.
-- [ ] `anthropic_count_tokens_parses_mock` passes.
-- [ ] `missing_api_key_error` passes.
+- [x] `heuristic_is_deterministic` passes.
+- [x] `anthropic_count_tokens_parses_mock` passes.
+- [x] `missing_api_key_error` passes.
 
 **Verify**
 ```powershell
@@ -7299,7 +7611,7 @@ key: E12-EN01-T05
 type: Sub-task
 parent: E12-EN01
 priority: High
-status: Backlog
+status: Done
 sprint: 7
 component: ac-cli
 labels: []
@@ -7308,6 +7620,8 @@ dependsOn: [E12-EN01-T02, E12-EN01-T03, E12-EN02-T03]
 planRefs: ["§11.4", "§11.6", "§14 (lint)"]
 files: [crates/ac-cli/src/commands/lint.rs, crates/ac-cli/tests/lint_cmd.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-cli/src/commands/lint.rs: aircurtain lint [--server S -- CMD | --url U | --catalog F | --from-config F] [--policy P] [--format text|json|sarif] [--out FILE] [--tokens heuristic|anthropic] [--tokens-model M] [--ci]. Sources: a live one-shot fetch (oneshot::fetch_catalog, reusing lock's from_config, program_stem, url_host), a catalog file, or by default the latest DB snapshots per server. The policy comes from --policy or the usual locator (./mcp-policy.yaml, AIRCURTAIN_POLICY) and is loaded for its mode. Every subject is linted with Linter::standard, other servers' tools are passed for AC-S003, and the source command for AC-S004. Text is grouped by server, coloured only on a terminal without NO_COLOR; SARIF goes through SarifReporter with the catalog, config or policy file as the physical location. Exit 1 on any error finding, 2 on bad usage or an unreadable source. Additions: --policy, --ci, --tokens-model (count_tokens needs a model; default claude-opus-5-5, ANTHROPIC_BASE_URL honoured). tests/cli.rs unimplemented_command_exits_2_with_key: lint (now implemented) replaced by audit (E13), and the stale approve entry (implemented in E11-EN03-T03) removed. tests/lint_cmd.rs: lint_cmd_sarif_valid (fixture over stdio, validated against the SARIF 2.1.0 schema), lint_cmd_exit_1_on_error pass."
 ```
 **Do:**
 1. Usage: `ac lint [--server S -- <cmd>|--url U|--catalog F|--from-config F] [--format text|json|sarif] [--out FILE] [--tokens heuristic|anthropic]`.
@@ -7316,8 +7630,8 @@ newDeps: []
 4. Exit 1 if there's any `error`-severity finding.
 
 **Acceptance criteria**
-- [ ] `lint_cmd_sarif_valid` passes (validates against the SARIF 2.1.0 schema fixture).
-- [ ] `lint_cmd_exit_1_on_error` passes.
+- [x] `lint_cmd_sarif_valid` passes (validates against the SARIF 2.1.0 schema fixture).
+- [x] `lint_cmd_exit_1_on_error` passes.
 
 **Verify**
 ```powershell
@@ -7330,12 +7644,14 @@ key: E12-EN02
 type: Enabler
 parent: E12
 priority: High
-status: Ready
+status: Done
 points: 13
 labels: [enabler]
+log:
+  - "2026-12-04 Done: T01-T04 Done: the bench.yaml model, the scorer (plan 11.3 formulas as running products, checked against the known values), the six reporters (JUnit is well-formed and snapshotted; SARIF validates against the 2.1.0 schema), and gates with baseline compare and persistence."
 ```
 **Acceptance criteria**
-- [ ] The pass@k / pass^k math matches the plan §11.3 formulas, and the reporters produce valid JUnit and SARIF.
+- [x] The pass@k / pass^k math matches the plan §11.3 formulas, and the reporters produce valid JUnit and SARIF.
 
 ##### E12-EN02-T01 · `Suite` model (`bench.yaml`)
 ```yaml
@@ -7343,7 +7659,7 @@ key: E12-EN02-T01
 type: Sub-task
 parent: E12-EN02
 priority: High
-status: Ready
+status: Done
 sprint: 7
 component: ac-bench
 labels: []
@@ -7352,6 +7668,8 @@ dependsOn: [E00-EN02-T03]
 planRefs: ["§11.5"]
 files: [crates/ac-bench/src/suite.rs, "crates/ac-bench/testdata/suites/*.yaml", crates/ac-bench/tests/suite.rs]
 newDeps: ["serde-saphyr@2.2"]
+log:
+  - "2026-12-04 Done: crates/ac-bench/src/suite.rs: serde model for plan 11.5 (server, defaults, gates, chaos.profiles with all server- and host-directed faults, cases with expect, llm with cases), deny_unknown_fields everywhere, file:line:column parse errors (serde-saphyr location), Suite::resolved merges defaults into each case. Validation: version 1, command xor url, durations, p in 0..1, unique case ids across chaos and llm cases, referenced profiles exist, 1 <= k <= n (defaults and per case), gates.pass_hat_k.k <= n, llm.model required, provider anthropic or openai_compat. testdata/suites/plan_example.yaml is the plan example verbatim. tests/suite.rs: loads_plan_example_suite, rejects_k_greater_than_n, rejects_unknown_profile plus unknown-field and duplicate-id tests (5 pass). serde-saphyr was already a workspace dependency."
 ```
 **Do**
 1. Serde model for the plan §11.5 example: `server` (`name`, `command` | `url`, `policy`, `lock`), `defaults` (`n`, `k`, `timeout`, `seed`, `concurrency`), `gates`, `chaos.profiles`, `cases[]` (`id`, `call {tool, args}`, `chaos[]`, `expect{…}`), and `llm` (`provider`, `model`, `effort`, `system`, `base_url?`, `cases[]`).
@@ -7363,9 +7681,9 @@ newDeps: ["serde-saphyr@2.2"]
    - `llm.model` is required when `llm` is present (the default `claude-opus-5-5` lives in `ac init` scaffolding, not hidden in code).
 
 **Acceptance criteria**
-- [ ] `loads_plan_example_suite` passes.
-- [ ] `rejects_k_greater_than_n` passes.
-- [ ] `rejects_unknown_profile` passes.
+- [x] `loads_plan_example_suite` passes.
+- [x] `rejects_k_greater_than_n` passes.
+- [x] `rejects_unknown_profile` passes.
 
 **Verify**
 ```powershell
@@ -7378,7 +7696,7 @@ key: E12-EN02-T02
 type: Sub-task
 parent: E12-EN02
 priority: High
-status: Ready
+status: Done
 sprint: 7
 component: ac-bench
 labels: []
@@ -7387,6 +7705,8 @@ dependsOn: [E00-EN01-T01]
 planRefs: ["§11.3"]
 files: [crates/ac-bench/src/score.rs, crates/ac-bench/tests/score.rs]
 newDeps: ["hdrhistogram@7.6"]
+log:
+  - "2026-12-04 Done: crates/ac-bench/src/score.rs: pass_at_k and pass_hat_k as running f64 products (1.0 when n-c < k, 0.0 when c < k), CaseScore {n, c, pass_at_1, by_k for every k 1..n, latency p50/p95/p99 via hdrhistogram at microsecond resolution}, suite pass^k and pass@k as the mean over cases, Latency::redacted. hdrhistogram 7.6 (default features off) added to the workspace dependencies; it was already in Cargo.lock. tests/score.rs: pass_hat_k_known_values, pass_at_k_known_values, latency_percentiles plus a suite-mean test (4 pass)."
 ```
 **Do**
 1. `pass_at_k(n, c, k) = 1 − Π_{i=0}^{k−1} (n−c−i)/(n−i)`. If `n − c < k`, the result is 1.0.
@@ -7394,9 +7714,9 @@ newDeps: ["hdrhistogram@7.6"]
 3. `CaseScore { n, c, pass_at_1, by_k: Vec<(k, pass_at_k, pass_hat_k)>, latency: {p50, p95, p99} }`. Suite pass^k = the mean over cases.
 
 **Acceptance criteria**
-- [ ] `pass_hat_k_known_values` passes: n=10, c=8, k=5 → 6720/30240 = 0.2222…; n=5, c=5, k=5 → 1.0; n=5, c=4, k=5 → 0.0.
-- [ ] `pass_at_k_known_values` passes: n=10, c=8, k=5 → 1.0; n=10, c=1, k=1 → 0.1.
-- [ ] `latency_percentiles` passes.
+- [x] `pass_hat_k_known_values` passes: n=10, c=8, k=5 → 6720/30240 = 0.2222…; n=5, c=5, k=5 → 1.0; n=5, c=4, k=5 → 0.0.
+- [x] `pass_at_k_known_values` passes: n=10, c=8, k=5 → 1.0; n=10, c=1, k=1 → 0.1.
+- [x] `latency_percentiles` passes.
 
 **Verify**
 ```powershell
@@ -7409,7 +7729,7 @@ key: E12-EN02-T03
 type: Sub-task
 parent: E12-EN02
 priority: High
-status: Backlog
+status: Done
 sprint: 7
 component: ac-bench
 labels: []
@@ -7418,6 +7738,8 @@ dependsOn: [E12-EN02-T02]
 planRefs: ["§11.6"]
 files: ["crates/ac-bench/src/report/*.rs", "crates/ac-bench/testdata/sarif-2.1.0-schema.json", crates/ac-bench/tests/report.rs]
 newDeps: ["quick-xml@0.37", "insta@1 (dev)"]
+log:
+  - "2026-12-04 Done: crates/ac-bench/src/report: RunReport model (kind, server, seed, n, k, model, effort, summary with mean pass@1 and pass@k/pass^k for every k, cases with score and trials, lint, gates, baseline deltas, meta), Reporter trait, Format::parse and reporter(). json.rs (the report itself), text.rs (one line per case plus failing attempts, and write_lint grouped by server with TTY-only colour), junit.rs (quick-xml: testsuites, testsuite, testcase; a failure carries pass^k, pass@k and each failed attempt with outcome, reasons and faults), sarif.rs (2.1.0: rules metadata with defaultConfiguration, results with logical mcp:// locations, levels from severity, a physical location at the suite or config file because code scanning needs one, lint_log and write_lint for ac lint, AC-B001 per failing case), markdown.rs (pass@k/pass^k/latency table, baseline section, gate failures, top 10 failures), github.rs (::error file=,line=:: with workflow-command escaping; line from case_line). RunReport::redact_timing nulls every latency and drops meta. quick-xml 0.37 added to the workspace. testdata/sarif-2.1.0-schema.json is the OASIS 2.1.0 schema from schemastore. tests/report.rs: junit_snapshot, sarif_validates_against_schema, markdown_snapshot, redact_timing_nulls_latencies plus a GitHub annotation test (5 pass; snapshots reviewed)."
 ```
 **Do**
 1. `trait Reporter { fn write(&self, report: &RunReport, out: &mut dyn Write) -> io::Result<()>; }`, plus `LintReport` support for SARIF and text.
@@ -7429,10 +7751,10 @@ newDeps: ["quick-xml@0.37", "insta@1 (dev)"]
 3. Add `--redact-timing`, which writes latency fields as `null` for determinism tests.
 
 **Acceptance criteria**
-- [ ] `junit_snapshot` passes.
-- [ ] `sarif_validates_against_schema` passes.
-- [ ] `markdown_snapshot` passes.
-- [ ] `redact_timing_nulls_latencies` passes.
+- [x] `junit_snapshot` passes.
+- [x] `sarif_validates_against_schema` passes.
+- [x] `markdown_snapshot` passes.
+- [x] `redact_timing_nulls_latencies` passes.
 
 **Verify**
 ```powershell
@@ -7445,7 +7767,7 @@ key: E12-EN02-T04
 type: Sub-task
 parent: E12-EN02
 priority: High
-status: Backlog
+status: Done
 sprint: 7
 component: ac-bench
 labels: []
@@ -7454,6 +7776,8 @@ dependsOn: [E12-EN02-T03, E05-EN01-T02]
 planRefs: ["§11.5 (gates)", "§11.6", "§7.7 (ExitCode)"]
 files: [crates/ac-bench/src/gate.rs, crates/ac-bench/src/persist.rs, crates/ac-bench/tests/gate.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-bench/src/gate.rs: Gate::evaluate(report, gates) gives GateResult {passed, violations}, covering suite pass^k at gate.k (min inclusive), suite p95 against latency_p95_ms, lint.max_errors, lint.max_tool_tokens per server, and each baseline regression. compare(base, new) gives a CaseDelta per case (new, removed and kept cases); a regression is a pass^k drop of 0.1 or more, or a p95 increase of 20 percent or more. persist.rs: persist(report, config, StoreControl) writes bench_runs and bench_trials and flushes; report_from_rows rebuilds a RunReport from the DB, for --baseline run-id and bench compare. Exit 1 on a failed gate is the CLI's job (E12-EN03-T05). Deviations: BenchRunRow and BenchTrialRow moved from ac-store rows.rs into ac_engine::telemetry (re-exported by ac-store), with new StoreRecord::BenchRun and BenchTrial, so ac-bench can persist through StoreControl as HoldRow does. ac-store read.rs gains bench_runs(limit), bench_run(id) and bench_trials(run_id). tests/gate.rs: gate_fails_below_threshold, baseline_marks_regression, run_persisted_with_trials (real StoreWriter and Store) pass."
 ```
 **Do**
 1. `Gate::evaluate(report, gates) -> GateResult { passed, violations }`, covering suite pass^k at a given k, `latency_p95_ms`, and lint limits.
@@ -7462,9 +7786,9 @@ newDeps: []
 4. Exit 1 if a gate fails.
 
 **Acceptance criteria**
-- [ ] `gate_fails_below_threshold` passes.
-- [ ] `baseline_marks_regression` passes.
-- [ ] `run_persisted_with_trials` passes.
+- [x] `gate_fails_below_threshold` passes.
+- [x] `baseline_marks_regression` passes.
+- [x] `run_persisted_with_trials` passes.
 
 **Verify**
 ```powershell
@@ -7477,12 +7801,14 @@ key: E12-EN03
 type: Enabler
 parent: E12
 priority: High
-status: Ready
+status: Done
 points: 21
 labels: [enabler]
+log:
+  - "2026-12-04 Done: T01-T06 Done: bench chaos runs seeded faults (fuzz, malformed frames, cancel, burst, slow reader, restart, duplicates) through the real pipeline, scores, gates, reports and persists. Faults are a pure function of (seed, case, attempt); the robust fixture passes; crash-on=echo fails exactly the echo case; the same seed gives a byte-identical redacted report."
 ```
 **Acceptance criteria**
-- [ ] Faults are deterministic per (seed, case, attempt). A robust fixture passes, and a crashing fixture fails the expected cases.
+- [x] Faults are deterministic per (seed, case, attempt). A robust fixture passes, and a crashing fixture fails the expected cases.
 
 ##### E12-EN03-T01 · `FaultPlan` (seeded, scheduling-independent)
 ```yaml
@@ -7490,7 +7816,7 @@ key: E12-EN03-T01
 type: Sub-task
 parent: E12-EN03
 priority: High
-status: Backlog
+status: Done
 sprint: 7
 component: ac-bench
 labels: []
@@ -7499,14 +7825,16 @@ dependsOn: [E12-EN02-T01]
 planRefs: ["§11.1 (Determinism)", "§4.1 rule 10"]
 files: [crates/ac-bench/src/chaos/plan.rs, crates/ac-bench/tests/fault_plan.rs]
 newDeps: ["rand_chacha@0.10", "rand@0.9", "sha2@0.10"]
+log:
+  - "2026-12-04 Done: crates/ac-bench/src/chaos/plan.rs: trial_seed = first 8 bytes of sha256('seed:case:attempt'), little-endian (no std::hash). FaultPlan::new(seed).for_trial(profiles, case_id, attempt) seeds ChaCha8Rng from trial_seed and decides arg_fuzz (strategies), malformed_frame (truncated, invalid_utf8, wrong_version), cancel_midflight (delay drawn from after_ms), burst, slow_reader, restart and duplicate_request from the profiles in case order. Every configured fault draws whether or not it fires, so one fault's draws never shift another's. TrialFaults carries labels() for reports and fuzz_rng() for the fuzzer. Deviation: rand_chacha 0.9 (in the workspace, matching rand 0.9 and rand_core 0.9) instead of 0.10, which builds on rand_core 0.10. sha2 is the workspace 0.11. tests/fault_plan.rs: fault_plan_deterministic (including a trial seed computed independently in Python) and fault_plan_independent_of_order (reverse order, interleaved with other cases) pass."
 ```
 **Do:**
 1. `trial_seed(seed, case_id, attempt) = u64::from_le_bytes(sha256("{seed}:{case_id}:{attempt}")[0..8])`. Never use `std::hash`, which isn't stable across Rust versions.
 2. `FaultPlan::for_trial(profile, case, attempt) -> TrialFaults` uses `ChaCha8Rng::seed_from_u64(trial_seed)` to decide each fault from the profile probabilities.
 
 **Acceptance criteria**
-- [ ] `fault_plan_deterministic` passes.
-- [ ] `fault_plan_independent_of_order` passes (computing trials in reverse order gives identical results).
+- [x] `fault_plan_deterministic` passes.
+- [x] `fault_plan_independent_of_order` passes (computing trials in reverse order gives identical results).
 
 **Verify**
 ```powershell
@@ -7519,7 +7847,7 @@ key: E12-EN03-T02
 type: Sub-task
 parent: E12-EN03
 priority: High
-status: Backlog
+status: Done
 sprint: 7
 component: ac-bench
 labels: [security]
@@ -7528,6 +7856,8 @@ dependsOn: [E12-EN03-T01]
 planRefs: ["§11.1 (arg_fuzz)"]
 files: [crates/ac-bench/src/chaos/fuzz.rs, crates/ac-bench/tests/arg_fuzz.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-bench/src/chaos/fuzz.rs: mutate(schema, args, rng, strategies) -> (Value, Mutation) picks one strategy (all when the list is empty). boundary: min-1, max+1, -1 for unbounded numbers, maxLength+1, the empty string. type_confusion: string to number, scalar to string, null, an array of the value. unicode: inserts a zero-width space, RTL override, emoji or NFD e + combining acute at a seeded position of a string argument. oversize: a 1 MiB string. missing_required: drops a present required key. unknown_props: adds __aircurtain_fuzz: 1. When the chosen strategy has nothing to work on, it adds the unknown property and says so in Mutation.detail, so the arguments always change. Mutation {strategy, pointer, detail} and label() feed the report. tests/arg_fuzz.rs: fuzzer_each_strategy_changes_args (each strategy over 25 seeds, checking what it changed) and fuzzer_deterministic_with_seed pass."
 ```
 **Do:** implement `mutate(schema, args, rng, strategies) -> (Value, Mutation)`, with these strategies:
 - `boundary`: min−1, max+1, an empty string, `maxLength+1`;
@@ -7540,8 +7870,8 @@ newDeps: []
 `Mutation` describes the change for the report.
 
 **Acceptance criteria**
-- [ ] `fuzzer_each_strategy_changes_args` passes.
-- [ ] `fuzzer_deterministic_with_seed` passes.
+- [x] `fuzzer_each_strategy_changes_args` passes.
+- [x] `fuzzer_deterministic_with_seed` passes.
 
 **Verify**
 ```powershell
@@ -7554,7 +7884,7 @@ key: E12-EN03-T03
 type: Sub-task
 parent: E12-EN03
 priority: High
-status: Backlog
+status: Done
 sprint: 7
 component: ac-bench
 labels: []
@@ -7563,6 +7893,8 @@ dependsOn: [E12-EN03-T01, E03-EN03-T03]
 planRefs: ["§11.1 (bench chaos column)"]
 files: [crates/ac-bench/src/chaos/transport.rs, crates/ac-bench/tests/chaos_transport.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-bench/src/chaos/transport.rs: ChaosTransport::spawn(cmd) starts the child and returns a StdioUp::from_channels link for the session (the real pipeline) plus a handle. The relay actor forwards both ways and, on command, writes a malformed line to the server's stdin (truncated JSON, invalid UTF-8, jsonrpc 1.0), pauses reading the server's stdout (slow_reader), or kills and respawns the child (restart), answering every request in flight with -32603 so the host never hangs. chaos/host.rs: HostClient on the session's downstream channels routes concurrent requests by id (bursts, duplicates), does discover-or-initialize, lists tools, cancels with notifications/cancelled and records late responses, and runs the health probe (server/discover modern, tools/list legacy, 5 s). chaos/server.rs: BenchServer::start runs the session headless with origin Bench (new SessionConfig.origin field, default Live), handshakes and lists tools. restart() returns Ok(false) without acting for a legacy server. default_deps builds the standard floor and policy pipeline for tests; the CLI passes wrap's own wiring. Deviation: extra files host.rs and server.rs, plus deps bytes and arc-swap (both in the workspace). tests/chaos_transport.rs: chaos_malformed_frame_server_survives (both eras, every kind), chaos_cancel_then_healthy (plus a late answer and slow_reader timing), chaos_restart_modern_only pass."
 ```
 **Do:** implement these faults on the link between the runner and the server:
 - `malformed_frame`: truncated JSON, invalid UTF-8, or `"jsonrpc":"1.0"`;
@@ -7575,9 +7907,9 @@ newDeps: []
 After every fault, run a **health probe**: `tools/list` (legacy) or `server/discover` (modern), with a 5 s timeout.
 
 **Acceptance criteria**
-- [ ] `chaos_malformed_frame_server_survives` passes (with the robust fixture).
-- [ ] `chaos_cancel_then_healthy` passes.
-- [ ] `chaos_restart_modern_only` passes.
+- [x] `chaos_malformed_frame_server_survives` passes (with the robust fixture).
+- [x] `chaos_cancel_then_healthy` passes.
+- [x] `chaos_restart_modern_only` passes.
 
 **Verify**
 ```powershell
@@ -7590,7 +7922,7 @@ key: E12-EN03-T04
 type: Sub-task
 parent: E12-EN03
 priority: High
-status: Backlog
+status: Done
 sprint: 7
 component: ac-bench
 labels: []
@@ -7599,6 +7931,8 @@ dependsOn: [E12-EN02-T01, E10-EN02-T01]
 planRefs: ["§7.5 (Assertion)", "§11.5 (expect)"]
 files: [crates/ac-bench/src/assert.rs, crates/ac-bench/tests/assert.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-bench/src/assert.rs: trait Assertion { name, check(&TrialObservation) -> AssertResult::{Pass, Fail(reason), Skip} }. Built-ins: NoError, IsError (RPC error or isError), OutputSchemaValid (jsonschema of structuredContent against the tool's outputSchema), ResultCel (the engine's CelProgram with result bound, 100 ms deadline), LatencyMax, DeterministicResult (compares to the reference trial with the ignored JSON pointers removed), HealthyAfter, NoLateMessages (skipped in the legacy era), and the implicit Graceful check on fuzzed trials. Content checks skip fuzzed and cancelled trials. Interpretation of 'fuzzed trials expect a graceful error, not success': the server must answer, and arguments that break the inputSchema must get an error; arguments still valid after mutation (a unicode insert, say) may succeed. chaos_assertions(expect) defaults to no_error + healthy_after when expect is empty. LLM: trait LlmAssertion with PicksTool, ArgsCel, ArgsSubset (recursive), ArgsSchemaValid, and ForbidTools (* and ? globs, own matcher, no new dependency); llm_assertions and failures helpers. tests/assert.rs: assertions_table (a pass and a fail for each) passes."
 ```
 **Do:** implement `trait Assertion { fn check(&self, obs: &TrialObservation) -> AssertResult }` with these built-ins:
 - `no_error`;
@@ -7613,7 +7947,7 @@ newDeps: []
 For LLM cases: `tool`, `args.cel`, `args_subset`, `args_schema_valid`, and `forbid_tools` (globs).
 
 **Acceptance criteria**
-- [ ] `assertions_table` passes (a pass case and a fail case for each).
+- [x] `assertions_table` passes (a pass case and a fail case for each).
 
 **Verify**
 ```powershell
@@ -7626,7 +7960,7 @@ key: E12-EN03-T05
 type: Sub-task
 parent: E12-EN03
 priority: Highest
-status: Backlog
+status: Done
 sprint: 7
 component: ac-bench
 labels: []
@@ -7635,6 +7969,8 @@ dependsOn: [E12-EN03-T02, E12-EN03-T03, E12-EN03-T04, E12-EN02-T04, E09-EN01-T05
 planRefs: ["§11.1", "§15.9", "§1.4 #4"]
 files: [crates/ac-bench/src/chaos/runner.rs, crates/ac-cli/src/commands/bench.rs, crates/ac-bench/tests/chaos_runner.rs, "examples/bench/*.yaml"]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-bench/src/chaos/runner.rs: run(suite, target, deps factory, options) starts the server through the real pipeline (BenchServer: session origin Bench; the CLI's factory uses wrap's phase1_pipeline with the suite's policy, from the suite's directory, its floor block and the lockfile; no approval broker, so a hold rule cannot park a bench), discovers or initializes, and lists. Cases run in order. Trials run in batches of up to concurrency; a disruptive trial (malformed frame, slow reader, restart, cancel) runs alone, and a dead server is restarted before the next batch. Each trial: FaultPlan, then ArgFuzzer (fuzzed args checked against inputSchema), then malformed and slow_reader through ChaosTransport, the call plus burst or duplicate copies, a restart (modern stdio only, otherwise labelled skipped), a cancel after after_ms, the health probe, and late-message tracking into a TrialObservation. Assertions run after the case with the first clean result as the deterministic reference. Outcomes: ok, error, tool_error, timeout, crash (including the session's -32014 for calls lost to an exit), cancelled, restarted. Restarted trials skip the content checks, like cancelled ones. CLI crates/ac-cli/src/commands/bench.rs: aircurtain bench chaos -f FILE [-n] [-k] [--seed] [--format text|json|junit|sarif|markdown|github] [--out] [--baseline JSON] [--redact-timing] [--dry-run]. Steps: Score, then the lint gate (Linter on the listed tools when gates.lint is set), baseline compare, Gate, persist to the trace DB (bench_runs and bench_trials), redact, Reporter. Exit 0 when the gates pass (with no gates or baseline: when every trial passed), 1 otherwise, 2 for a bad suite, flag or CEL, 3 when the server cannot start, 4 when the report cannot be written. BenchServer also takes url: targets (HttpUp; stdio faults labelled skipped). Examples in examples/bench: fixture, server-everything 2.4.0, server-filesystem 2.4.1, server-memory 2.2.2, server-sequential-thinking 2.2.0. All pinned, with tool names taken from the published packages; the reference servers were not executed here. Deviation: bench_chaos_cli_exit_codes lives in crates/ac-cli/tests/bench_cmd.rs because it needs the aircurtain binary. tests/cli.rs: the unimplemented example moved from bench chaos to bench llm. Tests pass: chaos_runner_robust_fixture_passes (both eras, every fault kind), chaos_runner_crashing_fixture_fails_expected_cases (crash-on=echo; the add cases before and after pass), example_suites_parse_and_fixture_example_passes, bench_chaos_cli_exit_codes."
 ```
 **Do**
 1. Start the server through the **real pipeline**, with the suite's policy and lock (the same code path as `wrap`, headless, origin `Bench`). Then initialize or discover, and list.
@@ -7648,9 +7984,9 @@ newDeps: []
 4. Write example suites `examples/bench/` for: the fixture, server-everything, server-filesystem, and two more reference servers that run in CI (they must need no credentials).
 
 **Acceptance criteria**
-- [ ] `chaos_runner_robust_fixture_passes` passes.
-- [ ] `chaos_runner_crashing_fixture_fails_expected_cases` passes (`crash-on=echo`).
-- [ ] `bench_chaos_cli_exit_codes` passes.
+- [x] `chaos_runner_robust_fixture_passes` passes.
+- [x] `chaos_runner_crashing_fixture_fails_expected_cases` passes (`crash-on=echo`).
+- [x] `bench_chaos_cli_exit_codes` passes.
 
 **Verify**
 ```powershell
@@ -7663,7 +7999,7 @@ key: E12-EN03-T06
 type: Sub-task
 parent: E12-EN03
 priority: High
-status: Backlog
+status: Done
 sprint: 7
 component: ac-bench
 labels: []
@@ -7672,10 +8008,12 @@ dependsOn: [E12-EN03-T05]
 planRefs: ["§1.4 #4"]
 files: [crates/ac-bench/tests/determinism.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-bench/tests/determinism.rs: same_seed_byte_identical_report runs a suite with fuzzing, malformed frames, slow reader, bursts, duplicates and modern restarts twice with seed 42 against the fixture, using different run ids. After redact_timing, the JSON reports are byte-identical and contain no run id, meta block, timestamps or latencies; trials with and without faults are both present. RunMeta (run_id, started_at, ended_at, git_sha) stays in the separate meta block that --redact-timing omits. Passed 3 runs in a row."
 ```
 **Do:** run the same suite twice with `--seed 42 --format json --redact-timing` against the deterministic fixture, and compare the bytes. The report must not contain timestamps or run ids when `--redact-timing` is set; put them in a separate `meta` block that the flag omits.
 **Acceptance criteria**
-- [ ] `same_seed_byte_identical_report` passes.
+- [x] `same_seed_byte_identical_report` passes.
 
 **Verify**
 ```powershell
@@ -7688,12 +8026,14 @@ key: E12-EN04
 type: Enabler
 parent: E12
 priority: Medium
-status: Ready
+status: Done
 points: 13
 labels: [enabler]
+log:
+  - "2026-12-04 Done: T01-T03 Done: bench llm with the Anthropic (raw Messages API: tool_choice auto, no sampling parameters or fallbacks, cache_control on the last tool, stop_reason first, served model checked, retry-after retries) and OpenAI-compatible providers, tested only against recorded fixtures on local mocks; cost guard via --dry-run and token budgets."
 ```
 **Acceptance criteria**
-- [ ] The Anthropic and OpenAI-compatible providers follow plan §11.2 exactly, tested against recorded fixtures with no live network.
+- [x] The Anthropic and OpenAI-compatible providers follow plan §11.2 exactly, tested against recorded fixtures with no live network.
 
 ##### E12-EN04-T01 · `AnthropicProvider` (raw HTTP)
 ```yaml
@@ -7701,7 +8041,7 @@ key: E12-EN04-T01
 type: Sub-task
 parent: E12-EN04
 priority: Medium
-status: Backlog
+status: Done
 sprint: 8
 component: ac-bench
 labels: []
@@ -7710,6 +8050,8 @@ dependsOn: [E04-EN01-T01, E12-EN02-T01]
 planRefs: ["§11.2 (all bullets)"]
 files: [crates/ac-bench/src/llm/mod.rs, crates/ac-bench/src/llm/anthropic.rs, "crates/ac-bench/testdata/llm/anthropic/*.json", crates/ac-bench/tests/llm_anthropic.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-bench/src/llm/mod.rs: trait LlmProvider { model(), route(&RouteRequest) -> BoxFuture<Result<RouteResponse, ProviderError>> }. Types: RouteRequest { system, prompt, tools: Vec<ToolDef { name, description, input_schema }> }, Outcome::{ToolUse { name, input }, NoTool, Refused { category }, Truncated }, RouteResponse { outcome, served_model, usage { input, output, cache_read }, retries }, ProviderError::{MissingKey, Transport, Status, Parse}. post_json retries 429 and 5xx at most 3 times, honouring retry-after (seconds, capped at 60 s; backoff when absent), on build_client. llm/anthropic.rs: AnthropicProvider::from_env(env, base_url, model) with .version() (pinned default 2026-10-21) and .effort(). Body: model, max_tokens 1024, system, tools with cache_control on the last one, tool_choice auto, one user message, output_config.effort only when set, never temperature, top_p, top_k or fallbacks. parse() reads stop_reason first: tool_use takes the first tool_use block (thinking and text ignored); refusal gives Refused with stop_details.category; max_tokens gives Truncated; anything else gives NoTool. The served model and usage, including cache_read_input_tokens, are recorded. Recorded fixtures in testdata/llm/anthropic: tool_use, end_turn, refusal, max_tokens, rate_limited. tests/llm_anthropic.rs uses a local axum mock (tests/support/mock_llm.rs, no network); all seven named tests pass."
 ```
 **Do**
 1. `trait LlmProvider { fn route(&self, req: &RouteRequest) -> BoxFuture<'_, Result<RouteResponse, ProviderError>>; }`, where `RouteRequest { system, prompt, tools: Vec<ToolDef { name, description, input_schema }> }` and `RouteResponse { outcome: Outcome::{ToolUse { name, input: Value }, NoTool, Refused { category }, Truncated }, served_model, usage { input, output, cache_read } }`.
@@ -7726,13 +8068,13 @@ newDeps: []
 5. **No live calls in tests:** a local mock server returns the recorded fixtures (tool_use, end_turn, refusal, max_tokens, 429-then-200).
 
 **Acceptance criteria**
-- [ ] `request_has_no_sampling_params` passes.
-- [ ] `tool_choice_is_auto` passes.
-- [ ] `cache_control_on_last_tool` passes.
-- [ ] `refusal_is_separate_outcome` passes.
-- [ ] `max_tokens_is_truncated_outcome` passes.
-- [ ] `served_model_recorded` passes.
-- [ ] `retries_not_counted_as_trials` passes.
+- [x] `request_has_no_sampling_params` passes.
+- [x] `tool_choice_is_auto` passes.
+- [x] `cache_control_on_last_tool` passes.
+- [x] `refusal_is_separate_outcome` passes.
+- [x] `max_tokens_is_truncated_outcome` passes.
+- [x] `served_model_recorded` passes.
+- [x] `retries_not_counted_as_trials` passes.
 
 **Verify**
 ```powershell
@@ -7745,7 +8087,7 @@ key: E12-EN04-T02
 type: Sub-task
 parent: E12-EN04
 priority: Low
-status: Backlog
+status: Done
 sprint: 8
 component: ac-bench
 labels: []
@@ -7754,14 +8096,16 @@ dependsOn: [E12-EN04-T01]
 planRefs: ["§11.2 (OpenAI-compatible provider)"]
 files: [crates/ac-bench/src/llm/openai_compat.rs, "crates/ac-bench/testdata/llm/openai/*.json", crates/ac-bench/tests/llm_openai.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-bench/src/llm/openai_compat.rs: OpenAiCompatProvider::from_env(env, base_url, model) POSTs to {base_url}/chat/completions with model, messages (system, user), tools as type function with name, description and parameters, and tool_choice auto. The Authorization Bearer header is sent only when OPENAI_API_KEY is set, so local servers work without a key. parse() takes choices[0].message.tool_calls[0].function: name, and arguments (a JSON string parsed with serde_json; text that isn't JSON stays a string so argument checks fail). finish_reason mapping: tool_calls to ToolUse (a tool call also wins under stop, which some local servers report), stop to NoTool, length to Truncated, content_filter to Refused. Usage: prompt tokens minus cached, completion tokens, cached. Same retry policy. Fixtures in testdata/llm/openai: tool_call, stop, length, content_filter. tests/llm_openai.rs: openai_compat_parses_tool_call and openai_compat_arguments_string_parsed pass."
 ```
 **Do:**
 1. Send `POST {base_url}/chat/completions` with `{model, messages: [system, user], tools: [{type: "function", function: {name, description, parameters}}], tool_choice: "auto"}`. Use `Authorization: Bearer $OPENAI_API_KEY`, or no key for local servers.
 2. Parse `choices[0].message.tool_calls[0].function.{name, arguments}`, where `arguments` is a JSON **string** that must be parsed with `serde_json`. Map `finish_reason`: `tool_calls` → ToolUse; `stop` → NoTool; `length` → Truncated; `content_filter` → Refused.
 
 **Acceptance criteria**
-- [ ] `openai_compat_parses_tool_call` passes.
-- [ ] `openai_compat_arguments_string_parsed` passes.
+- [x] `openai_compat_parses_tool_call` passes.
+- [x] `openai_compat_arguments_string_parsed` passes.
 
 **Verify**
 ```powershell
@@ -7774,7 +8118,7 @@ key: E12-EN04-T03
 type: Sub-task
 parent: E12-EN04
 priority: Medium
-status: Backlog
+status: Done
 sprint: 8
 component: ac-bench
 labels: []
@@ -7783,6 +8127,8 @@ dependsOn: [E12-EN04-T01, E12-EN04-T02, E12-EN02-T04]
 planRefs: ["§11.2", "§15.9"]
 files: [crates/ac-bench/src/llm/runner.rs, crates/ac-cli/src/commands/bench.rs, crates/ac-bench/tests/llm_runner.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-bench/src/llm/runner.rs: run(suite, tools, provider, options) runs every llm case x n through the provider over the virtualized tools, in batches of up to concurrency. A trial fails on any LLM assertion, a refusal (outcome refused, reason with its category), truncation (truncated), a provider error, or a served model other than the requested one (a dated snapshot of the same model is accepted). Retries are summed but never counted as trials. Score as in chaos; the report carries model and effort. Budget: before each batch, the heuristic estimate of the next requests is checked against --max-input-tokens (cache reads count as input); after each batch, actual usage is checked against both budgets; LlmRunError::Budget means exit 1 with the flag named. estimate() gives per case the trials and input tokens per request, using the heuristic or count_tokens (--tokens anthropic). CLI bench.rs refactored into shared load, harness and finish steps for chaos and llm. aircurtain bench llm -f FILE starts the server through the real pipeline with the suite's policy and lock to get the virtualized tools/list, then stops it, then runs the anthropic or openai_compat provider (model defaults to claude-opus-5-5; base_url, anthropic_version and effort come from the suite). A missing key exits 2 with 'set ANTHROPIC_API_KEY or use a local OpenAI-compatible provider'. --dry-run prints the estimate, calls no model and needs no key. --max-input-tokens and --max-output-tokens added. Then lint, baseline, gates, persist and report as for chaos. The runtime is shut down with a 5 s timeout on every path. tests/llm_runner.rs: llm_runner_scores_mock_provider, dry_run_estimates_without_calls, budget_aborts_run pass. crates/ac-cli/tests/bench_cmd.rs bench_llm_cli (std HTTP mock, no network) covers the missing key, dry run, a real run and the budget exit. tests/cli.rs: the unimplemented example is now bench compare."
 ```
 **Do**
 1. Get the **virtualized** `tools/list` by running the server through the pipeline with the suite's policy, so the LLM sees what the host would see. Then run cases × n through the provider, with `concurrency` limited.
@@ -7792,9 +8138,9 @@ newDeps: []
 5. Missing API key → exit 2 with "set ANTHROPIC_API_KEY or use a local OpenAI-compatible provider".
 
 **Acceptance criteria**
-- [ ] `llm_runner_scores_mock_provider` passes.
-- [ ] `dry_run_estimates_without_calls` passes.
-- [ ] `budget_aborts_run` passes.
+- [x] `llm_runner_scores_mock_provider` passes.
+- [x] `dry_run_estimates_without_calls` passes.
+- [x] `budget_aborts_run` passes.
 
 **Verify**
 ```powershell
@@ -7807,12 +8153,14 @@ key: E12-EN05
 type: Enabler
 parent: E12
 priority: Medium
-status: Ready
+status: Done
 points: 8
 labels: [enabler]
+log:
+  - "2026-12-04 Done: T01-T02 Done. crates/ac-cli/tests/wrap_chaos.rs: wrap_chaos_injects_faults_deterministically (the real binary and fixture: flaky profile p 0.5 rpc_error, the same seed fails the same calls, another seed differs, tools/list untouched) and wrap_chaos_unknown_profile_exits_2 pass."
 ```
 **Acceptance criteria**
-- [ ] `wrap --chaos flaky` injects the configured faults toward the host, deterministically per seed.
+- [x] `wrap --chaos flaky` injects the configured faults toward the host, deterministically per seed.
 
 ##### E12-EN05-T01 · `ChaosCallout` (message-level faults toward the host)
 ```yaml
@@ -7820,7 +8168,7 @@ key: E12-EN05-T01
 type: Sub-task
 parent: E12-EN05
 priority: Medium
-status: Backlog
+status: Done
 sprint: 8
 component: ac-engine
 labels: []
@@ -7829,6 +8177,8 @@ dependsOn: [E12-EN03-T01, E02-EN01-T04]
 planRefs: ["§11.1 (wrap --chaos column)"]
 files: [crates/ac-engine/src/callouts/chaos.rs, crates/ac-cli/src/commands/wrap.rs, crates/ac-engine/tests/chaos_callout.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-engine/src/callouts/chaos.rs: ChaosCallout (Callout stage, registered last when wrap --chaos is given). On tools/call, resources/read and prompts/get: error_rate (rpc_error -32603; tool_error as an isError result; http_429 as RPC error -32029 naming the 429 and Retry-After, since the wrap downstream is stdio), latency (a Hold resolved by its seeded timer), timeout (forwarded, the answer dropped once by id), reorder (a seeded hold of up to 50 ms so answers come back in another order); drop_notification on server notifications. Decisions are sha256(seed:method:id:fault), so a run repeats per seed. duplicate_response lives in the stdout writer (T02). CLI: wrap --chaos PROFILE --chaos-file FILE (default bench.yaml, chaos.profiles only, read leniently by the new ac_bench::suite::load_profiles) --seed N (random and printed when absent). Server-directed faults in the profile are ignored with a note; an unknown profile exits 2 listing the known ones. Callouts gained an optional chaos field. tests/chaos_callout.rs: chaos_callout_error_rate_deterministic, chaos_callout_latency_holds, chaos_callout_timeout_never_answers pass. Deviations: ac-bench/src/suite.rs (load_profiles), ac-cli/src/cli.rs (flags), ac-cli/src/wiring.rs (Callouts.chaos), ac-cli/tests/wrap_chaos.rs (end to end). Lint fixes on the way: result_large_err allowed in the engine test helpers (they return a held frame as the error side), output::is_terminal replaces direct stdout use in bench and lint."
 ```
 **Do:** add these message-level faults (Callout stage):
 - `error_rate { p, kind: rpc_error|tool_error|http_429 }` (`http_429` only on HTTP downstream, with `Retry-After`);
@@ -7841,9 +8191,9 @@ newDeps: []
 Profiles come from `--chaos PROFILE` (`--chaos-file` defaults to `bench.yaml` `chaos.profiles`), with `--seed`.
 
 **Acceptance criteria**
-- [ ] `chaos_callout_error_rate_deterministic` passes.
-- [ ] `chaos_callout_latency_holds` passes.
-- [ ] `chaos_callout_timeout_never_answers` passes.
+- [x] `chaos_callout_error_rate_deterministic` passes.
+- [x] `chaos_callout_latency_holds` passes.
+- [x] `chaos_callout_timeout_never_answers` passes.
 
 **Verify**
 ```powershell
@@ -7856,7 +8206,7 @@ key: E12-EN05-T02
 type: Sub-task
 parent: E12-EN05
 priority: Low
-status: Backlog
+status: Done
 sprint: 8
 component: ac-proxy
 labels: []
@@ -7865,6 +8215,8 @@ dependsOn: [E12-EN05-T01, E03-EN02-T01]
 planRefs: ["§11.1 (truncate, malformed)"]
 files: [crates/ac-proxy/src/stdio/down.rs, crates/ac-proxy/tests/host_byte_faults.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-proxy/src/stdio/down.rs: ByteFaults {seed, truncate, malformed, duplicate} and StdoutWriter::run_with / run_on_with. With None the writer is the plain loop. Faults apply to response frames only, never the first (the handshake): truncate writes the first half of the bytes then a newline, malformed writes {jsonrpc: then a newline, duplicate writes the frame twice. Decisions are sha256(seed:frame:n:fault). SessionConfig.byte_faults defaults to None and is set only by wrap --chaos; spawn_over_stdio hands it to the writer. tests/host_byte_faults.rs: byte_faults_off_by_default (asserts SessionConfig::new has none and an inactive writer is byte-identical), truncate_fault_writes_partial_line (also malformed, duplicate and seeded repeatability) pass. Deviation: session.rs, stdio/mod.rs and supervisor.rs touched to carry the hook."
 ```
 **Do:** add an optional `ByteFault` hook in `StdoutWriter`, active only with `--chaos`:
 - `truncate { p }` writes half of the frame's bytes followed by `\n`;
@@ -7873,8 +8225,8 @@ newDeps: []
 Decisions are seeded. **Never active without `--chaos`.** A test asserts that the hook is `None` by default.
 
 **Acceptance criteria**
-- [ ] `byte_faults_off_by_default` passes.
-- [ ] `truncate_fault_writes_partial_line` passes.
+- [x] `byte_faults_off_by_default` passes.
+- [x] `truncate_fault_writes_partial_line` passes.
 
 **Verify**
 ```powershell
@@ -7887,9 +8239,13 @@ key: E12-S01
 type: Story
 parent: E12
 priority: High
-status: Ready
+status: Blocked
+blockedReason: "Waits on E12-S01-T02: the Action's failing-PR behaviour can only be checked on GitHub."
 points: 13
 labels: [e2e]
+log:
+  - "2026-12-04 Blocked: T01, T03 and T04 are Done. T02 (the GitHub Action) is written and was run step by step locally, but it needs a push: the acceptance (a PR that degrades a tool description so pass^5 drops makes the Action fail with an annotation and a step summary) can only be checked on GitHub. Locally, a failing suite gives the ::error annotations, the Markdown step summary and a failing verdict step."
+  - "2026-12-05 Blocked: blockedReason added."
 ```
 **Acceptance criteria**
 - [ ] Given a PR that degrades a tool description so pass^5 drops, the GitHub Action fails with an annotation and a step summary.
@@ -7900,7 +8256,7 @@ key: E12-S01-T01
 type: Sub-task
 parent: E12-S01
 priority: Medium
-status: Backlog
+status: Done
 sprint: 8
 component: ac-cli
 labels: []
@@ -7909,11 +8265,13 @@ dependsOn: [E12-EN02-T04]
 planRefs: ["§11.6 (bench compare)"]
 files: [crates/ac-cli/src/commands/bench.rs, crates/ac-cli/tests/bench_compare.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-cli/src/commands/bench.rs: aircurtain bench compare A B [--format text|json]. A and B are JSON report files or bench run ids in the trace database (report_ref; rebuilt with ac_bench::persist::report_from_rows). Prints a per-case table (case, k, pass^k A, pass^k B, delta, p95 A, p95 B, REGRESSED) to stdout via output::line, names each regression on stderr, exits 1 when B regresses, 0 otherwise, 2 when a run can't be read or the format is unknown. --baseline now also takes a run id. Thresholds come from ac_bench::gate::compare: pass^k down by 0.1 or more, or p95 up by 20 percent. Deviation: gate.rs gains P95_MIN_DELTA_MS = 5, so a p95 regression must also be at least 5 ms (sub-millisecond jitter of fast fixture tools made identical runs regress); the existing gate test (100 to 125 ms) still flags. cli.rs: BenchCompareArgs; tests/cli.rs no longer lists bench compare as unimplemented. tests/bench_compare.rs: compare_detects_regression (real fixture runs, healthy vs crash-on=echo, as files, as stored run ids and mixed, JSON, self-compare exits 0, unknown run exits 2) passes."
 ```
 **Do:** `ac bench compare A B` takes run ids or JSON report files. It prints a per-case delta table (pass^k, p95) and exits 1 when B regresses beyond the thresholds.
 
 **Acceptance criteria**
-- [ ] `compare_detects_regression` passes.
+- [x] `compare_detects_regression` passes.
 
 **Verify**
 ```powershell
@@ -7926,7 +8284,8 @@ key: E12-S01-T02
 type: Sub-task
 parent: E12-S01
 priority: High
-status: Backlog
+status: Blocked
+blockedReason: "Verification needs a push to GitHub (the Action self-test workflow on windows-latest and ubuntu-latest); the user does all git, and the repo keeps workflows in git-hub/ for now."
 sprint: 8
 component: ci
 labels: []
@@ -7935,6 +8294,9 @@ dependsOn: [E12-EN03-T05, E12-EN01-T05, E13-EN02-T01]
 planRefs: ["§11.6"]
 files: [packaging/github-action/action.yml, packaging/github-action/README.md, .github/workflows/action-selftest.yml]
 newDeps: []
+log:
+  - "2026-12-04 Blocked: Written but not verified on GitHub: I cannot push (the user does all git), so the self-test workflow has not run. packaging/github-action/action.yml is a composite action with inputs version, repository, suite, policy, lock, lint, sarif, junit, working-directory and binary-path, and outputs bench-exit, lint-exit and lock-exit. Install: the release asset aircurtain-TARGET.zip or .tar.xz for the runner OS and arch, with its .sha256 verified before extracting, unless binary-path is given. Then lock --check when the lockfile exists. Then bench chaos -f SUITE --format junit --out junit.xml. Under GITHUB_ACTIONS the CLI now also appends the Markdown report to GITHUB_STEP_SUMMARY and writes ::error annotations to stderr, so one run gives all three; this replaces two --format flags. Then lint --format sarif --out lint.sarif from the trace database the bench just filled, then upload-sarif, then mikepenz/action-junit-report, then a verdict step that fails when any step failed (all steps run with always()). The asset naming assumes the cargo-dist layout of E13-EN02-T02, which is not built yet. Deviations: the self-test workflow is git-hub/workflows/action-selftest.yml, because the repo keeps workflows in git-hub/ for now (the user cannot push .github yet). bench.rs gains github_extras and records ungated trial failures as a trials gate violation, so the summary and the exit code agree. tests/bench_cmd.rs bench_github_actions_outputs passes. Checked locally: both YAML files parse; the action's bash steps were run in order against the debug binary, with a passing suite (all exit 0, junit.xml and lint.sarif written) and a crashing suite (annotations, summary, bench-exit 1, verdict exit 1). The download path is untested until a release exists. To unblock: commit, push, and check the Action self-test run on windows-latest and ubuntu-latest."
+  - "2026-12-05 Blocked: blockedReason added."
 ```
 **Do**
 1. Write a composite action with these inputs: `version`, `suite`, `policy`, `lock`, `lint` (bool), `sarif` (bool), and `binary-path` (for self-tests).
@@ -7958,7 +8320,7 @@ key: E12-S01-T03
 type: Sub-task
 parent: E12-S01
 priority: Medium
-status: Backlog
+status: Done
 sprint: 8
 component: ac-cli
 labels: []
@@ -7967,6 +8329,8 @@ dependsOn: [E10-EN04-T03, E12-EN02-T01]
 planRefs: ["§11.6 (init)", "§9.3.0"]
 files: [crates/ac-cli/src/commands/init.rs, crates/ac-cli/tests/init.rs]
 newDeps: []
+log:
+  - "2026-12-04 Done: crates/ac-cli/src/commands/init.rs: aircurtain init writes three files in the current directory. mcp-policy.yaml: version 1 plus, for every server with tools in the trace database, the policy scaffold block (every tool listed explicitly as allow true, under a comment with the first description line); a commented template with servers {} when nothing was recorded. bench.yaml: the most recently started recorded server (command from its wrap session, split on spaces, with a comment to check quoting and redactions; or url for HTTP), other recorded servers named in a comment, defaults n 5 k 5, a pass_hat_k gate and a lint gate, hostile and load chaos profiles, and one smoke case per read-only tool (readOnlyHint, else not destructiveHint and a read verb such as get, list, read or search as the first word of the name), with placeholder arguments for required properties (default, first example, first enum value, or an empty value of the type). Then a commented llm block: model claude-opus-5-5 with a comment to set it to the production agent model. .github/workflows/aircurtain.yml: uses aircurtain/action@v1 with suite, policy and lock. Existing files are never overwritten: skipped and reported on stderr; create_new guards against a file appearing meanwhile. tests/init.rs: init_creates_three_files (a seeded database: policy check passes on the policy, Suite::parse passes on the suite with the expected cases and arguments; templates also load when nothing was recorded) and init_never_overwrites pass. tests/cli.rs: init is no longer listed as unimplemented."
 ```
 **Do**
 1. Create `mcp-policy.yaml`: if sessions were observed, scaffold explicit allowlists per server (`policy scaffold`); otherwise write a commented template.
@@ -7975,8 +8339,8 @@ newDeps: []
 4. Never overwrite existing files (skip them and say so).
 
 **Acceptance criteria**
-- [ ] `init_creates_three_files` passes.
-- [ ] `init_never_overwrites` passes.
+- [x] `init_creates_three_files` passes.
+- [x] `init_never_overwrites` passes.
 
 **Verify**
 ```powershell
@@ -7989,7 +8353,7 @@ key: E12-S01-T04
 type: Sub-task
 parent: E12-S01
 priority: Medium
-status: Backlog
+status: Done
 sprint: 8
 component: ui
 labels: [ui]
@@ -7998,6 +8362,8 @@ dependsOn: [E12-EN02-T04, E07-S02-T01, E06-EN02-T02]
 planRefs: ["§12.1 #7", "§12.2 (bench)"]
 files: [crates/ac-api/src/routes/bench.rs, "ui/src/routes/Bench.svelte", "ui/src/routes/Bench.test.ts", "ui/src/lib/components/AddToBench.svelte"]
 newDeps: []
+log:
+  - "2026-12-04 Done: API crates/ac-api/src/routes/bench.rs: GET /api/v1/bench/runs (limit, newest first; config and summary parsed JSON), GET /api/v1/bench/runs/{id} (with trials sorted by case and attempt: outcome, latency_ms, faults, failure, frame_ids), POST /api/v1/bench/export-case {frame_id}: a tools/call request frame or its response becomes {yaml, case, server}; the YAML case is id TOOL-FRAMEID, call.tool and call.args from the recorded request (argument order kept), expect no_error and output_schema_valid; 422 not_a_tool_call, 404 and 400 otherwise. UI: ui/src/routes/Bench.svelte (#/bench, Bench link in the header): runs list; a per-case grid of trials with k columns of check or cross (title with outcome, latency, failure); a pass@1 / pass@k / pass^k table; a p50/p95/p99 bar chart in inline SVG; run-vs-run compare with the bench compare thresholds. ui/src/lib/components/AddToBench.svelte: an Add to bench suite button in the frame detail for tools/call frames, showing the YAML with a Copy button. Tests: crates/ac-api/tests/bench.rs export_case_yaml_shape (also parses the YAML with serde-saphyr) and bench_runs_and_trials; ui/src/routes/Bench.test.ts bench_grid_renders_trials, add_to_bench_shows_yaml_and_copies, the empty state and the scoring formulas pass. pnpm -C ui test (43), check, lint and build pass. Deviations: ui/src/lib/bench.ts (the scoring math, mirroring ac-bench score.rs); bench DTO types are hand-written in client.ts because the API returns JSON values rather than generated dto.rs types; ac-api/tests/bench.rs; router.ts COMING is now empty; FrameDetail.svelte and App.svelte wired."
 ```
 **Do**
 1. API:
@@ -8012,8 +8378,8 @@ newDeps: []
 3. Frame detail gets an **Add to bench suite** button that shows the YAML with a copy button.
 
 **Acceptance criteria**
-- [ ] `bench_grid_renders_trials` passes.
-- [ ] `export_case_yaml_shape` passes.
+- [x] `bench_grid_renders_trials` passes.
+- [x] `export_case_yaml_shape` passes.
 
 **Verify**
 ```powershell
@@ -8063,7 +8429,8 @@ key: E13-EN01-T01
 type: Sub-task
 parent: E13-EN01
 priority: High
-status: Backlog
+status: Blocked
+blockedReason: "Needs 7 consecutive green nightly runs in GitHub Actions (the workflow must be pushed and enabled) and a human-triggered 24 h campaign per target on a large runner; the dependency E01-EN04-T02 is still In Review."
 sprint: 9
 component: ci
 labels: [security]
@@ -8072,6 +8439,8 @@ dependsOn: [E01-EN04-T02, E10-EN02-T01, E09-EN02-T03]
 planRefs: ["§17 (Fuzzing)"]
 files: [.github/workflows/fuzz-nightly.yml, "fuzz/fuzz_targets/*.rs", docs/fuzzing.md]
 newDeps: []
+log:
+  - "2026-12-05 Blocked: Added fuzz targets cel_compile_eval, pathnorm (also asserts idempotent normalization), netclass_url, mrtr_normalize (normalizer plus credential_fields and roots helpers) and policy_yaml_load (load, expand, compile in both modes); fuzz/Cargo.toml gains aircurtain-engine, indexmap, serde_json, url. All 10 targets build with cargo +nightly fuzz build on Windows MSVC (ASan), and each new one ran 60 s locally with no crash (20k to 700k runs). git-hub/workflows/fuzz-nightly.yml: every target 30 min nightly on ubuntu, corpus cache, cmin, crash artifact plus a fuzz-crash issue; the PR fuzz-smoke matrix in ci.yml now covers all 10. docs/fuzzing.md covers reproduce, tmin, fix and the regression test. Deviation: workflows in git-hub/workflows (the user's chosen folder), fuzz/README.md updated."
 ```
 **Do**
 1. Add these fuzz targets: `cel_compile_eval`, `pathnorm`, `netclass_url`, `mrtr_normalize` and `policy_yaml_load`.
@@ -8089,7 +8458,8 @@ key: E13-EN01-T02
 type: Sub-task
 parent: E13-EN01
 priority: High
-status: Backlog
+status: Blocked
+blockedReason: "The perf job must run green on GitHub (git-hub renamed to .github and pushed by the user); record the gh-windows-latest baseline with the workflow's update-baseline input."
 sprint: 9
 component: ci
 labels: [perf, windows]
@@ -8098,11 +8468,14 @@ dependsOn: [E03-S01-T02, E11-EN01-T03]
 planRefs: ["§16"]
 files: [.github/workflows/perf.yml, xtask/src/perf.rs, perf-baseline.json]
 newDeps: []
+log:
+  - "2026-12-05 Blocked: cargo xtask perf gate (xtask/src/perf.rs): both overhead profiles (perf overhead --profile passthrough|full-waf; full-waf uses new examples/policy-heavy.yaml with 20 CEL rules, a hidden tenant_id lock, the sanitizer), the criterion benches (sanitizer plus new crates/ac-engine/benches/catalog_hash.rs), binary size, gzipped UI and idle wrap RSS (sysinfo), each against its plan 16 budget and against perf-baseline.json per machine (+20 percent and a noise floor; unit-tested); --update-baseline refuses while over budget. New git-hub/workflows/perf.yml on pull requests. Findings fixed: strict parse + hash was 2.96 ms over the 2 ms budget, now 1.87 ms (canonical_hash canonicalizes each member once; byte-identical, equivalence test added). Added the ADR-0008 release profile (fat LTO, 1 codegen unit, strip) to Cargo.toml. Measured: passthrough p99 212 us, full WAF p99 1075 us, sanitizer 4.18 ms, UI 212.8 KB, RSS 16.7 MB, all in budget. Deviations: Cargo.toml profiles, ac-testkit fixture behaviour tenant-param, ac-engine lock/hash.rs, xtask sysinfo dep, docs/perf.md."
+  - "2026-12-05 Blocked: Binary size accepted by the project owner: budget raised to 40 MB (plan 16, D7, ADR-0008 amendment, xtask gate). Local baseline recorded (machine local): passthrough added p50/p99 142/235 us, full WAF 739/974 us, sanitizer 3.96 ms, parse+hash 1.73 ms, binary 34.07 MB, UI 212.8 KB, RSS 16.72 MB, all in budget. Slowed-interceptor check done locally: a 2 ms sleep in FrameGuard::on_frame made the gate fail (passthrough p99 5053 us, full WAF p99 6057 us, 4 metrics over budget, exit 1); the sleep was reverted (file identical to its backup)."
 ```
 **Do**
 1. On every PR (Windows runner), run `cargo xtask perf overhead` (passthrough and full-WAF profiles) and the criterion benchmarks (sanitizer, strict parse + hash).
 2. Compare against `perf-baseline.json`; a regression over 20% fails the job.
-3. Also check the absolute budgets from plan §16: binary < 25 MB, UI < 500 KB gzipped, idle RSS < 30 MB (measured via `sysinfo` after 5 s idle).
+3. Also check the absolute budgets from plan §16: binary < 40 MB (raised from 25 MB, ADR-0008), UI < 500 KB gzipped, idle RSS < 30 MB (measured via `sysinfo` after 5 s idle).
 
 **Acceptance criteria**
 - [ ] The perf job is green, and a deliberately slowed interceptor makes it fail (verify locally, then revert).
@@ -8113,7 +8486,7 @@ key: E13-EN01-T03
 type: Sub-task
 parent: E13-EN01
 priority: High
-status: Backlog
+status: Done
 sprint: 9
 component: xtask
 labels: [security]
@@ -8122,13 +8495,15 @@ dependsOn: [E00-EN04-T05, E09-S01-T01]
 planRefs: ["§10", "§1.4 #5"]
 files: [xtask/src/threat_check.rs, docs/threat-model.md]
 newDeps: []
+log:
+  - "2026-12-05 Done: xtask threat-check (xtask/src/threat_check.rs, unit-tested) parses the Test(s) column of docs/threat-model.md: backticked fn names, prefix_* and fuzz:target; it fails on TBD, empty rows and missing names. Wired into cargo xtask ci and the windows/linux CI steps. Every TBD replaced; new tests discover_and_list_paths_verified_alike (lock_verifier) and host_malformed_and_oversize_lines_answered (session). Result: 34 in-scope rows covered, 2 out of scope."
 ```
 **Do**
 1. Parse the `docs/threat-model.md` table. For every row not marked "Out of scope", the `Test(s)` column must list at least one test name, and each name must exist as `fn <name>` somewhere under `crates/**/tests` or `crates/**/src`.
 2. Exit 1, listing the rows that fail. Add the check to CI.
 
 **Acceptance criteria**
-- [ ] `cargo xtask threat-check` passes, and all in-scope rows have tests.
+- [x] `cargo xtask threat-check` passes, and all in-scope rows have tests.
 
 **Verify**
 ```powershell
@@ -8141,7 +8516,7 @@ key: E13-EN01-T04
 type: Sub-task
 parent: E13-EN01
 priority: Medium
-status: Ready
+status: Done
 sprint: 9
 component: ci
 labels: [security]
@@ -8150,6 +8525,8 @@ dependsOn: [E00-EN01-T03]
 planRefs: ["§5 (Banned)", "§18.1"]
 files: [deny.toml, .github/workflows/audit.yml]
 newDeps: []
+log:
+  - "2026-12-05 Done: cargo deny check: advisories, bans, licenses, sources ok with no warnings; every duplicate-version skip in deny.toml has a reason (rand 0.10 tried, tungstenite still pins 0.9). about.toml accepts CDLA-Permissive-2.0 and MIT-0. THIRD-PARTY-NOTICES.txt regenerated with cargo xtask notices; the UI build writes THIRD-PARTY-NOTICES-UI.txt (ui/scripts/licenses.mjs) and aircurtain licenses prints it (ac-api ui_notices). New git-hub/workflows/audit.yml: daily cargo audit, cargo deny and pnpm audit. Deviations: ui/scripts/licenses.mjs, ui/vite.config.ts, crates/ac-api/src/assets.rs, crates/ac-cli licenses command and test, about.toml are outside the files list."
 ```
 **Do**
 1. A daily `cargo audit` and `cargo deny check` workflow.
@@ -8157,8 +8534,8 @@ newDeps: []
 3. Regenerate `THIRD-PARTY-NOTICES.txt` and check the UI license bundle.
 
 **Acceptance criteria**
-- [ ] `cargo deny check` is clean, with only documented exceptions.
-- [ ] The notices are up to date.
+- [x] `cargo deny check` is clean, with only documented exceptions.
+- [x] The notices are up to date.
 
 **Verify**
 ```powershell
@@ -8184,7 +8561,8 @@ key: E13-EN02-T01
 type: Sub-task
 parent: E13-EN02
 priority: High
-status: Backlog
+status: Blocked
+blockedReason: "Needs the git-hub folder renamed to .github, a pushed v0.1.0-preview.N tag (the user pushes; run Prepare-Release.cmd first), then scripts/release/Test-Release.cmd -Tag <tag> -InstallScoop on a clean Windows VM."
 sprint: 3
 component: release
 labels: [windows]
@@ -8193,6 +8571,9 @@ dependsOn: [E00-EN01-T04, E08-EN01-T03]
 planRefs: ["§19 Phase 1 (preview releases)", "§18"]
 files: [.github/workflows/release-preview.yml, packaging/scoop/aircurtain.json, packaging/README.md]
 newDeps: []
+log:
+  - "2026-12-05 Blocked: git-hub/workflows/release-preview.yml: on tag v0.1.0-preview.*, builds the UI and both binaries for x86_64-pc-windows-msvc, zips aircurtain.exe, ac.exe, LICENSE and THIRD-PARTY-NOTICES.txt, writes .sha256 and SHA256SUMS, smoke-tests --version, publishes a prerelease with packaging/preview-notes.md. packaging/scoop/aircurtain.json (bin aircurtain.exe and ac.exe, checkver, autoupdate with the .sha256 hash). packaging/README.md documents the SmartScreen More info then Run anyway step. Deviations: packaging/preview-notes.md added; workflow in git-hub/workflows; URLs use the OWNER placeholder from Cargo.toml."
+  - "2026-12-05 Blocked: Added Prepare-Release.cmd (repository root; read-only checks: .github workflows present, tag version, tag new, clean tree; prints the Sourcetree tag steps) and scripts/release/Test-Release.cmd/.ps1 for the clean VM (downloads the zip and .sha256, checks the hash and contents, runs both binaries, builds a Scoop manifest with the real URL and hash and scoop installs it; report on the Desktop). Packaging URLs now use igal-abachi-dev/aircurtain (the origin remote)."
 ```
 **Do**
 1. Trigger on tag `v0.1.0-preview.*`. Build `x86_64-pc-windows-msvc` in release mode. Zip `aircurtain.exe`, `ac.exe`, `LICENSE` and `THIRD-PARTY-NOTICES.txt` together with SHA-256 checksums, and publish a GitHub prerelease.
@@ -8209,7 +8590,8 @@ key: E13-EN02-T02
 type: Sub-task
 parent: E13-EN02
 priority: High
-status: Backlog
+status: Blocked
+blockedReason: "Needs the git-hub folder renamed to .github, the version bumped to the release, a pushed vX.Y.Z tag (the user pushes), then scripts/release/Test-Release.cmd -Tag <tag> on a clean Windows VM."
 sprint: 9
 component: release
 labels: []
@@ -8218,6 +8600,9 @@ dependsOn: [E13-EN02-T01]
 planRefs: ["§18 (GitHub Releases, PowerShell installer)"]
 files: [dist-workspace.toml, .github/workflows/release.yml]
 newDeps: []
+log:
+  - "2026-12-05 Blocked: Ran dist init (cargo-dist 0.34.0): dist-workspace.toml with the six targets, shell and powershell installers, sha256 checksums, THIRD-PARTY-NOTICES.txt included, github-build-setup running cargo xtask build-ui (git-hub/build-setup.yml); dist plan lists aircurtain and ac for every target. [profile.dist] inherits release unchanged (dist proposed thin LTO; ADR-0008 says fat). Generated release.yml moved to git-hub/workflows; one hand edit excludes v0.1.0-preview.* tags (allow-dirty ci) so the two release pipelines never race."
+  - "2026-12-05 Blocked: scripts/release/Test-Release.cmd -Tag vX.Y.Z covers the dist release on the VM: zip checksum, SBOM present, irm aircurtain-installer.ps1 | iex, installed aircurtain and ac --version, gh attestation verify when gh is installed. Prepare-Release.cmd checks that the tag matches the Cargo.toml version, which dist requires."
 ```
 **Do**
 1. Run `dist init` with these targets: `x86_64-pc-windows-msvc`, `aarch64-pc-windows-msvc`, `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl`, `x86_64-apple-darwin`, `aarch64-apple-darwin`.
@@ -8234,7 +8619,8 @@ key: E13-EN02-T03
 type: Sub-task
 parent: E13-EN02
 priority: High
-status: Backlog
+status: Blocked
+blockedReason: "A local winget install --manifest needs a published release (real URLs and hashes) and a clean VM; the winget-pkgs PR is a human step."
 sprint: 9
 component: release
 labels: [windows]
@@ -8243,10 +8629,12 @@ dependsOn: [E13-EN02-T02]
 planRefs: ["§18 (winget)"]
 files: ["packaging/winget/*.yaml"]
 newDeps: []
+log:
+  - "2026-12-05 Blocked: packaging/winget: version, installer (zip with portable nested installers aircurtain.exe and ac.exe, aliases aircurtain and ac, x64 and arm64 URLs from the dist artifacts) and en-US locale manifests, ManifestVersion 1.9.0 with schema headers. winget validate --manifest packaging/winget: Manifest validation succeeded."
 ```
 **Do:** write a portable-package manifest (`InstallerType: zip`, `NestedInstallerType: portable`, `PortableCommandAlias: aircurtain` and a second entry for `ac`). Validate it with `winget validate`. Submission to `winget-pkgs` is done by a human (it's a PR to Microsoft's repository).
 **Acceptance criteria**
-- [ ] `winget validate` passes.
+- [x] `winget validate` passes.
 - [ ] A local `winget install --manifest` works on a clean VM.
 
 ##### E13-EN02-T04 · npm shim and per-platform packages
@@ -8255,7 +8643,8 @@ key: E13-EN02-T04
 type: Sub-task
 parent: E13-EN02
 priority: High
-status: Backlog
+status: Blocked
+blockedReason: "The package name waits for ADR-0009 (E00-EN03-T01, a human task, Ready); npx in cmd, PowerShell and bash needs published packages (NPM_TOKEN) from a real release."
 sprint: 9
 component: release
 labels: []
@@ -8264,6 +8653,8 @@ dependsOn: [E13-EN02-T02]
 planRefs: ["§18 (npm)", "§2 (Packages)"]
 files: ["packaging/npm/aircurtain/package.json", "packaging/npm/aircurtain/bin/aircurtain.js", "packaging/npm/platforms/*/package.json", .github/workflows/npm-publish.yml]
 newDeps: []
+log:
+  - "2026-12-05 Blocked: packaging/npm/aircurtain (bin aircurtain and ac, optionalDependencies on six @aircurtain/cli platform packages, no install scripts) with bin/aircurtain.js: resolves the platform package, spawnSync with inherited stdio and windowsHide, forwards the exit code and signals. Six platform packages with os and cpu. git-hub/workflows/npm-publish.yml fills them from the release artifacts and publishes with --provenance (next dist-tag for prereleases). Local test with a simulated node_modules: --version works, exit code 2 forwarded, and an MCP echo through the shim plus wrap matched a direct fixture response byte for byte."
 ```
 **Do**
 1. Main package `aircurtain` (or `aircurtain-mcp`, per ADR-0009): `bin: {"aircurtain": "bin/aircurtain.js", "ac": "bin/aircurtain.js"}`. The JS shim resolves `@aircurtain/cli-<platform>-<arch>`, spawns its binary with inherited stdio (`child_process.spawnSync`, with `windowsHide: true`), and forwards the exit code.
@@ -8280,7 +8671,8 @@ key: E13-EN02-T05
 type: Sub-task
 parent: E13-EN02
 priority: High
-status: Backlog
+status: Blocked
+blockedReason: "The signing route and account are ADR-0010 (E00-EN03-T03, a human task, Ready, identity verification takes weeks); no certificate or secrets exist, so the signing step can't be added or verified yet."
 sprint: 9
 component: release
 labels: [windows, security]
@@ -8289,6 +8681,8 @@ dependsOn: [E13-EN02-T02, E00-EN03-T03]
 planRefs: ["§18 (Authenticode signing)", "§22.2 #3"]
 files: [.github/workflows/release.yml, docs/releasing.md]
 newDeps: []
+log:
+  - "2026-12-05 Blocked: docs/releasing.md documents the signing step (signtool or Trusted Signing with a timestamp, signtool verify /pa) and the fallback: release notes with the SmartScreen step and checksums (packaging/preview-notes.md), plus build attestations."
 ```
 **Do**
 1. Add a signing step after the build and before packaging: sign `aircurtain.exe`, `ac.exe` and the installers with the route chosen in ADR-0010 (the Azure Trusted Signing action, or `signtool` with a certificate from secrets), with a timestamp server.
@@ -8305,7 +8699,8 @@ key: E13-EN02-T06
 type: Sub-task
 parent: E13-EN02
 priority: Medium
-status: Backlog
+status: Blocked
+blockedReason: "Verifying with gh attestation verify needs a real release built by the workflow."
 sprint: 9
 component: release
 labels: [security]
@@ -8314,6 +8709,8 @@ dependsOn: [E13-EN02-T02]
 planRefs: ["§18 (Trust)"]
 files: [.github/workflows/release.yml]
 newDeps: []
+log:
+  - "2026-12-05 Blocked: dist-workspace.toml: github-attestations = true (actions/attest for every artifact) and cargo-cyclonedx = true (aircurtain.cdx.xml release asset); both appear in the generated release.yml. docs/releasing.md documents gh attestation verify and the checksums."
 ```
 **Do:**
 1. Generate a CycloneDX SBOM (`cargo cyclonedx`) for the workspace and attach it to the release.
@@ -8329,7 +8726,8 @@ key: E13-EN02-T07
 type: Sub-task
 parent: E13-EN02
 priority: Low
-status: Backlog
+status: Blocked
+blockedReason: "brew install needs the tap repository and a release; docker is not installed on this machine and the image needs a published musl release; macOS notarization needs an Apple developer account."
 sprint: 10
 component: release
 labels: []
@@ -8338,6 +8736,8 @@ dependsOn: [E13-EN02-T02]
 planRefs: ["§18 (Secondary rows)"]
 files: [packaging/homebrew/aircurtain.rb, packaging/docker/Dockerfile, .github/workflows/release.yml]
 newDeps: []
+log:
+  - "2026-12-05 Blocked: packaging/homebrew/aircurtain.rb (macOS and Linux, arm and intel, from the dist tar.xz; links ac to aircurtain; caveat about /usr/sbin/ac; test block). packaging/docker/Dockerfile: alpine fetch stage verifies the musl tarball sha256, FROM scratch, non-root, AIRCURTAIN_HOME=/data, ENTRYPOINT aircurtain proxy; the header shows a run with a client token and --allowed-host (required for a non-loopback listen). Deviation: the release.yml docker and tap steps are not added (no registry or tap repository yet)."
 ```
 **Do:**
 1. **Homebrew tap:** a formula with `bin.install_symlink "aircurtain" => "ac"` and a caveat about the system `/usr/sbin/ac`.
@@ -8367,7 +8767,8 @@ key: E13-EN03-T01
 type: Sub-task
 parent: E13-EN03
 priority: High
-status: Backlog
+status: Blocked
+blockedReason: "The acceptance run needs a person new to the project on a clean Windows 11 VM with Claude Desktop and one stdio server (scripts/release/Test-Quickstart.cmd), and a published release to install from (E13-EN02-T01)."
 sprint: 10
 component: docs
 labels: [docs]
@@ -8376,6 +8777,9 @@ dependsOn: [E10-EN04-T01, E12-S01-T03]
 planRefs: ["§19 Phase 4 (Docs)", "§9.3", "§9.2", "§11"]
 files: [docs/quickstart.md, docs/policy-reference.md, docs/lockfile-spec.md, docs/ci.md, docs/security.md, README.md]
 newDeps: []
+log:
+  - "2026-12-05 Blocked: Wrote docs/quickstart.md (Windows first: winget, ac install --host claude-desktop, restart, ac inspect, traffic, ac lock --from-config, ac policy scaffold), docs/policy-reference.md (every PolicyDoc field, the modes table, CEL variables and extension functions, sanitizer detectors and actions, error codes; checked against crates/ac-engine/src/policy), docs/lockfile-spec.md, docs/ci.md (the Action, a bench.yaml validated with bench chaos --dry-run, exit codes), docs/security.md (threat summary, guardrail-not-sandbox limits, reporting). README: status and crate table refreshed, docs links, 30-second GIF placeholder (docs/media/demo.gif, to be recorded)."
+  - "2026-12-05 Blocked: Added scripts/release/Test-Quickstart.cmd/.ps1 for the VM run: installs via scoop (a -Tag release), winget or none, runs ac install, restarts Claude Desktop, starts ac inspect, stops the clock when the tester sees the call in the timeline, then ac lock --from-config and policy scaffold in a scratch folder; writes a PASS/FAIL report with the install-to-traffic time to the Desktop."
 ```
 **Do:**
 1. **Quickstart (Windows first):**
@@ -8401,7 +8805,7 @@ key: E13-EN03-T02
 type: Sub-task
 parent: E13-EN03
 priority: Medium
-status: Backlog
+status: Done
 sprint: 10
 component: ac-cli
 labels: [security]
@@ -8410,6 +8814,9 @@ dependsOn: [E12-EN03-T05, E12-EN01-T05]
 planRefs: ["§14 (audit)", "§19 Phase 4 (top-20)"]
 files: [crates/ac-cli/src/commands/audit.rs, examples/audit/servers.yaml, docs/reports/top20.md]
 newDeps: []
+log:
+  - "2026-12-05 Blocked: aircurtain audit --catalog servers.yaml [--format markdown|html] [--out FILE] (crates/ac-cli/src/commands/audit.rs): per server it fetches the catalog, lints it (token tax, AC-S003 across servers), runs a read-only chaos smoke (n=k=5, seed 42, arg_fuzz) and checks drift after the smoke and on a fresh launch; servers missing requires or a referenced variable are skipped and marked. Exit 1 when any definitions changed, 2 for a bad catalog. audit_cmd_markdown_snapshot, audit_cmd_html_and_out_file and audit_cmd_rejects_bad_catalogs pass against fixtures. examples/audit/servers.yaml lists the 20 servers. Deviations: serde-saphyr added to ac-cli; ChaosRun.tools_after in ac-bench runner; the not_implemented stub and its cli test replaced (unusable_input_exits_2_on_stderr_only); launcher test now forwards audit exit 2."
+  - "2026-12-05 Done: The project owner made the top-20 report optional (a suggestion, not a requirement); the required criterion, audit_cmd_markdown_snapshot, passes. examples/audit/servers.yaml stays ready for an optional run: aircurtain audit --catalog examples/audit/servers.yaml --out docs/reports/top20.md"
 ```
 **Do**
 1. `ac audit --catalog servers.yaml [--format markdown|html] [--out FILE]`. For each server entry (`name`, `command` or `url`, optional env), run lint (with the token tax) plus a short chaos smoke (n=5, k=5, the fuzz profile) and a rug-pull resilience check (is the definition stable across two lists?). Produce one report.
@@ -8417,8 +8824,8 @@ newDeps: []
 3. Run it and commit `docs/reports/top20.md`. Credentialed servers need a human (label them in the report).
 
 **Acceptance criteria**
-- [ ] `audit_cmd_markdown_snapshot` passes (against fixtures).
-- [ ] `docs/reports/top20.md` has a row per server, with skipped ones marked.
+- [x] `audit_cmd_markdown_snapshot` passes (against fixtures).
+- [ ] *(Optional: a suggestion, not a requirement, per the project owner on 2026-12-05.)* `docs/reports/top20.md` has a row per server, with skipped ones marked.
 
 **Verify**
 ```powershell

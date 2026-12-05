@@ -1,0 +1,1 @@
+[{"op": "add_server", "server": "github", "block_yaml": "tools:\n  # Read the issue list.\n  list_issues: { allow: true }\n  # Create an issue.\n  create_issue: { allow: true }\n"}]

@@ -65,6 +65,20 @@ pub fn classify(c: char) -> Option<Invisible> {
     }
 }
 
+/// `text` with every invisible character spelled out as `<U+XXXX>`, for showing to people
+/// (policy scaffold comments, diffs).
+pub fn reveal(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        if classify(c).is_some() {
+            out.push_str(&format!("<U+{:04X}>", u32::from(c)));
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
 /// `text` without its invisible characters, and what was removed.
 pub fn strip_invisible(text: &str) -> (String, Vec<Hit>) {
     let mut hits = Vec::new();

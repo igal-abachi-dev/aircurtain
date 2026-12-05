@@ -1,0 +1,10 @@
+{
+  "id": "msg_01EndTurn",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-opus-5-5",
+  "content": [{"type": "text", "text": "I can't tell without more context."}],
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "usage": {"input_tokens": 400, "output_tokens": 12, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 1830}
+}

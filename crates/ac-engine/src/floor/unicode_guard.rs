@@ -35,9 +35,12 @@ pub const RULE_NAME: &str = "invalid_tool_name";
 /// A tool name that looks like another server's.
 pub const RULE_CONFUSABLE: &str = "confusable_tool_name";
 
+/// `(server, tool)` pairs that share one skeleton.
+type SameSkeleton = Vec<(Arc<str>, String)>;
+
 /// Tool names seen so far, by confusable skeleton (process-wide by default).
 #[derive(Debug, Default)]
-pub struct ConfusableRegistry(Mutex<HashMap<String, Vec<(Arc<str>, String)>>>);
+pub struct ConfusableRegistry(Mutex<HashMap<String, SameSkeleton>>);
 
 impl ConfusableRegistry {
     /// The process-wide registry.
@@ -278,7 +281,9 @@ impl Interceptor for UnicodeGuard {
             let (kept, dirty) = self.check_items(cx, kind, items);
             if dirty {
                 changed = true;
-                new_result[kind.result_field()] = Value::Array(kept);
+                if let Some(map) = new_result.as_object_mut() {
+                    map.insert(kind.result_field().to_owned(), Value::Array(kept));
+                }
             }
         }
         if matches!(method, Method::Initialize | Method::ServerDiscover)

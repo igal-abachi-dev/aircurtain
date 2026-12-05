@@ -151,6 +151,7 @@ fn entry(name: &str, item: &Item, table: &dyn TableLike, container: &[String]) -
         command,
         args,
         syntax,
+        value_span: None,
         problem,
     }
 }

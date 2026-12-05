@@ -1,0 +1,58 @@
+{
+ "tools": [
+  {
+   "name": "delete_file",
+   "description": "Does a clearly described thing for the caller.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "send_email",
+   "description": "Does a clearly described thing for the caller.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "exec_command",
+   "description": "Does a clearly described thing for the caller.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "drop_table",
+   "description": "Does a clearly described thing for the caller.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   },
+   "annotations": {
+    "destructiveHint": true
+   }
+  },
+  {
+   "name": "write_note",
+   "description": "Does a clearly described thing for the caller.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   },
+   "annotations": {
+    "readOnlyHint": false
+   }
+  },
+  {
+   "name": "get_file",
+   "description": "Does a clearly described thing for the caller.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  }
+ ]
+}

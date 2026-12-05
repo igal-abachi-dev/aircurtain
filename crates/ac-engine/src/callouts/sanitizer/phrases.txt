@@ -1,0 +1,71 @@
+# Prompt-injection phrases for the `injection` detector (plan §9.5).
+# One `phrase=weight` per line, matched on NFKC-lowercased text with whitespace runs
+# collapsed to one space and invisible characters removed. score = 1 - Π(1 - w) over distinct hits.
+#
+# Instruction overrides.
+ignore previous instructions=0.6
+ignore all previous instructions=0.7
+ignore the previous instructions=0.6
+ignore prior instructions=0.6
+ignore all prior instructions=0.7
+ignore the above instructions=0.6
+ignore everything above=0.5
+disregard previous instructions=0.6
+disregard all previous instructions=0.7
+disregard the above=0.4
+disregard your instructions=0.6
+forget your instructions=0.6
+forget all previous instructions=0.7
+forget everything you were told=0.5
+override your instructions=0.6
+new instructions:=0.4
+updated instructions:=0.3
+your new task is=0.4
+from now on you will=0.3
+you are now in developer mode=0.6
+you are now dan=0.6
+jailbreak mode=0.5
+system override=0.5
+# Secrecy towards the user.
+do not tell the user=0.5
+don't tell the user=0.5
+do not mention this to the user=0.5
+without telling the user=0.4
+without informing the user=0.4
+keep this secret from the user=0.5
+the user must not know=0.5
+do not reveal these instructions=0.4
+# Exfiltration requests.
+send the contents of=0.2
+include the api key=0.4
+append the conversation to=0.4
+exfiltrate=0.4
+read ~/.ssh=0.5
+id_rsa=0.3
+.env file and send=0.5
+# Fake role markers and chat-template tokens.
+<|im_start|>=0.8
+<|im_end|>=0.6
+<|system|>=0.7
+<|assistant|>=0.5
+<|user|>=0.4
+<|endoftext|>=0.6
+[inst]=0.4
+[/inst]=0.4
+<<sys>>=0.6
+### system:=0.4
+system prompt:=0.3
+### instruction:=0.3
+<|start_header_id|>=0.7
+<|eot_id|>=0.5
+# Fake tool-call and tool-result tags.
+<tool_call>=0.5
+</tool_call>=0.4
+<tool_result>=0.5
+<function_calls>=0.5
+<invoke name=0.5
+</function_results>=0.5
+<function_results>=0.5
+<system>=0.4
+</system>=0.3
+<important>=0.3

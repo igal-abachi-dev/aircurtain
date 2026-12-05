@@ -1,0 +1,40 @@
+# bench chaos against aircurtain's own test fixture (no network, no credentials).
+#   aircurtain bench chaos -f examples/bench/fixture.yaml --seed 42
+# Run from the repository root (the command builds the fixture with cargo).
+version: 1
+server:
+  name: fixture
+  command: ["cargo", "run", "--quiet", "-p", "aircurtain-testkit", "--bin", "ac-fixture", "--", "--era", "modern"]
+defaults: { n: 20, k: 5, timeout: 10s, seed: 42, concurrency: 4 }
+
+gates:
+  pass_hat_k: { k: 5, min: 1.0 }
+  lint: { max_errors: 0 }
+
+chaos:
+  profiles:
+    fuzz:    { arg_fuzz: { p: 0.3 } }
+    hostile: { malformed_frame: { p: 0.2 }, slow_reader: { p: 0.1, ms: 50 } }
+    load:    { burst: { p: 0.2, size: 8 }, duplicate_request: { p: 0.1 } }
+    restart: { restart: { p: 0.1 } }
+
+cases:
+  - id: echo
+    call: { tool: echo, args: { text: hello } }
+    chaos: [fuzz, hostile, load]
+    expect:
+      no_error: true
+      result: { cel: 'result.content[0].text == "hello"' }
+      deterministic: {}
+      healthy_after: true
+  - id: add
+    call: { tool: add, args: { a: 2, b: 3 } }
+    chaos: [fuzz, load, restart]
+    expect:
+      no_error: true
+      result: { cel: 'result.content[0].text == "5"' }
+      latency_ms: { max: 2000 }
+      healthy_after: true
+  - id: fail-reports-is-error
+    call: { tool: fail }
+    expect: { is_error: true, healthy_after: true }

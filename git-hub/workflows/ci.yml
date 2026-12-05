@@ -13,10 +13,39 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-nextest,cargo-deny
+      # The official MCP SDKs for the proxy interop tests (crates/ac-cli/tests/e2e_proxy.rs):
+      # TypeScript v1 and v2 clients, the TypeScript v2 servers (server-everything and
+      # server-ts.mjs), and the Python v2 server. AC_REQUIRE_INTEROP makes those tests fail
+      # rather than skip when any of them is missing.
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: pnpm install --frozen-lockfile
+        working-directory: crates/ac-testkit/interop
+      # The Python SDK v2 interop server (crates/ac-testkit/interop-py, mcp pinned in uv.lock).
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen
+        working-directory: crates/ac-testkit/interop-py
+      # The real-world stack (crates/ac-cli/tests/e2e_realworld.rs): the TypeScript MCP v2
+      # gateway's packages and Go for the orders service (chi pinned in go.sum).
+      # AC_REQUIRE_REALWORLD makes that test fail rather than skip without them.
+      - run: pnpm install --frozen-lockfile
+        working-directory: crates/ac-testkit/realworld
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: crates/ac-testkit/realworld/orders-api/go.mod
+          cache-dependency-path: crates/ac-testkit/realworld/orders-api/go.sum
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo nextest run --workspace --profile ci
+        env:
+          AC_REQUIRE_INTEROP: "1"
+          AC_REQUIRE_REALWORLD: "1"
       - run: cargo deny check
+      - run: cargo xtask threat-check
   linux:
     runs-on: ubuntu-latest
     steps: *checks
@@ -29,7 +58,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [strict_json, frame_decode, ndjson_decode, sse_decode, header_decode]
+        target: [strict_json, frame_decode, ndjson_decode, sse_decode, header_decode,
+                 cel_compile_eval, pathnorm, netclass_url, mrtr_normalize, policy_yaml_load]
     steps:
       - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@nightly

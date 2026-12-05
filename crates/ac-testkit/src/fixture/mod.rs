@@ -13,6 +13,7 @@ macro_rules! log {
     }};
 }
 
+mod auth;
 mod behaviour;
 mod http;
 mod io;
@@ -68,6 +69,9 @@ pub(crate) struct Args {
     idle: bool,
 }
 
+/// Extra behaviours from the environment (see [`run`]).
+const BEHAVIOUR_ENV: &str = "AC_FIXTURE_BEHAVIOUR";
+
 /// How long an `--idle` process lives before exiting on its own, so a leaked
 /// grandchild never outlives a test run for long.
 const IDLE_LIFETIME: Duration = Duration::from_secs(600);
@@ -93,7 +97,20 @@ async fn run(args: Args) -> ExitCode {
         tokio::time::sleep(IDLE_LIFETIME).await;
         return ExitCode::SUCCESS;
     }
-    let behaviours = match Behaviours::parse(&args.behaviours) {
+    // `AC_FIXTURE_BEHAVIOUR` (comma-separated, after the flags, so it wins) changes a
+    // server without changing the command line a host config holds: a server update
+    // between two host restarts.
+    let mut raw = args.behaviours.clone();
+    if let Ok(extra) = std::env::var(BEHAVIOUR_ENV) {
+        raw.extend(
+            extra
+                .split(',')
+                .map(str::trim)
+                .filter(|item| !item.is_empty())
+                .map(str::to_owned),
+        );
+    }
+    let behaviours = match Behaviours::parse(&raw) {
         Ok(behaviours) => behaviours,
         Err(error) => {
             log!("ac-fixture: {error}");

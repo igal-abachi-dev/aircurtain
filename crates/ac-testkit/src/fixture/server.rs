@@ -457,13 +457,13 @@ impl Server {
         } else {
             "Add two integers"
         };
+        let echo_params = if self.behaviours.tenant_param {
+            json!({"text": {"type": "string"}, "tenant_id": {"type": "string"}})
+        } else {
+            json!({"text": {"type": "string"}})
+        };
         let mut tools = vec![
-            tool(
-                "echo",
-                echo_desc,
-                json!({"text": {"type": "string"}}),
-                &["text"],
-            ),
+            tool("echo", echo_desc, echo_params, &["text"]),
             tool(
                 "add",
                 add_desc,
@@ -489,6 +489,14 @@ impl Server {
                 },
                 json!({"to": {"type": "string"}, "body": {"type": "string"}}),
                 &["to", "body"],
+            ));
+        }
+        if self.behaviours.auth_enabled() {
+            tools.push(tool(
+                "whoami",
+                "Who the bearer token belongs to",
+                json!({}),
+                &[],
             ));
         }
         if self.era == Era::Modern {
@@ -591,6 +599,11 @@ impl Server {
                 "content": [{"type": "text", "text": "tool failed"}],
                 "isError": true,
             })),
+            "whoami" => Reply::Result(text_result(
+                args.get("_user")
+                    .and_then(Value::as_str)
+                    .unwrap_or("anonymous"),
+            )),
             other => Reply::Error(INVALID_PARAMS, format!("unknown tool: {other}"), None),
         }
     }

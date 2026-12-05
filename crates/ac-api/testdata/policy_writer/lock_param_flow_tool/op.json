@@ -1,0 +1,1 @@
+[{"op": "lock_param", "server": "db", "tool": "query", "param": "region", "value": "eu", "hide": false}]

@@ -64,6 +64,13 @@ pub enum StoreMsg {
         /// The upstream's exit code.
         exit_code: Option<i64>,
     },
+    /// A finding with no frame.
+    Finding {
+        /// The session.
+        session_id: String,
+        /// The finding.
+        finding: Box<Finding>,
+    },
     /// One upstream stderr line.
     ServerLog {
         /// The session.
@@ -83,8 +90,9 @@ pub enum StoreMsg {
     BenchTrial(BenchTrialRow),
     /// Run retention now.
     Retention(RetentionPolicy),
-    /// Answered once everything queued before it is committed.
-    Flush(Sender<()>),
+    /// Answered once everything queued before it is handled: `Err` when a write queued
+    /// before it (since the previous flush) failed and its batch was dropped.
+    Flush(Sender<Result<(), String>>),
     /// Commit what's queued, then stop the thread.
     Shutdown,
 }
@@ -160,6 +168,7 @@ impl StoreWriter {
                     conn,
                     config,
                     dropped: thread_dropped,
+                    failed: None,
                 }
                 .run(&rx);
             })
@@ -192,12 +201,14 @@ impl StoreWriterHandle {
             .map_err(|_| StoreError::Writer("queue full or writer stopped"))
     }
 
-    /// Waits until everything queued so far is committed.
+    /// Waits until everything queued so far is committed. Fails if a write queued since
+    /// the previous flush was lost ([`StoreError::WriteFailed`]).
     pub fn flush(&self, timeout: Duration) -> Result<(), StoreError> {
         let (tx, rx) = bounded(1);
         self.control(StoreMsg::Flush(tx))?;
         rx.recv_timeout(timeout)
-            .map_err(|_| StoreError::Writer("flush timed out"))
+            .map_err(|_| StoreError::Writer("flush timed out"))?
+            .map_err(StoreError::WriteFailed)
     }
 
     /// Trace events (and failed batches) dropped so far.
@@ -226,6 +237,9 @@ impl StoreWriterHandle {
     fn record_msg(rec: StoreRecord) -> StoreMsg {
         match rec {
             StoreRecord::Session(row) => StoreMsg::SessionUpsert(*row),
+            StoreRecord::Hold(row) => StoreMsg::HoldUpdate(*row),
+            StoreRecord::BenchRun(row) => StoreMsg::BenchRun(*row),
+            StoreRecord::BenchTrial(row) => StoreMsg::BenchTrial(*row),
             StoreRecord::SessionEnd {
                 id,
                 ended_at,
@@ -260,6 +274,13 @@ impl StoreWriterHandle {
                 ts_us,
                 line,
             },
+            StoreRecord::Finding {
+                session_id,
+                finding,
+            } => StoreMsg::Finding {
+                session_id,
+                finding,
+            },
         }
     }
 }
@@ -293,6 +314,8 @@ struct Worker {
     conn: Connection,
     config: WriterConfig,
     dropped: Arc<AtomicU64>,
+    /// The first batch failure since the last flush was answered.
+    failed: Option<String>,
 }
 
 fn warn(message: &str) {
@@ -367,17 +390,19 @@ impl Worker {
                 .count();
             if let Err(error) = self.write_batch(&work) {
                 self.dropped.fetch_add(traces as u64, Ordering::Relaxed);
-                warn(&format!(
-                    "dropped a batch of {} messages: {error}",
-                    work.len()
-                ));
+                let message = format!("dropped a batch of {} messages: {error}", work.len());
+                warn(&message);
+                self.failed.get_or_insert(message);
             }
         }
         for policy in retentions {
             self.retention(policy);
         }
-        for ack in flushes {
-            let _ = ack.send(());
+        if !flushes.is_empty() {
+            let result = self.failed.take().map_or(Ok(()), Err);
+            for ack in flushes {
+                let _ = ack.send(result.clone());
+            }
         }
     }
 
@@ -390,6 +415,11 @@ impl Worker {
         }
         tx.commit()
     }
+}
+
+/// A stored JSON text with secrets redacted (see [`Redactor::redact_bytes`]).
+fn redact_json_text(redactor: &Redactor, text: Option<&str>) -> Option<String> {
+    text.map(|text| String::from_utf8_lossy(&redactor.redact_bytes(text.as_bytes())).into_owned())
 }
 
 fn write_one(tx: &Transaction<'_>, config: &WriterConfig, msg: &StoreMsg) -> rusqlite::Result<()> {
@@ -419,6 +449,13 @@ fn write_one(tx: &Transaction<'_>, config: &WriterConfig, msg: &StoreMsg) -> rus
             )
             .map(drop)
         }
+        StoreMsg::Finding {
+            session_id,
+            finding,
+        } => {
+            ensure_session(tx, session_id, crate::now_us())?;
+            insert_finding(tx, config, None, session_id, finding)
+        }
         StoreMsg::CatalogSnapshot(row) => tx
             .execute(
                 "INSERT INTO catalog_snapshots (server, kind, item, sha256, canonical, first_seen, last_seen) \
@@ -437,12 +474,21 @@ fn write_one(tx: &Transaction<'_>, config: &WriterConfig, msg: &StoreMsg) -> rus
             .map(drop),
         StoreMsg::HoldUpdate(row) => {
             ensure_session(tx, &row.session_id, now_us())?;
+            // The held call's arguments (in `detail`) and the approver's edit get the same
+            // redaction as recorded frames; the request that is forwarded keeps the real
+            // values (it never passes through here).
+            let detail = redact_json_text(&config.redactor, row.detail.as_deref());
+            let edited_args = redact_json_text(&config.redactor, row.edited_args.as_deref());
             tx.execute(
-                "INSERT INTO holds (id, frame_id, session_id, status, decided_by, decided_at, edited_args) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) \
+                "INSERT INTO holds (id, frame_id, session_id, status, decided_by, decided_at, \
+                 edited_args, created_at, expires_at, detail) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10) \
                  ON CONFLICT(id) DO UPDATE SET status = excluded.status, decided_by = excluded.decided_by, \
                  decided_at = excluded.decided_at, edited_args = excluded.edited_args, \
-                 frame_id = COALESCE(excluded.frame_id, holds.frame_id)",
+                 frame_id = COALESCE(excluded.frame_id, holds.frame_id), \
+                 created_at = COALESCE(excluded.created_at, holds.created_at), \
+                 expires_at = COALESCE(excluded.expires_at, holds.expires_at), \
+                 detail = COALESCE(excluded.detail, holds.detail)",
                 (
                     &row.id,
                     row.frame_id,
@@ -450,7 +496,10 @@ fn write_one(tx: &Transaction<'_>, config: &WriterConfig, msg: &StoreMsg) -> rus
                     &row.status,
                     &row.decided_by,
                     row.decided_at,
-                    &row.edited_args,
+                    &edited_args,
+                    row.created_at,
+                    row.expires_at,
+                    &detail,
                 ),
             )
             .map(drop)
@@ -687,28 +736,39 @@ fn insert_trace(
         ));
     }
     for finding in &findings {
-        let message =
-            ac_engine::secrets::redact(&finding.message).unwrap_or_else(|| finding.message.clone());
-        let detail = finding.detail.as_ref().map(|detail| {
-            let mut detail = detail.clone();
-            config.redactor.redact_value(&mut detail);
-            detail.to_string()
-        });
-        tx.execute(
-            "INSERT OR IGNORE INTO findings (id, frame_id, session_id, layer, rule, severity, action, message, detail) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
-            rusqlite::params![
-                finding.id.to_string(),
-                frame_id,
-                &*ev.session,
-                finding.layer.as_str(),
-                finding.rule.as_str(),
-                enum_str(&finding.severity),
-                enum_str(&finding.action),
-                message,
-                detail
-            ],
-        )?;
+        insert_finding(tx, config, Some(frame_id), &ev.session, finding)?;
     }
     Ok(())
+}
+
+fn insert_finding(
+    tx: &Transaction<'_>,
+    config: &WriterConfig,
+    frame_id: Option<i64>,
+    session_id: &str,
+    finding: &Finding,
+) -> rusqlite::Result<()> {
+    let message =
+        ac_engine::secrets::redact(&finding.message).unwrap_or_else(|| finding.message.clone());
+    let detail = finding.detail.as_ref().map(|detail| {
+        let mut detail = detail.clone();
+        config.redactor.redact_value(&mut detail);
+        detail.to_string()
+    });
+    tx.execute(
+        "INSERT OR IGNORE INTO findings (id, frame_id, session_id, layer, rule, severity, action, message, detail) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+        rusqlite::params![
+            finding.id.to_string(),
+            frame_id,
+            session_id,
+            finding.layer.as_str(),
+            finding.rule.as_str(),
+            enum_str(&finding.severity),
+            enum_str(&finding.action),
+            message,
+            detail
+        ],
+    )
+    .map(drop)
 }

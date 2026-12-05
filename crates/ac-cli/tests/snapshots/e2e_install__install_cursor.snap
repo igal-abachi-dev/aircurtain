@@ -4,6 +4,6 @@ expression: "normalize(&installed, &sandbox)"
 ---
 {
   "mcpServers": {
-    "demo": { "command": "<AIRCURTAIN>", "args": ["wrap", "--name", "demo", "--", "node", "demo.mjs", "${env:DEMO_DIRECTORY}"] }
+    "demo": { "command": "<AIRCURTAIN>", "args": ["wrap", "--name", "demo", "--workspace", "<PROJECT>", "--", "node", "demo.mjs", "${env:DEMO_DIRECTORY}"] }
   }
 }

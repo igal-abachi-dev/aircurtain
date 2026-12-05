@@ -146,3 +146,52 @@ async fn modern_restart_respawns_child() {
     assert_eq!(text_of(&add), "3", "{add}");
     assert!(!h.handle.is_finished());
 }
+
+#[tokio::test]
+async fn upstream_timeout_answers_the_host_and_cancels_upstream() {
+    let mut h = Harness::with(Options {
+        upstream_timeout: Some(Duration::from_secs(1)),
+        ..Options::default()
+    });
+    h.initialize_legacy().await;
+    h.request(json!(1), "tools/list", json!({})).await;
+    let started = std::time::Instant::now();
+    h.send_request(json!("t"), "tools/call", call("slow", json!({"ms": 30000})))
+        .await;
+    let reply = h.response(&json!("t")).await;
+    assert_eq!(reply["error"]["code"], -32013, "{reply}");
+    assert_eq!(reply["error"]["data"]["aircurtain"]["code"], "AC_TIMEOUT");
+    let waited = started.elapsed();
+    assert!(
+        waited >= Duration::from_millis(900) && waited < Duration::from_secs(10),
+        "{waited:?}"
+    );
+    // The server was told to stop.
+    h.log_line("notification notifications/cancelled").await;
+    // The session goes on; nothing else arrives for the timed-out request.
+    let echo = h
+        .request(
+            json!(2),
+            "tools/call",
+            call("echo", json!({"text": "still here"})),
+        )
+        .await;
+    assert_eq!(text_of(&echo), "still here");
+    h.assert_silent(Duration::from_millis(500)).await;
+}
+
+#[tokio::test]
+async fn upstream_timeout_does_not_count_the_approval_wait() {
+    let mut h = Harness::with(Options {
+        extra: vec![HoldSlow::new(Some(Duration::from_millis(1500)))],
+        upstream_timeout: Some(Duration::from_secs(1)),
+        ..Options::default()
+    });
+    h.initialize_legacy().await;
+    h.request(json!(1), "tools/list", json!({})).await;
+    // Held 1.5 s, longer than the limit, then answered at once by the server.
+    let reply = h
+        .request(json!(2), "tools/call", call("slow", json!({"ms": 10})))
+        .await;
+    assert!(reply.get("error").is_none(), "{reply}");
+}

@@ -110,7 +110,9 @@ async fn control_rejects_foreign_host_header() {
         &json!({}),
     )
     .await;
-    assert_eq!(status, 501, "localhost is accepted (mocks arrive with E07)");
+    // localhost passes the Host check; the empty mock body is then refused as a bad
+    // request (mocks exist since E11-EN02), not as a foreign host.
+    assert_eq!(status, 400, "localhost is accepted");
 }
 
 #[tokio::test]

@@ -1,0 +1,8 @@
+{
+  "id": "chatcmpl-4",
+  "object": "chat.completion",
+  "created": 1796000003,
+  "model": "llama3.3:70b",
+  "choices": [{"index": 0, "message": {"role": "assistant", "content": null}, "finish_reason": "content_filter"}],
+  "usage": {"prompt_tokens": 950, "completion_tokens": 0, "total_tokens": 950}
+}

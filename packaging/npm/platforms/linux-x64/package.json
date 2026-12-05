@@ -1,0 +1,16 @@
+{
+  "name": "@aircurtain/cli-linux-x64",
+  "version": "0.1.0",
+  "description": "The aircurtain binary for linux x64 (x86_64-unknown-linux-musl). Install the aircurtain package instead.",
+  "license": "BSD-3-Clause",
+  "homepage": "https://github.com/igal-abachi-dev/aircurtain",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/igal-abachi-dev/aircurtain.git",
+    "directory": "packaging/npm/platforms/linux-x64"
+  },
+  "os": ["linux"],
+  "cpu": ["x64"],
+  "files": ["bin/aircurtain", "LICENSE", "THIRD-PARTY-NOTICES.txt"],
+  "preferUnplugged": true
+}

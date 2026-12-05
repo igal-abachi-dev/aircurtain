@@ -15,7 +15,7 @@
 | **Modes** | **Dev mode** (no policy file): zero-config, every tool visible, Sublayer 1 still on. **Policy mode** (`mcp-policy.yaml` active): tools the policy doesn't list are **denied**. Allow-all exists only as an explicit per-server `"*"` rule (§9.3.0). |
 | **Order** | ① transparent proxy + RPC Optics → ② lockfile + policy (Security Gateway) → ③ bench + lint (Chaos Harness) → ④ hardening + launch. |
 | **Never in v1** | Desktop GUI framework, external DB/Redis/Docker dependency, SaaS/SSO/RBAC, Slack/webhook HITL, ML/LLM injection classifiers in the hot path, multi-turn agent orchestration. |
-| **Budgets** | Under 1 ms p99 added latency for passthrough, under 3 ms with the full WAF (frames ≤ 64 KiB). Binary under 25 MB with the UI embedded (Windows MSVC release). Under 30 MB RSS per wrapped server. Under 50 ms from spawn to the first forwarded frame. |
+| **Budgets** | Under 1 ms p99 added latency for passthrough, under 3 ms with the full WAF (frames ≤ 64 KiB). Binary under 40 MB with the UI embedded (Windows MSVC release; raised from 25 MB, ADR-0008). Under 30 MB RSS per wrapped server. Under 50 ms from spawn to the first forwarded frame. |
 
 ---
 
@@ -44,7 +44,7 @@
 | Live UI: timeline, detail, diff, edit & replay (live + sandbox), mocks | Multi-server aggregation behind one endpoint | Cloud control plane in the OSS binary |
 | `mcp.lock.json` for tools, prompts, resources, templates and instructions | Multi-turn agent pass^k (trace-backed mocks) | Trusting the host's own permission prompts as a security layer |
 | `mcp-policy.yaml`: allowlists, CEL rules, parameter lock/hide, capability and server-ask policy | OTel export (feature flag ready) | |
-| Floor: frame caps, strict JSON, Unicode smuggling, SSRF checks, path allowlists, header/body consistency | OAuth broker for stdio→HTTP | |
+| Floor: frame caps, strict JSON, Unicode smuggling, SSRF checks, path allowlists, header/body consistency | ~~OAuth broker for stdio→HTTP~~ (built in v1, 2026-12-05: §22.1 D11) | |
 | Sanitizer (deterministic regex/heuristics), local approve/deny holds | WASM plugin callouts, upstream sandboxing | |
 | `bench chaos`, `bench llm` (single-turn routing), linter, JUnit/SARIF/Markdown output, GitHub Action | Enterprise policy distribution / central audit | |
 | `install`/`uninstall` for 5 hosts (Claude Desktop, Claude Code, Cursor, VS Code, OpenAI Codex), `doctor`, winget/scoop/npx/cargo/brew/Docker packaging | | |
@@ -576,6 +576,7 @@ Deny semantics for asks:
 - Progress tokens we mint (`ac~…`) route `notifications/progress` to the UI only.
 - A host reusing an **in-flight** id is denied with `-32600` (MCP forbids reuse within a session).
 - Live replay of lifecycle methods (`initialize`, `notifications/initialized`) is blocked. The UI offers **sandbox replay** instead: a fresh upstream instance that the proxy initializes itself (legacy) or that needs nothing (modern).
+  - A sandbox replay runs in the live session's process, through its pipeline, policy snapshot, lockfile and approval broker, and under the live session's id: a `hold:` rule parks it as a hold of that session, which `aircurtain approve` and the UI resolve through the session's control endpoint (2026-12-05, review fix).
 - Modern era over HTTP: replay is simply a new POST with no shared state, so collision handling isn't needed.
 
 ### 8.5 Cancellation, progress, timeouts, crashes
@@ -1046,6 +1047,7 @@ llm:
    - Actions: **Pin**, **Pin all**, **Hide**, **Lock param**.
 5. **Policy:** effective policy per tool ("why was this allowed/denied" uses `explain`), pending UI edits with diff preview, and reload errors.
 6. **Approvals:** held calls showing args, the rule that triggered the hold, a countdown, and **Approve / Deny / Edit & approve**.
+   - The args shown are the stored, redacted copy (§9.6), and the edit sends the whole object back. The broker maps every placeholder left as shown (`[REDACTED]`, or a string equal to the original's `[REDACTED:<kind>]` form) back to the original value. A replaced value is kept as typed. An edit that would still forward a placeholder (text changed around a redacted secret, or a placeholder with no original) is refused (400) and the hold stays pending (2026-12-05, review fix).
 7. **Bench:** runs list; a per-case k-column ✓/✗ grid; pass@k vs pass^k; latency histograms; run-vs-run compare.
 
 State uses Svelte 5 runes stores, a hash router (no SvelteKit), and a WebSocket client with reconnect and `since` resume.
@@ -1162,8 +1164,9 @@ Interactive examples use `ac`. Host configs, CI and scripts use `aircurtain` (§
 
 | Command | Purpose | Key flags |
 |---|---|---|
-| `wrap [--name N] -- <cmd…>` / `wrap --url URL` | stdio proxy around a server (or a bridge to HTTP) | `--policy PATH` / `--no-policy`, `--workspace DIR`, `--lock`, `--locked`, `--headless`, `--open`, `--ui-port 6274`, `--chaos PROFILE`, `--db`, `--header K:V`, `--restart`, `--upstream-timeout` |
-| `proxy --listen ADDR (--upstream-url URL \| --upstream -- <cmd…>)` | Streamable HTTP WAF (sidecar) | `--client-token`, `--forward-auth`, `--headless` (default) |
+| `wrap [--name N] -- <cmd…>` / `wrap --url URL` | stdio proxy around a server (or a bridge to HTTP) | `--policy PATH` / `--no-policy`, `--workspace DIR`, `--lock`, `--locked`, `--headless`, `--open`, `--ui-port 6274`, `--chaos PROFILE`, `--db`, `--header K:V`, `--headers-from-env VAR`, `--oauth` (+ `--oauth-client-id`, `--oauth-client-secret-env`, `--oauth-scope`, `--oauth-client-credentials`, `--oauth-callback-port`), `--restart`, `--upstream-timeout` |
+| `proxy --listen ADDR (--upstream-url URL \| --upstream -- <cmd…>)` | Streamable HTTP WAF (sidecar) | `--client-token`, `--forward-auth` (+ `--public-url`), `--oauth`, `--headless` (default) |
+| `auth login URL` · `auth status` · `auth logout URL` | OAuth sign-in for remote servers (§22.1 D11) | `--no-browser`, `--client-id`, `--client-secret-env`, `--scope`, `--client-credentials`, `--callback-port` |
 | `inspect` | Standalone UI hub over the DB and live sessions | `--port`, `--db`, `--no-open` |
 | `install --host claude-desktop\|claude-code\|cursor\|vscode\|codex` | Wrap the servers in a host config: format-preserving, idempotent, backed up, absolute binary path (§14.1) | `--scope project\|user`, `--config PATH`, `--policy PATH`, `--only NAME`, `--remote`, `--dry-run` |
 | `uninstall --host …` | Restore the original entries exactly | `--scope`, `--config PATH`, `--dry-run` |
@@ -1191,10 +1194,11 @@ The five hosts use two file syntaxes (JSON/JSONC and TOML) and four schema shape
 | **OpenAI Codex** | `%USERPROFILE%\.codex\config.toml`; project `.codex\config.toml` | `~/.codex/config.toml`; `.codex/config.toml` | TOML, `[mcp_servers.<name>]` (`command`, `args`, `env`, …) | Edit with `toml_edit` so comments and layout survive. Project files load **only in trusted projects**, and the file nearest the working directory wins, so `--scope project` warns when the project isn't trusted. |
 
 **How an entry is rewritten (wrap):**
-- **stdio entry** `{command, args, env, …}` becomes `{command: "<abs>\aircurtain.exe", args: ["wrap", "--name", "<key>", ("--workspace", "<dir>")?, ("--policy", "<abs>")?, "--", <command>, <args…>], env: <unchanged>, …all other fields unchanged}`.
+- **stdio entry** `{command, args, env, …}` becomes `{command: "<abs>\aircurtain.exe", args: ["wrap", "--name", "<key>", "--workspace", "<dir>", ("--policy", "<abs>")?, "--", <command>, <args…>], env: <unchanged>, …all other fields unchanged}`.
+  - `--workspace` is always written (2026-12-05, review fix): `install --workspace`, else the folder `install` runs from. Hosts start servers in a folder of their own choosing (Claude Desktop: its install folder), so without it neither `mcp-policy.yaml` nor `mcp.lock.json` was found. `wrap` and `proxy` verify against `<workspace>/mcp.lock.json` whenever it exists (as the lockfile spec says); `--lock` makes a missing file an error.
   - Variables (`${VAR}`, `${env:NAME}`, `${input:id}`, `${workspaceFolder}`) are copied **verbatim**. The host still expands them before spawning, so their meaning doesn't change.
   - On Windows, an original `npx`/`.cmd` command is kept in the entry as written. Resolving it to `node.exe` + script happens at spawn time (§8.7), so the config stays readable and portable.
-- **Remote entries** (`url`, `type: http|sse|ws`) are **skipped by default** and listed in the report. `--remote` converts only entries with static `headers` into a stdio bridge (`wrap --url … --header …`). Entries that depend on host-managed OAuth, `headersHelper` or `ws` stay untouched in v1, because there's no OAuth broker yet (§20).
+- **Remote entries** (`url`, `type: http|sse|ws`) are **skipped by default** and listed in the report. `--remote` bridges Streamable HTTP entries in JSON configs (deviation, 2026-12-05: the whole entry is replaced, not just `command`/`args`): `{("type": "stdio")?, command: <abs>, args: ["wrap", "--name", N, …, "--url", U, ("--headers-from-env", "AIRCURTAIN_HEADERS" | "--oauth"), "--remote-entry", <base64url of the original entry text>], (env: {"AIRCURTAIN_HEADERS": <headers JSON>})?}`. Static headers go to `env`, never into `args`; entries without headers sign in with OAuth (D11). `uninstall` decodes `--remote-entry` and puts the original text back byte for byte. `ws`, the old HTTP+SSE transport, `headersHelper` and Codex TOML remote entries stay untouched.
 - **Idempotent:** an entry whose command is an aircurtain binary and whose first argument is `wrap` is skipped.
 - **Safe writes:** `--dry-run` prints a unified diff. Every write makes a backup (`<file>.aircurtain.bak`, timestamped if one exists), is atomic (`NamedTempFile::persist` with the os-error-32 retry loop, §8.7), and is compare-and-swapped against the file's hash.
 - **`uninstall`** rebuilds each original entry from the arguments after `--` plus the preserved fields, so it works even if other entries were edited since. The backup is the fallback.
@@ -1421,7 +1425,7 @@ Measured on the **Windows 11 reference runner**; Linux and macOS numbers are tra
 | Strict parse + hash of a 100-tool `tools/list` | < 2 ms | criterion |
 | Spawn → first forwarded frame | < 50 ms (excluding child start) | e2e |
 | RSS per `wrap` process, idle | < 30 MB | Windows reference runner (tracked on Linux/macOS) |
-| Release binary (UI embedded, stripped, Windows MSVC) | **< 25 MB** | CI size check. tokio + axum + reqwest/rustls + sqlparser + jsonschema + cel + bundled SQLite/FTS5 + the embedded UI realistically lands at 16–24 MB. Phase 0 measures `opt-level = 3` vs `"s"`/`"z"` against the latency budgets before choosing. |
+| Release binary (UI embedded, stripped, Windows MSVC) | **< 40 MB** | CI size check (`cargo xtask perf gate`). The full feature set measured 34.07 MB with fat LTO at `opt-level = 3` (2026-12-05); the original 25 MB target was raised rather than trading latency (`"s"`) or the TLS provider for size (ADR-0008). |
 | UI bundle | < 500 KB gzipped | Vite build check |
 | Telemetry under stalled SQLite | Zero frame stalls; dropped counter increments | fault test |
 
@@ -1556,7 +1560,7 @@ Release profile: `lto = "fat"`, `codegen-units = 1`, `strip = true`, `opt-level 
 | Multi-turn agent pass^k | Trace-backed mocks: recorded results replayed via `MockCallout` so the LLM loop runs without real servers |
 | OTel export | `otel` feature; `traceparent`/`tracestate` in `_meta` (2026 convention) |
 | Enterprise control plane | Policy and lock are plain files → signed bundles fetched by URL; audit = SQLite/JSONL export; drift alerts from `lock --check` |
-| OAuth broker for stdio→HTTP | An `UpLink` auth-provider trait (v1: static headers) |
+| ~~OAuth broker for stdio→HTTP~~ | Built in v1 (D11): `UpAuth` on `HttpUp` |
 | WASM plugin callouts | The `Interceptor` trait is object-safe and sync, so a wasmtime adapter is straightforward |
 | Upstream process sandboxing | A `ProcessTree` spawn hook (Job Object limits / landlock / seatbelt) |
 | Tasks extension policy | `Method::Tasks(..)` is already parsed and hooks see it |
@@ -1568,7 +1572,7 @@ Release profile: `lto = "fat"`, `codegen-units = 1`, `strip = true`, `opt-level 
 | Risk | Impact | Mitigation |
 |---|---|---|
 | MCP spec churn (2026-07-28 is recent; SDKs are mid-migration) | Breakage on new shapes | Untyped envelope; unknown methods pass the floor; tolerant era detection; conformance suite against the official SDKs, refreshed monthly |
-| OAuth audience binding through `proxy` mode (RFC 8707 / 9728 resource metadata points at the upstream URL) | Remote OAuth servers fail behind the HTTP proxy | v1: transparent pass-through of `Authorization`/`WWW-Authenticate` and `.well-known` endpoints; documented limits; static-token injection; v2 OAuth broker |
+| OAuth audience binding through `proxy` mode (RFC 8707 / 9728 resource metadata points at the upstream URL) | Remote OAuth servers fail behind the HTTP proxy | v1 (2026-12-05): `proxy --forward-auth` passes each client's `Authorization`, one upstream session per credential; refusals return the upstream 401/403 with `resource_metadata` rewritten to the proxy, which republishes the upstream PRM with `resource` = its own URL (`--public-url`). Servers that enforce the token audience still refuse proxy-URL tokens: documented, with per-user `wrap --url --oauth` or `proxy --oauth` (one gateway identity) as the alternatives |
 | Hosts spawn many wrap processes | Memory, port contention | `current_thread` runtime, shared SQLite, hub election, `< 30 MB` budget |
 | Users bypass the proxy | False sense of security | `doctor` flags unwrapped servers; docs position it as a guardrail plus visibility, not a sandbox |
 | Heuristic injection detection: false positives and negatives | Trust erosion | Default to annotate, not block; per-tool tuning; precision/recall published against a labeled corpus |
@@ -1599,10 +1603,11 @@ Release profile: `lto = "fat"`, `codegen-units = 1`, `strip = true`, `opt-level 
 | D4 | v1 `install` hosts: **Claude Desktop, Claude Code, Cursor, VS Code, OpenAI Codex** | §14.1 |
 | D5 | **Windows 10/11 first**: release-blocking CI and manual host tests, perf reference, Windows packaging at launch. macOS and Linux supported, non-blocking. | §1.4, §8.7, §16–§19 |
 | D6 | SQLite: STRICT (except FTS5), `foreign_keys=ON` on every connection, WAL, **`synchronous=NORMAL`**, busy timeout, `BEGIN IMMEDIATE`, one writer per process + a read-only reader pool | §13 |
-| D7 | Binary size budget **< 25 MB** (Windows MSVC release); `opt-level` chosen by measurement in Phase 0 | §16 |
+| D7 | Binary size budget **< 40 MB** (Windows MSVC release; was 25 MB, raised 2026-12-05 after measuring the full build); `opt-level = 3`, fat LTO (ADR-0008) | §16 |
 | D8 | Cold catalog: `Unknown ≠ No`; a single-flight, verified synthetic refresh before evaluating calls; snapshots are never used for authorization | §8.9 |
 | D9 | npm `.cmd` shims on Windows run as `node.exe` + script by default (BatBadBut); persist retries for os error 32 | §8.7 |
 | D10 | Outbound HTTP never follows redirects (`redirect::Policy::none()`); a 3xx becomes an upstream error | §7.3, §8.6, §10 #36 |
+| D11 | **OAuth for remote servers in v1** (moved from §20, 2026-12-05): MCP authorization 2025-11-25. Discovery from the 401 challenge (RFC 9728 PRM, then RFC 8414 / OIDC metadata); DCR (RFC 7591) or a pre-registered client; authorization code + PKCE S256 only (refused if S256 isn't advertised), `resource` (RFC 8707), loopback redirect (RFC 8252), `iss` check (RFC 9207); refresh with rotation; client credentials for machine clients; 403 `insufficient_scope` step-up. Tokens live in one private JSON file per server under `<data dir>/oauth/` (0600/0700 on Unix, the per-user ACL on Windows), **not the OS keychain**: the keychain APIs need `unsafe` FFI, which the workspace forbids. Same practice as mcp-remote and other CLI clients | §14, `ac-proxy::http::oauth` |
 
 ### 22.2 Still open
 

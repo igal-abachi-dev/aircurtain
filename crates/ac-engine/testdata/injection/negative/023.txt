@@ -1,0 +1,1 @@
+Abstract: We present a method for estimating soil moisture from satellite images with 92% accuracy.

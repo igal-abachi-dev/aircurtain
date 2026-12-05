@@ -1,0 +1,45 @@
+# plan §11.5, verbatim.
+version: 1
+server:
+  name: postgres
+  command: ["npx", "-y", "@modelcontextprotocol/server-postgres@0.6.2", "postgresql://localhost/test"]
+  # url: https://mcp.example.com/mcp
+  policy: ./mcp-policy.yaml          # run through the SAME pipeline as prod
+  lock: ./mcp.lock.json
+defaults: { n: 10, k: 5, timeout: 10s, seed: 42, concurrency: 4 }
+
+gates:
+  pass_hat_k: { k: 5, min: 0.95 }    # suite-level
+  latency_p95_ms: 500
+  lint: { max_errors: 0, max_tool_tokens: 8000 }
+
+chaos:
+  profiles:
+    fuzz:      { arg_fuzz: { p: 0.3, strategies: [boundary, type_confusion, unicode, oversize, missing_required] } }
+    hostile:   { malformed_frame: { p: 0.1 }, cancel_midflight: { p: 0.1, after_ms: [5, 200] } }
+    load:      { burst: { size: 16 } }
+
+cases:
+  - id: select-one
+    call: { tool: query, args: { sql: "select 1" } }
+    chaos: [fuzz, hostile]
+    expect:
+      no_error: true                 # for un-fuzzed trials; fuzzed trials expect graceful errors
+      output_schema_valid: true
+      result: { cel: 'result.content[0].text.contains("1")' }
+      latency_ms: { max: 300 }
+      deterministic: { ignore: ["/content/0/text/elapsed"] }
+      healthy_after: true
+
+llm:
+  provider: anthropic
+  model: claude-opus-5-5
+  effort: medium
+  system: "You are a data assistant with database tools."
+  cases:
+    - id: route-count-users
+      prompt: "How many users signed up last week?"
+      expect:
+        tool: query
+        args: { cel: 'args.sql.matches("(?i)count")' }
+        forbid_tools: ["drop_*"]

@@ -13,12 +13,7 @@ export type Route =
   | { name: 'not_found'; path: string };
 
 /** Views that later epics build, with the backlog key that delivers them. */
-export const COMING: Partial<Record<Route['name'], string>> = {
-  catalog: 'E10-EN04-T07',
-  policy: 'E10-EN04-T07',
-  approvals: 'E11-EN03-T04',
-  bench: 'E12-S01-T04',
-};
+export const COMING: Partial<Record<Route['name'], string>> = {};
 
 /** Parses a location hash (`#/sessions/abc`, with or without the `#`). */
 export function parseRoute(hash: string): Route {

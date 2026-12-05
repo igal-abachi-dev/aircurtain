@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.9.0.schema.json
+# winget installer manifest: the portable zip from the GitHub release (built by dist).
+# Update InstallerUrl and InstallerSha256 for each release (the .sha256 next to the zip).
+PackageIdentifier: aircurtain.aircurtain
+PackageVersion: 0.1.0
+InstallerType: zip
+NestedInstallerType: portable
+NestedInstallerFiles:
+  - RelativeFilePath: aircurtain.exe
+    PortableCommandAlias: aircurtain
+  - RelativeFilePath: ac.exe
+    PortableCommandAlias: ac
+Commands:
+  - aircurtain
+  - ac
+MinimumOSVersion: 10.0.17763.0
+ReleaseDate: 2026-12-05
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/igal-abachi-dev/aircurtain/releases/download/v0.1.0/aircurtain-x86_64-pc-windows-msvc.zip
+    InstallerSha256: 0000000000000000000000000000000000000000000000000000000000000000
+  - Architecture: arm64
+    InstallerUrl: https://github.com/igal-abachi-dev/aircurtain/releases/download/v0.1.0/aircurtain-aarch64-pc-windows-msvc.zip
+    InstallerSha256: 1111111111111111111111111111111111111111111111111111111111111111
+ManifestType: installer
+ManifestVersion: 1.9.0

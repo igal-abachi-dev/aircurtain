@@ -24,7 +24,7 @@ use std::{
     collections::HashMap,
     panic::{AssertUnwindSafe, catch_unwind},
     sync::Arc,
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 use ac_proto::{
@@ -33,6 +33,7 @@ use ac_proto::{
     event::{Correlation, Event, normalize},
 };
 use bytes::Bytes;
+use serde::Serialize;
 use serde_json::Value;
 use smallvec::SmallVec;
 use ulid::Ulid;
@@ -51,7 +52,20 @@ use crate::{
 pub struct PipelineBuilder {
     interceptors: Vec<Arc<dyn Interceptor>>,
     sink: Option<Arc<dyn TelemetrySink>>,
+    budget: Option<Duration>,
 }
+
+/// The default synchronous evaluation budget per frame (E09-EN02-T08): 5 ms in release
+/// builds. Unoptimized builds run interceptors many times slower, so they get 50 ms to
+/// keep the finding meaningful there (it is informational and never denies).
+pub const DEFAULT_FRAME_BUDGET: Duration = if cfg!(debug_assertions) {
+    Duration::from_millis(50)
+} else {
+    Duration::from_millis(5)
+};
+
+/// The rule of the over-budget finding.
+pub const RULE_BUDGET: &str = "perf_budget_exceeded";
 
 impl PipelineBuilder {
     /// An empty builder.
@@ -77,6 +91,14 @@ impl PipelineBuilder {
         self
     }
 
+    /// Sets the per-frame evaluation budget (default [`DEFAULT_FRAME_BUDGET`]). Frames
+    /// over it get a `Medium` `perf_budget_exceeded` finding; nothing is denied.
+    #[must_use]
+    pub fn budget(mut self, budget: Duration) -> Self {
+        self.budget = Some(budget);
+        self
+    }
+
     /// Groups interceptors by stage and precomputes the interest index.
     pub fn build(self) -> Pipeline {
         let mut stages: [Vec<Entry>; 4] = Default::default();
@@ -99,6 +121,7 @@ impl PipelineBuilder {
             stages,
             index,
             sink: self.sink.unwrap_or_else(|| Arc::new(NullSink)),
+            budget: self.budget.unwrap_or(DEFAULT_FRAME_BUDGET),
         }
     }
 }
@@ -157,6 +180,7 @@ pub struct Pipeline {
     stages: [Vec<Entry>; 4],
     index: [InterestIndex; 4],
     sink: Arc<dyn TelemetrySink>,
+    budget: Duration,
 }
 
 /// The result of [`Pipeline::run`].
@@ -216,6 +240,27 @@ impl Parked {
             let verdict = match tokio::time::timeout(hold.timeout, hold.rx).await {
                 Ok(Ok(resolution)) => {
                     run.cx.findings.extend(resolution.findings);
+                    if let Some(body) = resolution.restart {
+                        // Edit-and-approve: the edited request goes through everything
+                        // again, from the first floor check.
+                        run.frame = run.frame.with_body(body);
+                        run.cx.hold_approved = true;
+                        run.cx.add(Finding::new(
+                            cursor.stage.layer(),
+                            name,
+                            Severity::Info,
+                            Action::Mutated,
+                            "approved with edited arguments; re-checking the edited request",
+                        ));
+                        match pipeline.drive(&mut run, Cursor::start()) {
+                            Flow::Done(stop) => return pipeline.finish(run, stop),
+                            Flow::Park(next, at) => {
+                                hold = next;
+                                cursor = at.prev_step();
+                                continue;
+                            }
+                        }
+                    }
                     resolution.verdict
                 }
                 Ok(Err(_)) => {
@@ -344,12 +389,32 @@ impl Correlation for CorrSnapshot {
     }
 }
 
+/// One interceptor call, as `policy explain` shows it.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ExplainStep {
+    /// The stage.
+    pub stage: Stage,
+    /// The interceptor.
+    pub interceptor: &'static str,
+    /// What it returned (`allow`, `mutate`, `deny`, `respond`, `hold`).
+    pub verdict: &'static str,
+    /// The deny rule, or the rule of the first finding the call recorded.
+    pub rule: Option<String>,
+    /// The deny message, or that finding's message.
+    pub message: Option<String>,
+}
+
 #[derive(Debug)]
 struct Run {
+    /// Set by [`Pipeline::explain`]: every call is recorded here.
+    explain: Option<Vec<ExplainStep>>,
     cx: FrameCtx,
     frame: Frame,
     ingress: Ingress,
     corr: CorrSnapshot,
+    /// Synchronous time spent per interceptor call (holds excluded). Empty, and so
+    /// unallocated, when no interceptor is called.
+    timings: Vec<(&'static str, Duration)>,
 }
 
 /// Why a run stopped.
@@ -422,9 +487,38 @@ impl Pipeline {
         PipelineBuilder::new()
     }
 
+    /// [`Self::run`], also recording every interceptor call (for `policy explain`).
+    pub fn explain(
+        &self,
+        cx: FrameCtx,
+        frame: Frame,
+        corr: &dyn Correlation,
+    ) -> (Step, Vec<ExplainStep>) {
+        let mut run = self.start(cx, frame, corr);
+        run.explain = Some(Vec::new());
+        match self.drive(&mut run, Cursor::start()) {
+            Flow::Done(stop) => {
+                let steps = run.explain.take().unwrap_or_default();
+                (Step::Done(self.finish(run, stop)), steps)
+            }
+            Flow::Park(hold, cursor) => {
+                let steps = run.explain.take().unwrap_or_default();
+                (Step::Parked(Box::new(Parked { run, cursor, hold })), steps)
+            }
+        }
+    }
+
     /// Runs `frame` through every stage. Emits the trace event when the result is
     /// [`Step::Done`]; a parked frame emits when [`Parked::resume`] finishes.
     pub fn run(&self, cx: FrameCtx, frame: Frame, corr: &dyn Correlation) -> Step {
+        let mut run = self.start(cx, frame, corr);
+        match self.drive(&mut run, Cursor::start()) {
+            Flow::Done(stop) => Step::Done(self.finish(run, stop)),
+            Flow::Park(hold, cursor) => Step::Parked(Box::new(Parked { run, cursor, hold })),
+        }
+    }
+
+    fn start(&self, cx: FrameCtx, frame: Frame, corr: &dyn Correlation) -> Run {
         let ingress = Ingress {
             raw: frame.raw().clone(),
             dir: frame.dir(),
@@ -433,15 +527,13 @@ impl Pipeline {
             id: frame.id().cloned(),
             seq: frame.meta().seq,
         };
-        let mut run = Run {
+        Run {
+            explain: None,
             corr: CorrSnapshot::capture(&frame, corr, &cx),
             cx,
             frame,
             ingress,
-        };
-        match self.drive(&mut run, Cursor::start()) {
-            Flow::Done(stop) => Step::Done(self.finish(run, stop)),
-            Flow::Park(hold, cursor) => Step::Parked(Box::new(Parked { run, cursor, hold })),
+            timings: Vec::new(),
         }
     }
 
@@ -551,6 +643,7 @@ impl Pipeline {
         let ic = entry.interceptor.as_ref();
         let name = ic.name();
         let before = run.cx.findings.len();
+        let started = Instant::now();
         let result = {
             let Run {
                 cx, frame, corr, ..
@@ -566,6 +659,24 @@ impl Pipeline {
                 }
             }))
         };
+        run.timings.push((name, started.elapsed()));
+        if let (Some(steps), Ok(verdict)) = (run.explain.as_mut(), &result) {
+            let fresh = run.cx.findings.get(before..).and_then(<[Finding]>::first);
+            let (rule, message) = match verdict {
+                Verdict::Deny(deny) => (Some(deny.rule.to_string()), Some(deny.message.clone())),
+                _ => (
+                    fresh.map(|f| f.rule.to_string()),
+                    fresh.map(|f| f.message.clone()),
+                ),
+            };
+            steps.push(ExplainStep {
+                stage: at.stage,
+                interceptor: name,
+                verdict: verdict.name(),
+                rule,
+                message,
+            });
+        }
         match result {
             Ok(verdict) => self.apply(run, at.stage, name, verdict, before, false),
             Err(_) => {
@@ -599,6 +710,44 @@ impl Pipeline {
             stage.layer()
         };
         let is_request = run.frame.kind() == &Kind::Request;
+        // Monitor mode (plan §4.4 rule 5): the policy layer never changes traffic. A
+        // policy rewrite, answer or hold is recorded as what it would have done.
+        let monitored = !internal
+            && stage == Stage::Policy
+            && run.cx.session.policy_mode == PolicyMode::Monitor;
+        if monitored
+            && matches!(
+                verdict,
+                Verdict::Mutate(_) | Verdict::Respond(_) | Verdict::Hold(_)
+            )
+        {
+            let what = verdict.name();
+            // What the interceptor reported doing didn't happen.
+            if let Some(fresh) = run.cx.findings.get_mut(before..) {
+                for finding in fresh.iter_mut().filter(|f| {
+                    matches!(
+                        f.action,
+                        Action::Mutated
+                            | Action::Stripped
+                            | Action::Redacted
+                            | Action::Annotated
+                            | Action::Denied
+                    )
+                }) {
+                    finding.action = Action::WouldDeny;
+                }
+            }
+            record(
+                run,
+                before,
+                layer,
+                name,
+                Severity::Medium,
+                Action::WouldDeny,
+                || format!("{name} would {what} this frame (monitor mode)"),
+            );
+            return Applied::Continue;
+        }
         match verdict {
             Verdict::Allow => Applied::Continue,
             Verdict::Mutate(body) => {
@@ -717,7 +866,34 @@ impl Pipeline {
     }
 
     /// Builds the outcome (plan §4.4 table) and emits the trace event.
-    fn finish(&self, run: Run, stop: Stop) -> Outcome {
+    fn finish(&self, mut run: Run, stop: Stop) -> Outcome {
+        let spent: Duration = run.timings.iter().map(|(_, d)| *d).sum();
+        if spent > self.budget {
+            let micros = |d: Duration| u64::try_from(d.as_micros()).unwrap_or(u64::MAX);
+            let per: Vec<Value> = run
+                .timings
+                .iter()
+                .map(|(name, d)| serde_json::json!({"interceptor": name, "us": micros(*d)}))
+                .collect();
+            run.cx.add(
+                Finding::new(
+                    Layer::Internal,
+                    RULE_BUDGET,
+                    Severity::Medium,
+                    Action::Annotated,
+                    format!(
+                        "the pipeline spent {} µs on this frame (budget {} µs)",
+                        micros(spent),
+                        micros(self.budget)
+                    ),
+                )
+                .with_detail(serde_json::json!({
+                    "totalUs": micros(spent),
+                    "budgetUs": micros(self.budget),
+                    "interceptors": per,
+                })),
+            );
+        }
         let Run {
             cx, frame, ingress, ..
         } = run;

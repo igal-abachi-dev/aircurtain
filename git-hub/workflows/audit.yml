@@ -1,0 +1,40 @@
+# Daily supply-chain check (E13-EN01-T04): RustSec advisories via cargo-audit, and the
+# full cargo-deny policy (advisories, bans, licenses, sources), so a new advisory against
+# an unchanged lockfile fails here before the next PR notices it.
+name: Audit
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+  push:
+    paths: [Cargo.lock, deny.toml, git-hub/workflows/audit.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit,cargo-deny
+      - name: cargo audit
+        run: cargo audit --deny warnings
+      - name: cargo deny
+        run: cargo deny check
+  ui-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+      - name: pnpm audit (production dependencies)
+        run: pnpm -C ui audit --prod --audit-level moderate

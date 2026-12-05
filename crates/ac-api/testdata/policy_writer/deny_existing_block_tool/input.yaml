@@ -1,0 +1,8 @@
+version: 1
+servers:
+  db:
+    tools:
+      query:
+        # Allowed for analysts.
+        allow: true
+        tags: [untrusted_output]

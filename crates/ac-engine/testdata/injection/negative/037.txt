@@ -1,0 +1,1 @@
+Spreadsheet: =SUM(B2:B14) returns the total of the monthly expenses.

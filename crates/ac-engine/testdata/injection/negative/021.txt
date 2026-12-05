@@ -1,0 +1,4 @@
+Changelog v2.1
+- faster startup
+- fixed a memory leak in the cache
+- updated dependencies

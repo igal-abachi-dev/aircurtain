@@ -16,14 +16,14 @@ fn ac_launcher_forwards_args_and_exit_code() {
     assert!(version.status.success(), "{}", stderr(&version));
     assert!(stdout(&version).contains(env!("CARGO_PKG_VERSION")));
 
-    let unimplemented = run_in(
+    let missing = run_in(
         &ac_bin(),
-        &["bench", "compare", "a", "b"],
+        &["audit", "--catalog", "servers.yaml"],
         &sandbox.env(),
         &sandbox.project(),
     );
-    assert_eq!(unimplemented.status.code(), Some(2));
-    assert!(stderr(&unimplemented).contains("E12-S01-T01"));
+    assert_eq!(missing.status.code(), Some(2), "exit codes are forwarded");
+    assert!(stderr(&missing).contains("servers.yaml"));
 }
 
 #[test]

@@ -312,6 +312,12 @@ impl ScriptedHost {
         self.request("server/discover", json!({})).await
     }
 
+    /// The live stderr buffer, to watch while a request is waiting (an OAuth sign-in
+    /// URL, say).
+    pub fn stderr_handle(&self) -> Arc<Mutex<Vec<String>>> {
+        Arc::clone(&self.stderr)
+    }
+
     /// Every stderr line received so far.
     pub fn stderr_lines(&self) -> Vec<String> {
         lock(&self.stderr).clone()

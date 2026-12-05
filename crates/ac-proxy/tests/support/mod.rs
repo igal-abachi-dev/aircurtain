@@ -53,6 +53,12 @@ pub struct Options {
     pub lock: Option<ac_engine::lock::LockSnapshot>,
     /// Where the lock verifier reports.
     pub lock_events: Option<Arc<dyn ac_engine::floor::LockEvents>>,
+    /// The policy (dev without one).
+    pub policy: Option<Arc<ac_engine::policy::PolicyStore>>,
+    /// The held-request keep-alive interval (default 10 s).
+    pub hold_progress: Option<Duration>,
+    /// `--upstream-timeout`.
+    pub upstream_timeout: Option<Duration>,
 }
 
 /// `ac-fixture --transport http` as a child process; killed on drop.
@@ -133,6 +139,8 @@ pub struct Harness {
     pub catalog: CatalogHandle,
     pub command: ResolvedCommand,
     pub http: Option<HttpFixture>,
+    pub policy: Arc<ac_engine::policy::PolicyStore>,
+    pub lock: Arc<ac_engine::lock::LockSnapshot>,
 }
 
 impl Harness {
@@ -163,6 +171,10 @@ impl Harness {
         cfg.command = Some(cmd.clone());
         cfg.logs = Some(logs_tx.clone());
         cfg.grace = Duration::from_secs(2);
+        if let Some(every) = options.hold_progress {
+            cfg.hold_progress = every;
+        }
+        cfg.upstream_timeout = options.upstream_timeout;
         let catalog = CatalogHandle::default();
         let (up, http) = if options.http {
             cfg.command = None;
@@ -194,7 +206,7 @@ impl Harness {
                 .clone()
                 .unwrap_or_else(|| Arc::new(floor::NoLockEvents)),
         );
-        for interceptor in floor::standard_with(Arc::new(verifier))
+        for interceptor in floor::standard_with(Arc::new(verifier), floor::EgressPolicy::default())
             .into_iter()
             .chain(options.extra)
         {
@@ -208,7 +220,14 @@ impl Harness {
             catalog: catalog.clone(),
             holds: None,
             lock: Arc::new(options.lock.clone().unwrap_or_default()),
+            policy: options
+                .policy
+                .clone()
+                .unwrap_or_else(ac_engine::policy::PolicyStore::dev),
+            mocks: Default::default(),
         };
+        let policy = deps.policy.clone();
+        let lock = deps.lock.clone();
         let handle = Session::spawn(cfg, down, up, deps);
         Self {
             inbox,
@@ -224,6 +243,8 @@ impl Harness {
             catalog,
             command: cmd,
             http,
+            policy,
+            lock,
         }
     }
 
@@ -235,7 +256,10 @@ impl Harness {
             catalog: self.catalog.clone(),
             limits: Limits::default(),
             name: Arc::from("fixture"),
+            session_id: self.handle.id().clone(),
             policy_mode: ac_engine::PolicyMode::Dev,
+            policy: self.policy.clone(),
+            lock: self.lock.clone(),
         }
     }
 
@@ -356,6 +380,7 @@ pub fn text_of(response: &Value) -> &str {
 pub struct HoldSlow {
     delay: Option<Duration>,
     pending: Mutex<Vec<oneshot::Sender<Resolution>>>,
+    approval: bool,
 }
 
 impl HoldSlow {
@@ -363,6 +388,16 @@ impl HoldSlow {
         Arc::new(Self {
             delay,
             pending: Mutex::new(Vec::new()),
+            approval: false,
+        })
+    }
+
+    /// Holds as an approval would (`HoldReason::Approval`).
+    pub fn approval(delay: Option<Duration>) -> Arc<Self> {
+        Arc::new(Self {
+            delay,
+            pending: Mutex::new(Vec::new()),
+            approval: true,
         })
     }
 }
@@ -389,7 +424,13 @@ impl Interceptor for HoldSlow {
         let (hold, tx) = Hold::new(
             Duration::from_secs(30),
             Verdict::deny(-32010, "hold_slow", "timed out"),
-            HoldReason::Async("test".into()),
+            if self.approval {
+                HoldReason::Approval {
+                    rule: "test".into(),
+                }
+            } else {
+                HoldReason::Async("test".into())
+            },
         );
         match self.delay {
             Some(delay) => {

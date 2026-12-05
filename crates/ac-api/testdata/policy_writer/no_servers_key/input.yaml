@@ -1,0 +1,4 @@
+# Only defaults so far.
+version: 1
+defaults:
+  deny_style: rpc_error

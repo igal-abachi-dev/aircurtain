@@ -8,6 +8,8 @@
   import { diffEntries, parseBody } from '../diff';
   import { formatLatency, formatTime } from '../timeline';
   import JsonView from './JsonView.svelte';
+  import AddToBench from './AddToBench.svelte';
+  import MockButton from './MockButton.svelte';
   import ReplayEditor from './ReplayEditor.svelte';
   import Reveal from './Reveal.svelte';
   import StatusBadge from './StatusBadge.svelte';
@@ -130,6 +132,18 @@
         {#if copied}<span class="text-xs text-emerald-600" role="status">
             copied <code>{copied}</code>
           </span>{/if}
+        {#if request.frame.method === 'tools/call'}
+          <AddToBench {api} frameId={request.frame.id} {clipboard} />
+        {/if}
+        {#if response}
+          <MockButton
+            {api}
+            session={request.frame.session_id}
+            request={body(request)}
+            response={body(response)}
+            live={session?.live ?? true}
+          />
+        {/if}
       {/if}
     </header>
 

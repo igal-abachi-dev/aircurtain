@@ -17,13 +17,13 @@
 //! the channel gets `{"type":"dropped","n":n}`, then a DB re-read from its last frame.
 
 use std::{
-    collections::{HashSet, VecDeque},
+    collections::{HashMap, HashSet, VecDeque},
     fmt,
     sync::Arc,
     time::Duration,
 };
 
-use ac_store::{FrameRow, Store};
+use ac_store::{FindingRow, FrameRow, Store};
 use axum::{
     extract::{
         State, WebSocketUpgrade,
@@ -90,10 +90,14 @@ impl WsHub {
         let hub = self.clone();
         tokio::spawn(async move {
             let mut cursor = read(&store, |s| s.max_frame_id()).await.unwrap_or(0);
+            // Holds already pending at start are announced too: a fresh UI needs them.
+            let mut holds: HashMap<String, String> = HashMap::new();
             let mut tick = tokio::time::interval(period);
             tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
             loop {
                 tick.tick().await;
+                hub.poll_holds(&store, &mut holds).await;
+                let before = cursor;
                 loop {
                     let since = cursor;
                     let Some(rows) = read(&store, move |s| s.frames_since(since, PAGE)).await
@@ -109,10 +113,86 @@ impl WsHub {
                         break;
                     }
                 }
+                if cursor > before {
+                    let upto = cursor;
+                    let findings = read(&store, move |s| s.findings_between(before, upto)).await;
+                    for row in findings.unwrap_or_default() {
+                        hub.publish_finding(row);
+                    }
+                }
             }
         })
     }
+
+    /// Publishes `hold_pending` for holds that appeared since the last poll and
+    /// `hold_resolved` for the ones that are no longer pending. `known` maps a pending
+    /// hold to its session.
+    async fn poll_holds(&self, store: &Arc<Store>, known: &mut HashMap<String, String>) {
+        let Some(pending) = read(store, |s| s.pending_holds()).await else {
+            return;
+        };
+        let now: HashSet<&str> = pending.iter().map(|h| h.id.as_str()).collect();
+        let gone: Vec<(String, String)> = known
+            .iter()
+            .filter(|(id, _)| !now.contains(id.as_str()))
+            .map(|(id, session)| (id.clone(), session.clone()))
+            .collect();
+        for (id, session_id) in gone {
+            known.remove(&id);
+            let lookup = id.clone();
+            let status = read(store, move |s| s.hold(&lookup))
+                .await
+                .flatten()
+                .map_or_else(|| "cancelled".to_owned(), |h| h.status);
+            // A pending row of an ended session counts as cancelled.
+            let decision = if status == "pending" {
+                "cancelled".to_owned()
+            } else {
+                status
+            };
+            self.publish(WsEvent::HoldResolved {
+                hold_id: id,
+                session_id,
+                decision,
+            });
+        }
+        for hold in pending {
+            if known.contains_key(&hold.id) {
+                continue;
+            }
+            known.insert(hold.id.clone(), hold.session_id.clone());
+            let approval = crate::dto::ApprovalDto::from(hold.clone());
+            self.publish(WsEvent::HoldPending {
+                hold_id: hold.id,
+                session_id: hold.session_id,
+                frame_id: hold.frame_id,
+                summary: format!("{}.{}", approval.server, approval.tool),
+            });
+        }
+    }
+
+    /// Publishes a stored finding, plus a `lock_alert` when it is a lock violation.
+    fn publish_finding(&self, row: FindingRow) {
+        if LOCK_ALERT_RULES.contains(&row.rule.as_str()) {
+            self.publish(WsEvent::LockAlert {
+                session_id: row.session_id.clone(),
+                message: row.message.clone(),
+            });
+        }
+        self.publish(WsEvent::Finding {
+            finding: row.into(),
+        });
+    }
 }
+
+/// Lock-verifier rules that raise a `lock_alert` (plan §9.2): the pinned catalog was
+/// contradicted.
+const LOCK_ALERT_RULES: [&str; 4] = [
+    "lock_mismatch",
+    "lock_new_hidden",
+    "lock_removed",
+    "lock_instructions_mismatch",
+];
 
 /// Runs a store query on the blocking pool; `None` (logged) on failure.
 async fn read<T: Send + 'static>(

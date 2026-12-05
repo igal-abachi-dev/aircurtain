@@ -118,6 +118,36 @@ mod tests {
         state.commit_page(ItemKind::Tool, &items, true, true);
     }
 
+    /// `ttlMs: 0` (the Python SDK's default): expired at once for the fast path, but a
+    /// call that awaited the refresh is answered from it; an invalidation still wins.
+    #[test]
+    fn ttl_zero_is_answered_after_a_refresh() {
+        let clock = Arc::new(FakeClock::new());
+        let mut state = state(&clock);
+        list(&mut state, &["echo"]);
+        state.mark_fresh(ItemKind::Tool, Some(0));
+        assert!(!state.is_fresh(ItemKind::Tool));
+        assert_eq!(state.is_callable(ItemKind::Tool, "echo"), Callable::Unknown);
+        assert_eq!(
+            state.is_callable_refreshed(ItemKind::Tool, "echo"),
+            Callable::Yes
+        );
+        assert_eq!(
+            state.is_callable_refreshed(ItemKind::Tool, "other"),
+            Callable::No(NotCallable::NotListed)
+        );
+        state.mark_stale(ItemKind::Tool);
+        assert_eq!(
+            state.is_callable_refreshed(ItemKind::Tool, "echo"),
+            Callable::Unknown
+        );
+        let cold = CatalogState::with_clock(clock.clone());
+        assert_eq!(
+            cold.is_callable_refreshed(ItemKind::Tool, "echo"),
+            Callable::Unknown
+        );
+    }
+
     #[test]
     fn cold_catalog_is_unknown() {
         let clock = Arc::new(FakeClock::new());

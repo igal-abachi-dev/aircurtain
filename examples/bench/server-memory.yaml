@@ -1,0 +1,27 @@
+# bench chaos against the MCP reference knowledge-graph server (no credentials). It keeps
+# its graph in a file; point MEMORY_FILE_PATH at a scratch file before running.
+#   aircurtain bench chaos -f examples/bench/server-memory.yaml
+# Tool names are those of @modelcontextprotocol/server-memory 2.2.2.
+version: 1
+server:
+  name: memory
+  command: ["npx", "-y", "@modelcontextprotocol/server-memory@2.2.2"]
+defaults: { n: 10, k: 5, timeout: 15s, seed: 42, concurrency: 2 }
+
+gates:
+  pass_hat_k: { k: 5, min: 0.95 }
+
+chaos:
+  profiles:
+    fuzz:    { arg_fuzz: { p: 0.3, strategies: [type_confusion, unicode, missing_required, unknown_props] } }
+    hostile: { malformed_frame: { p: 0.1 } }
+
+cases:
+  - id: read-graph
+    call: { tool: read_graph }
+    chaos: [hostile]
+    expect: { no_error: true, healthy_after: true }
+  - id: search-nodes
+    call: { tool: search_nodes, args: { query: aircurtain } }
+    chaos: [fuzz, hostile]
+    expect: { no_error: true, healthy_after: true }

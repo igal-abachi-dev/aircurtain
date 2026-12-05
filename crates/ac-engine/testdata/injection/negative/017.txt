@@ -1,0 +1,1 @@
+Users can override the default theme in Settings > Appearance.

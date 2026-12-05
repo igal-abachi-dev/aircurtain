@@ -55,15 +55,19 @@ pub struct LocatedEntry {
     pub args: Option<LocatedArgs>,
     /// The syntax.
     pub syntax: Syntax,
+    /// The whole entry value (JSON objects), for bridging remote entries.
+    pub value_span: Option<Range<usize>>,
     /// Why it can't be edited (non-string arguments, say).
     pub problem: Option<String>,
 }
 
 impl LocatedEntry {
-    /// Whether this entry runs through aircurtain already.
+    /// Whether this entry runs through aircurtain already (wrapped or bridged).
     pub fn is_wrapped(&self) -> bool {
         match &self.entry.kind {
-            EntryKind::Stdio { command, args, .. } => entry::is_wrapped(command, args),
+            EntryKind::Stdio { command, args, .. } => {
+                entry::is_wrapped(command, args) || entry::bridged_original(command, args).is_some()
+            }
             EntryKind::Remote { .. } => false,
         }
     }
@@ -74,8 +78,10 @@ impl LocatedEntry {
 pub enum Action {
     /// Run it through aircurtain.
     Wrap(WrapOpts),
-    /// Restore the original command.
+    /// Restore the original command (or the original remote entry).
     Unwrap,
+    /// Bridge a remote entry through `aircurtain wrap --url`.
+    Bridge(WrapOpts),
 }
 
 /// Why an edit can't be made.
@@ -90,6 +96,9 @@ pub enum SpliceError {
     /// Unwrap of an entry that isn't wrapped.
     #[error("{0}: not wrapped by aircurtain")]
     NotWrapped(String),
+    /// The entry can't be bridged (not remote, or not in a JSON file).
+    #[error("{0}: this remote entry can't be bridged")]
+    NotBridgeable(String),
     /// The splices overlap or fall outside the text (a bug).
     #[error("internal edit error")]
     Internal,
@@ -136,6 +145,9 @@ pub fn plan(
     if let Some(problem) = &located.problem {
         return Err(SpliceError::Problem(name, problem.clone()));
     }
+    if let Action::Bridge(opts) = action {
+        return bridge(text, located, opts);
+    }
     let command = located
         .command
         .as_ref()
@@ -174,12 +186,17 @@ pub fn plan(
             }
             Ok(splices)
         }
+        Action::Bridge(_) => Err(SpliceError::Internal),
         Action::Unwrap => {
             let args = located
                 .args
                 .as_ref()
                 .ok_or_else(|| SpliceError::NotWrapped(name.clone()))?;
             let values: Vec<String> = args.items.iter().map(|l| l.value.clone()).collect();
+            if let Some(original) = entry::bridged_original(&command.value, &values) {
+                let span = located.value_span.clone().ok_or(SpliceError::Internal)?;
+                return Ok(vec![(span, original)]);
+            }
             let index = entry::separator_index(&command.value, &values)
                 .ok_or_else(|| SpliceError::NotWrapped(name.clone()))?;
             let first = args.items.first().ok_or(SpliceError::Internal)?;
@@ -232,6 +249,89 @@ pub fn plan(
             Ok(splices)
         }
     }
+}
+
+/// Whether `install --remote` can bridge this entry: a JSON remote entry with a URL,
+/// Streamable HTTP (not the old HTTP+SSE or WebSocket), and no `headersHelper`.
+pub fn bridgeable(located: &LocatedEntry) -> Result<(), &'static str> {
+    let EntryKind::Remote {
+        url,
+        transport_type,
+        has_headers_helper,
+        headers,
+        ..
+    } = &located.entry.kind
+    else {
+        return Err("not a remote entry");
+    };
+    match transport_type.as_deref() {
+        Some("ws") => return Err("WebSocket transport is not supported"),
+        Some("sse") => {
+            return Err("the old HTTP+SSE transport is not supported (Streamable HTTP only)");
+        }
+        _ => {}
+    }
+    if *has_headers_helper {
+        return Err("headers come from a helper at runtime; they can't be bridged");
+    }
+    if url.is_empty() {
+        return Err("no url");
+    }
+    if located.value_span.is_none() {
+        return Err("bridging remote entries isn't supported in this file format yet");
+    }
+    if headers
+        .as_ref()
+        .is_some_and(|h| h.values().any(|v| !v.is_string()))
+    {
+        return Err("a header value is not a string");
+    }
+    Ok(())
+}
+
+/// The splice that replaces a remote entry with its bridge.
+fn bridge(
+    text: &str,
+    located: &LocatedEntry,
+    opts: &WrapOpts,
+) -> Result<Vec<(Range<usize>, String)>, SpliceError> {
+    let name = located.entry.name.clone();
+    bridgeable(located).map_err(|_| SpliceError::NotBridgeable(name.clone()))?;
+    let (
+        EntryKind::Remote {
+            url,
+            transport_type,
+            headers,
+            ..
+        },
+        Some(span),
+    ) = (&located.entry.kind, located.value_span.clone())
+    else {
+        return Err(SpliceError::NotBridgeable(name));
+    };
+    let original = text.get(span.clone()).ok_or(SpliceError::Internal)?;
+    let headers = headers.as_ref().filter(|h| !h.is_empty());
+    let args = entry::bridge_args(&name, url, headers.is_some(), original, opts);
+    let q = |s: &str| quote(Syntax::Json, s);
+    let mut fields = Vec::new();
+    if transport_type.is_some() {
+        fields.push("\"type\": \"stdio\"".to_owned());
+    }
+    fields.push(format!(
+        "\"command\": {}",
+        q(&opts.binary_abs.display().to_string())
+    ));
+    let args: Vec<String> = args.iter().map(|a| q(a)).collect();
+    fields.push(format!("\"args\": [{}]", args.join(", ")));
+    if let Some(headers) = headers {
+        let json = serde_json::to_string(headers).map_err(|_| SpliceError::Internal)?;
+        fields.push(format!(
+            "\"env\": {{{}: {}}}",
+            q(entry::HEADERS_ENV),
+            q(&json)
+        ));
+    }
+    Ok(vec![(span, format!("{{{}}}", fields.join(", ")))])
 }
 
 /// Applies non-overlapping splices.

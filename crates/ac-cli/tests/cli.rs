@@ -46,21 +46,17 @@ fn every_command_parses() {
 }
 
 #[test]
-fn unimplemented_command_exits_2_with_key() {
+fn unusable_input_exits_2_on_stderr_only() {
+    // Every command is implemented (E13-EN03-T02 was the last stub); a missing input
+    // file is a usage error: exit 2, the reason on stderr, nothing on stdout.
     let sandbox = Sandbox::new();
-    for (args, key) in [
-        (&["bench", "chaos", "-f", "bench.yaml"][..], "E12-EN03-T05"),
-        (&["policy", "check"], "E10-EN04-T01"),
-        (&["approve", "h1"], "E11-EN03-T03"),
-        (&["init"], "E12-S01-T03"),
-    ] {
-        let output = sandbox.run(args);
-        assert_eq!(output.status.code(), Some(2), "{args:?}");
-        let err = stderr(&output);
-        assert!(err.contains("not implemented yet"), "{err}");
-        assert!(err.contains(key), "{args:?}: {err}");
-        assert!(output.stdout.is_empty(), "{args:?} wrote to stdout");
-    }
+    let args = ["audit", "--catalog", "servers.yaml"];
+    let output = sandbox.run(&args);
+    assert_eq!(output.status.code(), Some(2), "{args:?}");
+    let err = stderr(&output);
+    assert!(err.contains("servers.yaml"), "{args:?}: {err}");
+    assert!(!err.contains("not implemented"), "{err}");
+    assert!(output.stdout.is_empty(), "{args:?} wrote to stdout");
 }
 
 #[test]

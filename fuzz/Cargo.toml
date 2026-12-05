@@ -16,6 +16,10 @@ libfuzzer-sys = "0.4"
 bytes = "1"
 tokio-util = { version = "0.7.20", features = ["codec"] }
 aircurtain-proto = { path = "../crates/ac-proto" }
+aircurtain-engine = { path = "../crates/ac-engine" }
+indexmap = "2"
+serde_json = "1"
+url = "2"
 
 [[bin]]
 name = "strict_json"
@@ -48,6 +52,41 @@ bench = false
 [[bin]]
 name = "header_decode"
 path = "fuzz_targets/header_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cel_compile_eval"
+path = "fuzz_targets/cel_compile_eval.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pathnorm"
+path = "fuzz_targets/pathnorm.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "netclass_url"
+path = "fuzz_targets/netclass_url.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "mrtr_normalize"
+path = "fuzz_targets/mrtr_normalize.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "policy_yaml_load"
+path = "fuzz_targets/policy_yaml_load.rs"
 test = false
 doc = false
 bench = false

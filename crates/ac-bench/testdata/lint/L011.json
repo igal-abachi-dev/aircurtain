@@ -1,0 +1,31 @@
+{
+ "tools": [
+  {
+   "name": "stats",
+   "description": "Computes statistics and returns a JSON object with mean and median.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "stats_typed",
+   "description": "Computes statistics and returns a JSON object with mean and median.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   },
+   "outputSchema": {
+    "type": "object"
+   }
+  },
+  {
+   "name": "echo",
+   "description": "Echoes the given text back unchanged.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  }
+ ]
+}

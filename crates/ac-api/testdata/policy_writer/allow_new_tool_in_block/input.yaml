@@ -1,0 +1,13 @@
+# Policy for the team.
+version: 1
+servers:
+  # The database server.
+  db:
+    tools:
+      query: { allow: true }  # read-only SQL only
+      # Export stays off.
+      export: { allow: false }
+  # GitHub.
+  github:
+    tools:
+      list_issues: { allow: true }

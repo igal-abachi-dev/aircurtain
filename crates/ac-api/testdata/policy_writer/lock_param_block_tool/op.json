@@ -1,0 +1,1 @@
+[{"op": "lock_param", "server": "db", "tool": "query", "param": "tenant_id", "value": "${ctx:tenant}", "hide": true}]

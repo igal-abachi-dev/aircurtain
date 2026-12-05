@@ -1,0 +1,9 @@
+# The deployment's policy for the orders gateway behind `aircurtain proxy --name orders`:
+# clients get the lookup and the confirmed expedite. The gateway also has cancel_orders
+# (back office); it isn't listed, so clients don't see it and calls to it are refused.
+version: 1
+servers:
+  orders:
+    tools:
+      find_customer: { allow: true }
+      expedite_orders: { allow: true }

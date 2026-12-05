@@ -1,0 +1,36 @@
+{
+ "tools": [
+  {
+   "name": "get_user",
+   "description": "Does a clearly described thing for the caller.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "get user",
+   "description": "Does a clearly described thing for the caller.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "Get-User",
+   "description": "Does a clearly described thing for the caller.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "list_users",
+   "description": "Does a clearly described thing for the caller.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  }
+ ]
+}

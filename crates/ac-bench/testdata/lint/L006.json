@@ -1,0 +1,31 @@
+{
+ "tools": [
+  {
+   "name": "search_issues",
+   "description": "Search issues in the project tracker by keyword, label or assignee and return the matching issues sorted by last update.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "search_tickets",
+   "description": "Search issues in the project tracker by keyword, label or assignee and return the matching issues sorted by last update.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   }
+  },
+  {
+   "name": "create_issue",
+   "description": "Create a new issue in the tracker with a title and body.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {}
+   },
+   "annotations": {
+    "destructiveHint": false
+   }
+  }
+ ]
+}

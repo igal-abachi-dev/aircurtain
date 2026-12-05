@@ -1,0 +1,16 @@
+version: 1
+mode: enforce
+servers:
+  db:
+    tools:
+      query: { allow: true }
+  github:
+    tools:
+      # Read the issue list.
+      list_issues: { allow: true }
+      # Create an issue.
+      create_issue: { allow: true }
+
+# Defaults below.
+defaults:
+  deny_style: tool_error

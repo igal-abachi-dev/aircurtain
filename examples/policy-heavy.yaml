@@ -1,0 +1,44 @@
+# The "full WAF" profile of the performance gate (plan §16, E13-EN01-T02): every call to
+# the fixture's echo tool goes through 20 CEL rules, a hidden parameter lock, the egress
+# checks on its arguments and the sanitizer on its result.
+#   cargo xtask perf overhead --profile full-waf
+# The server is the test fixture, wrapped as `--name fx`.
+version: 1
+mode: enforce
+defaults:
+  deny_style: tool_error
+context:
+  tenant: perf-tenant
+servers:
+  fx:
+    tools:
+      echo:
+        allow: true
+        tags: [untrusted_output]
+        params:
+          tenant_id: { lock: "${ctx:tenant}", hide: true, on_override: deny }
+        when:
+          - { id: r01, rule: 'has(args.text)' }
+          - { id: r02, rule: 'size(args.text) <= 65536' }
+          - { id: r03, rule: '!args.text.contains("BEGIN PRIVATE KEY")' }
+          - { id: r04, rule: '!args.text.contains("AKIA")' }
+          - { id: r05, rule: '!args.text.startsWith("rm -rf")' }
+          - { id: r06, rule: '!args.text.contains("DROP TABLE")' }
+          - { id: r07, rule: '!args.text.contains("<script")' }
+          - { id: r08, rule: '!args.text.contains("../")' }
+          - { id: r09, rule: '!args.text.contains("169.254.169.254")' }
+          - { id: r10, rule: '!args.text.contains("file://")' }
+          - { id: r11, rule: '!args.text.matches("(?i)ignore (all )?previous instructions")' }
+          - { id: r12, rule: '!args.text.matches("[0-9]{3}-[0-9]{2}-[0-9]{4}")' }
+          - { id: r13, rule: 'args.tenant_id == "perf-tenant"' }
+          - { id: r14, rule: '!has(args.limit) || args.limit <= 1000' }
+          - { id: r15, rule: '!has(args.path) || !args.path.startsWith("C:/Windows")' }
+          - { id: r16, rule: '!has(args.url) || args.url.startsWith("https://")' }
+          - { id: r17, rule: 'size(args) <= 8' }
+          - { id: r18, rule: '!args.text.endsWith("\\u0000")' }
+          - { id: r19, rule: 'args.text != "forbidden"' }
+          - { id: r20, rule: 'tool.name == "echo"' }
+    sanitizer:
+      injection: { action: annotate, block_score: 0.9 }
+      exfil_links: neutralize
+      pii: redact

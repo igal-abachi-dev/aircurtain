@@ -75,6 +75,84 @@ pub enum Command {
     Doctor,
     /// Print the license and third-party notices.
     Licenses,
+    /// Sign in to remote MCP servers that use OAuth.
+    Auth {
+        /// The auth action.
+        #[command(subcommand)]
+        action: AuthAction,
+    },
+}
+
+/// OAuth for an HTTP server (`wrap --url`, `proxy --upstream-url`).
+#[derive(Debug, Args, Clone, Default)]
+pub struct OAuthArgs {
+    /// Sign in with OAuth when the server asks for it: a browser sign-in the first time
+    /// (or `aircurtain auth login URL` beforehand), then refreshed automatically.
+    #[arg(long)]
+    pub oauth: bool,
+    /// A pre-registered OAuth client id, for servers without dynamic client
+    /// registration (GitHub, for one).
+    #[arg(long = "oauth-client-id", value_name = "ID", requires = "oauth")]
+    pub oauth_client_id: Option<String>,
+    /// The environment variable that holds the OAuth client secret.
+    #[arg(
+        long = "oauth-client-secret-env",
+        value_name = "VAR",
+        requires = "oauth"
+    )]
+    pub oauth_client_secret_env: Option<String>,
+    /// The OAuth scopes to ask for (default: what the server asks for).
+    #[arg(long = "oauth-scope", value_name = "SCOPES", requires = "oauth")]
+    pub oauth_scope: Option<String>,
+    /// Use the client credentials grant: a machine client with its own secret, no
+    /// browser.
+    #[arg(long = "oauth-client-credentials", requires = "oauth")]
+    pub oauth_client_credentials: bool,
+    /// The loopback port of the sign-in redirect (when the client was registered with a
+    /// fixed one).
+    #[arg(long = "oauth-callback-port", value_name = "PORT", requires = "oauth")]
+    pub oauth_callback_port: Option<u16>,
+}
+
+/// `auth login`.
+#[derive(Debug, Args, Clone)]
+pub struct AuthLoginArgs {
+    /// The MCP server URL.
+    #[arg(value_name = "URL")]
+    pub url: String,
+    /// Print the sign-in URL instead of opening the browser.
+    #[arg(long)]
+    pub no_browser: bool,
+    /// A pre-registered OAuth client id.
+    #[arg(long = "client-id", value_name = "ID")]
+    pub client_id: Option<String>,
+    /// The environment variable that holds the client secret.
+    #[arg(long = "client-secret-env", value_name = "VAR")]
+    pub client_secret_env: Option<String>,
+    /// The scopes to ask for.
+    #[arg(long, value_name = "SCOPES")]
+    pub scope: Option<String>,
+    /// Use the client credentials grant (no browser).
+    #[arg(long)]
+    pub client_credentials: bool,
+    /// The loopback port of the sign-in redirect.
+    #[arg(long = "callback-port", value_name = "PORT")]
+    pub callback_port: Option<u16>,
+}
+
+/// `auth` subcommands.
+#[derive(Debug, Subcommand, Clone)]
+pub enum AuthAction {
+    /// Sign in to a server now (opens the browser).
+    Login(AuthLoginArgs),
+    /// Forget the stored sign-in for a server.
+    Logout {
+        /// The MCP server URL.
+        #[arg(value_name = "URL")]
+        url: String,
+    },
+    /// List the stored sign-ins (never prints a token).
+    Status,
 }
 
 /// `wrap`.
@@ -89,6 +167,16 @@ pub struct WrapArgs {
     /// A static header for --url (repeatable). Values may use ${env:NAME}.
     #[arg(long = "header", value_name = "K:V", requires = "url")]
     pub headers: Vec<String>,
+    /// Also send the headers in this environment variable, a JSON object (keeps tokens
+    /// off the command line; `install --remote` uses AIRCURTAIN_HEADERS).
+    #[arg(long = "headers-from-env", value_name = "VAR", requires = "url")]
+    pub headers_from_env: Option<String>,
+    /// The original host entry of a bridged remote server (kept for `uninstall`).
+    #[arg(long = "remote-entry", value_name = "TEXT", hide = true)]
+    pub remote_entry: Option<String>,
+    /// OAuth for the `--url` server.
+    #[command(flatten)]
+    pub oauth: OAuthArgs,
     /// The policy file.
     #[arg(long, value_name = "PATH", conflicts_with = "no_policy")]
     pub policy: Option<PathBuf>,
@@ -98,12 +186,35 @@ pub struct WrapArgs {
     /// Where to look for mcp-policy.yaml and mcp.lock.json (default: the current dir).
     #[arg(long, value_name = "DIR")]
     pub workspace: Option<PathBuf>,
-    /// Verify the catalog against mcp.lock.json.
+    /// Require mcp.lock.json (it is verified whenever it exists in the workspace; with
+    /// this flag a missing file is an error).
     #[arg(long)]
     pub lock: bool,
     /// Locked mode: block anything not pinned.
     #[arg(long)]
     pub locked: bool,
+    /// A policy context value, overriding the file's `context` (repeatable).
+    #[arg(long = "ctx", value_name = "KEY=VALUE")]
+    pub ctx: Vec<String>,
+    /// Let tool-call URLs reach this private range (CIDR or address; repeatable).
+    #[arg(long = "allow-private-net", value_name = "CIDR")]
+    pub allow_private_net: Vec<String>,
+    /// Resolve the host names in tool-call URLs and refuse ones that point inside
+    /// (2 s limit; the server may still resolve differently later).
+    #[arg(long = "ssrf-resolve")]
+    pub ssrf_resolve: bool,
+    /// Raise or lower the frame size cap (bytes, at most 64 MiB; default 16 MiB).
+    #[arg(long = "max-frame-bytes", value_name = "BYTES")]
+    pub max_frame_bytes: Option<usize>,
+    /// Raise or lower the in-flight request cap (default 256).
+    #[arg(long = "max-inflight", value_name = "N")]
+    pub max_inflight: Option<usize>,
+    /// UNSAFE: don't verify list items against mcp.lock.json (recorded on the session).
+    #[arg(long = "unsafe-ignore-lock")]
+    pub unsafe_ignore_lock: bool,
+    /// Response mocks to load at startup (a YAML `mocks:` list; see the README).
+    #[arg(long, value_name = "FILE")]
+    pub mocks: Option<PathBuf>,
     /// Don't host or open the UI.
     #[arg(long)]
     pub headless: bool,
@@ -113,14 +224,27 @@ pub struct WrapArgs {
     /// The UI port (the next ten are tried when it is taken).
     #[arg(long, default_value_t = 6274, value_name = "PORT")]
     pub ui_port: u16,
-    /// Inject faults from a chaos profile.
+    /// Inject host-directed faults from this chaos profile (errors, latency, timeouts,
+    /// dropped notifications, reordering, duplicated, truncated or malformed answers).
     #[arg(long, value_name = "PROFILE")]
     pub chaos: Option<String>,
+    /// The bench file whose `chaos.profiles` holds the profile.
+    #[arg(
+        long,
+        value_name = "FILE",
+        default_value = "bench.yaml",
+        requires = "chaos"
+    )]
+    pub chaos_file: PathBuf,
+    /// The chaos seed (random and printed when not given).
+    #[arg(long, value_name = "N", requires = "chaos")]
+    pub seed: Option<u64>,
     /// Restart the server when it crashes (modern era only).
     #[arg(long)]
     pub restart: bool,
-    /// Seconds an upstream request may take.
-    #[arg(long, value_name = "SECS")]
+    /// Seconds a forwarded request may wait for the server: then the host gets error
+    /// -32013 and the server a cancel (time waiting for an approval doesn't count).
+    #[arg(long, value_name = "SECS", value_parser = clap::value_parser!(u64).range(1..))]
     pub upstream_timeout: Option<u64>,
     /// The server command and its arguments.
     #[arg(last = true, value_name = "CMD")]
@@ -150,18 +274,60 @@ pub struct ProxyArgs {
     /// Read the client token from a file.
     #[arg(long, value_name = "PATH", conflicts_with = "client_token")]
     pub client_token_file: Option<PathBuf>,
-    /// Pass the client's Authorization header upstream (the token moves to X-Aircurtain-Token).
-    #[arg(long)]
+    /// Pass each client's own Authorization header to the --upstream-url server (the
+    /// client token moves to X-Aircurtain-Token).
+    #[arg(long, requires = "upstream_url", conflicts_with = "oauth")]
     pub forward_auth: bool,
+    /// This proxy's URL as clients reach it (behind TLS or a reverse proxy), for the
+    /// OAuth metadata --forward-auth publishes; default http://<Host>/mcp.
+    #[arg(long, value_name = "URL", requires = "forward_auth")]
+    pub public_url: Option<String>,
+    /// OAuth for the --upstream-url server (one shared sign-in).
+    #[command(flatten)]
+    pub oauth: OAuthArgs,
     /// Extra allowed Host header values (needed for non-loopback --listen).
     #[arg(long = "allowed-host", value_name = "HOST:PORT")]
     pub allowed_hosts: Vec<String>,
+    /// Let tool-call URLs reach this private range (CIDR or address; repeatable).
+    #[arg(long = "allow-private-net", value_name = "CIDR")]
+    pub allow_private_net: Vec<String>,
+    /// Resolve the host names in tool-call URLs and refuse ones that point inside
+    /// (2 s limit; the server may still resolve differently later).
+    #[arg(long = "ssrf-resolve")]
+    pub ssrf_resolve: bool,
+    /// Raise or lower the frame size cap (bytes, at most 64 MiB; default 16 MiB).
+    #[arg(long = "max-frame-bytes", value_name = "BYTES")]
+    pub max_frame_bytes: Option<usize>,
+    /// Raise or lower the in-flight request cap (default 256).
+    #[arg(long = "max-inflight", value_name = "N")]
+    pub max_inflight: Option<usize>,
+    /// UNSAFE: don't verify list items against mcp.lock.json (recorded on the session).
+    #[arg(long = "unsafe-ignore-lock")]
+    pub unsafe_ignore_lock: bool,
+    /// Response mocks to load at startup (a YAML `mocks:` list; see the README).
+    #[arg(long, value_name = "FILE")]
+    pub mocks: Option<PathBuf>,
     /// The policy file.
     #[arg(long, value_name = "PATH")]
     pub policy: Option<PathBuf>,
+    /// Where to look for mcp.lock.json (default: the current dir).
+    #[arg(long, value_name = "DIR")]
+    pub workspace: Option<PathBuf>,
+    /// Require mcp.lock.json (every session's catalog is verified against it, under the
+    /// server name, whenever it exists in the workspace; with this flag a missing file
+    /// is an error).
+    #[arg(long)]
+    pub lock: bool,
+    /// The server name sessions run under (default: the upstream program's file stem, or
+    /// the upstream URL's host); it keys the lockfile entry.
+    #[arg(long, value_name = "NAME")]
+    pub name: Option<String>,
     /// Locked mode.
     #[arg(long)]
     pub locked: bool,
+    /// A policy context value, overriding the file's `context` (repeatable).
+    #[arg(long = "ctx", value_name = "KEY=VALUE")]
+    pub ctx: Vec<String>,
     /// Headless (always; accepted for symmetry with wrap).
     #[arg(long, default_value_t = true)]
     pub headless: bool,
@@ -225,13 +391,16 @@ pub struct InstallArgs {
     /// Only these entries (repeatable).
     #[arg(long, value_name = "NAME")]
     pub only: Vec<String>,
-    /// Also bridge remote entries that have static headers.
+    /// Also bridge remote (URL) entries through aircurtain: static headers move to the
+    /// entry's env; entries without them sign in with OAuth.
     #[arg(long)]
     pub remote: bool,
     /// Print the diff; write nothing.
     #[arg(long)]
     pub dry_run: bool,
-    /// The project directory (default: the current dir).
+    /// The project directory (default: the current dir). Wrapped entries get it as
+    /// `--workspace`, so their mcp-policy.yaml and mcp.lock.json are found wherever the
+    /// host starts them.
     #[arg(long, value_name = "DIR")]
     pub workspace: Option<PathBuf>,
 }
@@ -302,17 +471,50 @@ pub enum LockAction {
     Diff(LockSource),
 }
 
+/// Where `policy` subcommands find the policy.
+#[derive(Debug, Args, Clone, Default)]
+pub struct PolicyFile {
+    /// The policy file (default: $AIRCURTAIN_POLICY, else <workspace>/mcp-policy.yaml).
+    #[arg(long, value_name = "PATH")]
+    pub policy: Option<PathBuf>,
+    /// Where to look for mcp-policy.yaml (default: the current dir).
+    #[arg(long, value_name = "DIR")]
+    pub workspace: Option<PathBuf>,
+    /// A policy context value, overriding the file's `context` (repeatable).
+    #[arg(long = "ctx", value_name = "KEY=VALUE")]
+    pub ctx: Vec<String>,
+}
+
+/// `policy check` output.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, ValueEnum)]
+pub enum CheckFormat {
+    /// `file:line:col: level[rule]: message`.
+    #[default]
+    Text,
+    /// One JSON document.
+    Json,
+}
+
 /// `policy` subcommands.
 #[derive(Debug, Subcommand, Clone)]
 pub enum PolicyAction {
     /// Validate the policy.
     Check {
-        /// Make AC-P003 fatal.
+        /// The policy.
+        #[command(flatten)]
+        file: PolicyFile,
+        /// Make AC-P003 (`mode: monitor`) fatal.
         #[arg(long)]
         ci: bool,
+        /// Output format.
+        #[arg(long, value_enum, default_value_t = CheckFormat::Text)]
+        format: CheckFormat,
     },
     /// Dry-run evaluation trace for one call.
     Explain {
+        /// The policy.
+        #[command(flatten)]
+        file: PolicyFile,
         /// The server.
         #[arg(long)]
         server: String,
@@ -322,27 +524,98 @@ pub enum PolicyAction {
         /// The arguments, as JSON.
         #[arg(long, value_name = "JSON")]
         args: Option<String>,
+        /// A catalog file (a `tools/list` result, or a JSON array of tools) instead of
+        /// the latest snapshot in the trace database.
+        #[arg(long, value_name = "FILE")]
+        catalog: Option<PathBuf>,
+        /// Print the trace as JSON.
+        #[arg(long)]
+        json: bool,
     },
     /// Generate an explicit allowlist from a server's current catalog.
     Scaffold {
+        /// The policy.
+        #[command(flatten)]
+        file: PolicyFile,
         /// The server.
         #[arg(long)]
         server: String,
+        /// A catalog file instead of the latest snapshot in the trace database.
+        #[arg(long, value_name = "FILE")]
+        catalog: Option<PathBuf>,
+        /// Print the block instead of writing it into the policy.
+        #[arg(long)]
+        print: bool,
+        /// Write without asking (the diff is still shown).
+        #[arg(long)]
+        yes: bool,
     },
 }
 
 /// `lint`.
 #[derive(Debug, Args, Clone)]
 pub struct LintArgs {
-    /// Only this server.
+    /// The server's name (with `-- COMMAND`, `--url` or `--catalog`), or the one server
+    /// to lint from `--from-config` or the trace database.
     #[arg(long)]
     pub server: Option<String>,
+    /// Lint this Streamable HTTP server.
+    #[arg(long, value_name = "URL", conflicts_with_all = ["command", "from_config", "catalog"])]
+    pub url: Option<String>,
+    /// Lint a catalog file (`{"tools": [], "prompts": [], "resources": []}`).
+    #[arg(long, value_name = "FILE", conflicts_with_all = ["command", "from_config"])]
+    pub catalog: Option<PathBuf>,
+    /// Lint every stdio server of this host config.
+    #[arg(long, value_name = "PATH", conflicts_with = "command")]
+    pub from_config: Option<PathBuf>,
+    /// The policy to check (AC-P rules; default: ./mcp-policy.yaml when present).
+    #[arg(long, value_name = "PATH")]
+    pub policy: Option<PathBuf>,
     /// Output format.
-    #[arg(long, default_value = "text")]
-    pub format: String,
-    /// Token counting.
-    #[arg(long, default_value = "heuristic")]
-    pub tokens: String,
+    #[arg(long, value_enum, default_value_t = LintFormat::Text)]
+    pub format: LintFormat,
+    /// Write the report here instead of stdout.
+    #[arg(long, value_name = "FILE")]
+    pub out: Option<PathBuf>,
+    /// Token counting: an offline estimate, or Anthropic's count_tokens endpoint
+    /// (needs ANTHROPIC_API_KEY).
+    #[arg(long, value_enum, default_value_t = TokenMode::Heuristic)]
+    pub tokens: TokenMode,
+    /// The model count_tokens counts for (with --tokens anthropic).
+    #[arg(
+        long = "tokens-model",
+        value_name = "MODEL",
+        default_value = "claude-opus-5-5"
+    )]
+    pub tokens_model: String,
+    /// CI mode: `mode: monitor` (AC-P003) is an error.
+    #[arg(long)]
+    pub ci: bool,
+    /// Lint this stdio server command (after `--`).
+    #[arg(last = true, value_name = "COMMAND")]
+    pub command: Vec<String>,
+}
+
+/// `lint --format`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, ValueEnum)]
+pub enum LintFormat {
+    /// Findings grouped by server.
+    #[default]
+    Text,
+    /// The lint report as JSON.
+    Json,
+    /// SARIF 2.1.0 for code scanning.
+    Sarif,
+}
+
+/// `--tokens`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, ValueEnum)]
+pub enum TokenMode {
+    /// ceil(canonical JSON bytes / 3.5): offline and deterministic.
+    #[default]
+    Heuristic,
+    /// Anthropic's count_tokens endpoint.
+    Anthropic,
 }
 
 /// Shared `bench chaos` / `bench llm` flags.
@@ -351,27 +624,40 @@ pub struct BenchRunArgs {
     /// The suite.
     #[arg(short = 'f', long = "file", value_name = "bench.yaml")]
     pub file: PathBuf,
-    /// Cases to run.
+    /// Trials per case (overrides the suite).
     #[arg(short = 'n')]
     pub n: Option<u32>,
-    /// Trials per case.
+    /// The k of pass^k and pass@k (overrides the suite).
     #[arg(short = 'k')]
     pub k: Option<u32>,
-    /// Random seed.
+    /// Random seed (overrides the suite).
     #[arg(long)]
     pub seed: Option<u64>,
-    /// Output format.
+    /// Output format: text, json, junit, sarif, markdown or github.
     #[arg(long)]
     pub format: Option<String>,
     /// Write the report here.
     #[arg(long)]
     pub out: Option<PathBuf>,
-    /// Compare with this run.
+    /// Compare with this JSON report or stored run id; a regression fails the gate.
     #[arg(long)]
     pub baseline: Option<PathBuf>,
-    /// Plan only.
+    /// Leave timings and run ids out of the report, so a fixed seed gives the same bytes.
+    #[arg(long)]
+    pub redact_timing: bool,
+    /// chaos: print the fault plan without starting anything; llm: estimate the input
+    /// tokens without calling the model.
     #[arg(long)]
     pub dry_run: bool,
+    /// llm: stop the run before input tokens (cache reads included) exceed this.
+    #[arg(long, value_name = "TOKENS")]
+    pub max_input_tokens: Option<u64>,
+    /// llm: stop the run once output tokens exceed this.
+    #[arg(long, value_name = "TOKENS")]
+    pub max_output_tokens: Option<u64>,
+    /// llm --dry-run: how to count tokens (`anthropic` calls the count-tokens endpoint).
+    #[arg(long, value_enum, default_value = "heuristic")]
+    pub tokens: TokenMode,
 }
 
 /// `bench` subcommands.
@@ -381,13 +667,21 @@ pub enum BenchAction {
     Chaos(BenchRunArgs),
     /// Model trials through the servers.
     Llm(BenchRunArgs),
-    /// Compare two runs.
-    Compare {
-        /// The first run.
-        a: String,
-        /// The second run.
-        b: String,
-    },
+    /// Compare two runs (run ids or JSON report files): per-case pass^k and p95 deltas;
+    /// exit 1 when B regresses against A.
+    Compare(BenchCompareArgs),
+}
+
+/// `bench compare`.
+#[derive(Debug, Args, Clone)]
+pub struct BenchCompareArgs {
+    /// The baseline: a run id or a JSON report file.
+    pub a: String,
+    /// The candidate: a run id or a JSON report file.
+    pub b: String,
+    /// text (a table, default) or json.
+    #[arg(long)]
+    pub format: Option<String>,
 }
 
 /// `audit`.
@@ -396,6 +690,22 @@ pub struct AuditArgs {
     /// The server catalog.
     #[arg(long, value_name = "servers.yaml")]
     pub catalog: PathBuf,
+    /// The report format.
+    #[arg(long, value_enum, default_value_t)]
+    pub format: AuditFormat,
+    /// Write the report here instead of stdout.
+    #[arg(long, value_name = "FILE")]
+    pub out: Option<PathBuf>,
+}
+
+/// `audit --format`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, ValueEnum)]
+pub enum AuditFormat {
+    /// A Markdown document.
+    #[default]
+    Markdown,
+    /// A standalone HTML page.
+    Html,
 }
 
 /// `replay`.
@@ -411,8 +721,12 @@ pub struct ReplayArgs {
 /// `approve` / `deny`.
 #[derive(Debug, Args, Clone)]
 pub struct HoldArgs {
-    /// The hold.
+    /// The hold (the approvals list or the `hold` finding shows it).
     pub hold_id: String,
+    /// Approve with these arguments instead (a JSON object); the edited call goes
+    /// through every floor and policy check again.
+    #[arg(long, value_name = "JSON")]
+    pub args: Option<String>,
 }
 
 /// Export formats.

@@ -1,0 +1,10 @@
+version: 1
+mode: enforce
+servers:
+  db:
+    tools:
+      query: { allow: true }
+
+# Defaults below.
+defaults:
+  deny_style: tool_error

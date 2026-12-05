@@ -120,3 +120,56 @@ async fn ws_lagged_client_resyncs() {
     assert_eq!(ws.next_frame().await.seq, 1);
     assert_eq!(ws.next_frame().await.seq, 2);
 }
+
+#[tokio::test]
+async fn ws_streams_findings_and_lock_alerts() {
+    use ac_engine::{Action, Finding, Layer, Severity};
+    let db = db();
+    db.session("a", None);
+    db.flush();
+    let hub = hub(&db, true).await;
+    let mut ws = hub.ws().await;
+    ws.subscribe(None, None).await;
+    let mut event = trace("a", 1, r#"{"jsonrpc":"2.0","id":1,"result":{"tools":[]}}"#);
+    event.findings = vec![
+        Finding::new(
+            Layer::Floor,
+            "lock_mismatch".to_owned(),
+            Severity::Critical,
+            Action::Stripped,
+            "send_email changed since it was pinned; hidden",
+        ),
+        Finding::new(
+            Layer::Floor,
+            "unicode_invisible_stripped".to_owned(),
+            Severity::Medium,
+            Action::Mutated,
+            "stripped",
+        ),
+    ];
+    db.writer.emit(event);
+    db.flush();
+    let mut got = Vec::new();
+    while got.len() < 4 {
+        got.push(ws.next().await);
+    }
+    assert!(matches!(got[0], WsEvent::Frame { .. }), "{got:?}");
+    let WsEvent::LockAlert {
+        session_id,
+        message,
+    } = &got[1]
+    else {
+        panic!("{got:?}")
+    };
+    assert_eq!(session_id, "a");
+    assert!(message.contains("send_email"));
+    assert!(
+        matches!(&got[2], WsEvent::Finding { finding } if finding.rule == "lock_mismatch"),
+        "{got:?}"
+    );
+    assert!(
+        matches!(&got[3], WsEvent::Finding { finding } if finding.rule == "unicode_invisible_stripped"),
+        "{got:?}"
+    );
+    ws.quiet(Duration::from_millis(400)).await;
+}

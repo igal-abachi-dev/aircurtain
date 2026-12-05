@@ -217,8 +217,9 @@ pub fn spawn_over_stdio(cfg: SessionConfig, up: UpLink, deps: SessionDeps) -> Se
     let (inbox_tx, inbox) = mpsc::channel(CHANNEL_CAPACITY);
     let (out, out_rx) = mpsc::channel(CHANNEL_CAPACITY);
     spawn_down_reader(tokio::io::stdin(), cfg.limits, cfg.seq.clone(), inbox_tx);
+    let faults = cfg.byte_faults.clone();
     tokio::spawn(async move {
-        if let Err(error) = StdoutWriter::run(out_rx).await {
+        if let Err(error) = StdoutWriter::run_with(out_rx, faults).await {
             warn(&error.to_string());
         }
     });

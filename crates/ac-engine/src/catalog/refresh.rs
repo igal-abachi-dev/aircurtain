@@ -15,7 +15,7 @@ use futures::{
 use serde_json::Value;
 use tokio::sync::oneshot;
 
-use super::{Callable, CatalogHandle, ItemKind, NotCallable};
+use super::{BlockReason, Callable, CatalogHandle, ItemKind, NotCallable};
 use crate::{
     finding::{Action, Finding, Layer, Severity},
     policy::PolicyMode,
@@ -225,6 +225,8 @@ pub struct RefreshHandle {
 
 /// The rule for blocked targets.
 pub const RULE_BLOCKED: &str = "call_target_blocked";
+/// The rule for a call to an item the policy hides.
+pub const RULE_HIDDEN: &str = "call_target_hidden";
 /// The rule for unlisted targets.
 pub const RULE_UNLISTED: &str = "unknown_target";
 /// The rule for failed refreshes.
@@ -260,7 +262,7 @@ impl RefreshHandle {
         runtime.spawn(async move {
             let resolution = match refresher.ensure_fresh(kind, meta).await {
                 Ok(()) => {
-                    let callable = refresher.catalog.read().is_callable(kind, &key);
+                    let callable = refresher.catalog.read().is_callable_refreshed(kind, &key);
                     decide(&callable, &key, mode)
                 }
                 Err(error) => unavailable(&error.to_string()).into(),
@@ -279,13 +281,20 @@ fn unavailable(message: &str) -> Verdict {
 pub fn decide(callable: &Callable, key: &str, mode: PolicyMode) -> Resolution {
     match callable {
         Callable::Yes => Verdict::Allow.into(),
+        Callable::No(NotCallable::Blocked(BlockReason::Hidden)) => Verdict::deny(
+            AcCode::PolicyDenied,
+            RULE_HIDDEN,
+            format!("{key} is hidden by mcp-policy.yaml"),
+        )
+        .into(),
         Callable::No(NotCallable::Blocked(reason)) => Verdict::deny(
             AcCode::LockViolation,
             RULE_BLOCKED,
-            format!("{key} is blocked ({reason:?})"),
+            format!("{key} is blocked: {reason}"),
         )
         .into(),
         Callable::No(NotCallable::NotListed) if mode == PolicyMode::Dev => Resolution {
+            restart: None,
             verdict: Verdict::Allow,
             findings: vec![Finding::new(
                 Layer::Floor,

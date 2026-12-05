@@ -1,0 +1,6 @@
+version: 1
+servers:
+  db:
+    tools:
+      # One tenant per workspace.
+      query: { allow: true, params: { region: { lock: eu, hide: false } } }

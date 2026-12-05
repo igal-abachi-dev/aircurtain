@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.9.0.schema.json
+# winget default locale manifest.
+PackageIdentifier: aircurtain.aircurtain
+PackageVersion: 0.1.0
+PackageLocale: en-US
+Publisher: aircurtain
+PublisherUrl: https://github.com/igal-abachi-dev
+PackageName: aircurtain
+PackageUrl: https://github.com/igal-abachi-dev/aircurtain
+License: BSD-3-Clause
+LicenseUrl: https://github.com/igal-abachi-dev/aircurtain/blob/main/LICENSE
+ShortDescription: A local firewall, inspector and test harness for MCP servers.
+Description: |-
+  aircurtain sits between an MCP host (Claude Desktop, Claude Code, Cursor, VS Code, Codex)
+  and its servers: it shows every message in a local UI, pins server catalogs against
+  rug-pulls, enforces a reviewable policy, and benchmarks servers in CI.
+Moniker: aircurtain
+Tags:
+  - mcp
+  - security
+  - firewall
+  - proxy
+  - developer-tools
+ReleaseNotesUrl: https://github.com/igal-abachi-dev/aircurtain/releases/tag/v0.1.0
+ManifestType: defaultLocale
+ManifestVersion: 1.9.0

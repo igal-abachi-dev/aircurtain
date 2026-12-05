@@ -1,0 +1,9 @@
+version: 1
+servers:
+  db:
+    tools:
+      query:
+        allow: true
+        when:
+          - { id: no-drop, rule: '!args.sql.contains("DROP")' }
+      export: { allow: false }

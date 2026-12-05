@@ -1,0 +1,41 @@
+# sql_read_only(sql, dialect) cases (E10-EN02-T03). `expected` is the function's answer.
+- { sql: "SELECT 1", dialect: postgres, expected: true }
+- { sql: "select * from users where name = 'DELETE'", dialect: postgres, expected: true }
+- { sql: "WITH a AS (SELECT 1) SELECT * FROM a", dialect: postgres, expected: true }
+- { sql: "SELECT a, count(*) FROM t GROUP BY a HAVING count(*) > 1 ORDER BY a LIMIT 10", dialect: postgres, expected: true }
+- { sql: "SELECT * FROM a JOIN b ON a.id = b.id WHERE b.x IN (SELECT y FROM c)", dialect: postgres, expected: true }
+- { sql: "SELECT 1 UNION ALL SELECT 2", dialect: postgres, expected: true }
+- { sql: "EXPLAIN SELECT * FROM t", dialect: postgres, expected: true }
+- { sql: "VALUES (1, 2), (3, 4)", dialect: postgres, expected: true }
+- { sql: "SELECT now(), lower(name) FROM t", dialect: postgres, expected: true }
+- { sql: "SELECT `id` FROM `users` LIMIT 5", dialect: mysql, expected: true }
+- { sql: "SELECT TOP 5 * FROM [dbo].[users]", dialect: mssql, expected: true }
+- { sql: "SELECT * FROM sqlite_master", dialect: sqlite, expected: true }
+- { sql: "select 1", dialect: generic, expected: true }
+- { sql: "WITH d AS (DELETE FROM t RETURNING *) SELECT * FROM d", dialect: postgres, expected: false }
+- { sql: "WITH u AS (UPDATE t SET a = 1 RETURNING *) SELECT * FROM u", dialect: postgres, expected: false }
+- { sql: "WITH i AS (INSERT INTO t VALUES (1) RETURNING *) SELECT * FROM i", dialect: postgres, expected: false }
+- { sql: "SELECT 1; DROP TABLE x", dialect: postgres, expected: false }
+- { sql: "SELECT 1; SELECT 2", dialect: postgres, expected: false }
+- { sql: "EXPLAIN ANALYZE SELECT 1", dialect: postgres, expected: false }
+- { sql: "EXPLAIN DELETE FROM t", dialect: postgres, expected: false }
+- { sql: "SELECT pg_sleep(10)", dialect: postgres, expected: false }
+- { sql: "SELECT nextval('s')", dialect: postgres, expected: false }
+- { sql: "SELECT PG_TERMINATE_BACKEND(123)", dialect: postgres, expected: false }
+- { sql: "SELECT pg_catalog.pg_read_file('/etc/passwd')", dialect: postgres, expected: false }
+- { sql: "SELECT * FROM t WHERE id = (SELECT set_config('a', 'b', false))", dialect: postgres, expected: false }
+- { sql: "SELECT * FROM dblink('host=x', 'select 1') AS t(a int)", dialect: postgres, expected: false }
+- { sql: "SELECT * FROM t FOR UPDATE", dialect: postgres, expected: false }
+- { sql: "SELECT * FROM t FOR SHARE", dialect: postgres, expected: false }
+- { sql: "SELECT * INTO new_table FROM t", dialect: postgres, expected: false }
+- { sql: "DELETE FROM t", dialect: postgres, expected: false }
+- { sql: "UPDATE t SET a = 1", dialect: mysql, expected: false }
+- { sql: "INSERT INTO t VALUES (1)", dialect: sqlite, expected: false }
+- { sql: "DROP TABLE t", dialect: mssql, expected: false }
+- { sql: "CREATE TABLE t (a int)", dialect: generic, expected: false }
+- { sql: "TRUNCATE t", dialect: postgres, expected: false }
+- { sql: "GRANT ALL ON t TO u", dialect: postgres, expected: false }
+- { sql: "COPY t TO '/tmp/x'", dialect: postgres, expected: false }
+- { sql: "SET search_path = evil", dialect: postgres, expected: false }
+- { sql: "SELEC 1", dialect: postgres, expected: false }
+- { sql: "", dialect: postgres, expected: false }

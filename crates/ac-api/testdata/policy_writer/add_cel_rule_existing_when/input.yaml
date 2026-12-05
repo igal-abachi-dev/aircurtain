@@ -1,0 +1,10 @@
+version: 1
+servers:
+  db:
+    tools:
+      query:
+        when:
+          # Keep it read-only.
+          - id: read-only
+            rule: 'sql_read_only(args.sql, "postgres")'
+            message: only read-only SQL

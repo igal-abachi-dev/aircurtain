@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::{
-    catalog::{CatalogHandle, RefreshHandle},
+    catalog::{CatalogHandle, RefreshHandle, VirtualPage},
     finding::{Finding, RuleId},
     lock::LockSnapshot,
     policy::{CompiledPolicy, PolicyMode},
@@ -71,6 +71,59 @@ impl SessionView {
             duplicate_inflight_id: false,
         }
     }
+}
+
+/// The digest of a request's arguments for MRTR integrity (plan §8.3): SHA-256 over the
+/// canonical JSON (object keys sorted) of `params` without `_meta`, `inputResponses` and
+/// `requestState`, which legitimately differ between a request and its retry.
+pub fn args_digest(params: Option<&Value>) -> [u8; 32] {
+    use sha2::{Digest, Sha256};
+
+    fn canonical(value: &Value, out: &mut String) {
+        match value {
+            Value::Object(map) => {
+                let mut keys: Vec<&String> = map.keys().collect();
+                keys.sort();
+                out.push('{');
+                for (i, key) in keys.into_iter().enumerate() {
+                    if i > 0 {
+                        out.push(',');
+                    }
+                    out.push_str(&Value::String(key.clone()).to_string());
+                    out.push(':');
+                    if let Some(item) = map.get(key) {
+                        canonical(item, out);
+                    }
+                }
+                out.push('}');
+            }
+            Value::Array(items) => {
+                out.push('[');
+                for (i, item) in items.iter().enumerate() {
+                    if i > 0 {
+                        out.push(',');
+                    }
+                    canonical(item, out);
+                }
+                out.push(']');
+            }
+            other => out.push_str(&other.to_string()),
+        }
+    }
+
+    let mut text = String::new();
+    match params {
+        Some(Value::Object(map)) => {
+            let mut map = map.clone();
+            for key in ["_meta", "inputResponses", "requestState"] {
+                map.remove(key);
+            }
+            canonical(&Value::Object(map), &mut text);
+        }
+        Some(other) => canonical(other, &mut text),
+        None => text.push_str("null"),
+    }
+    Sha256::digest(text.as_bytes()).into()
 }
 
 /// What the session remembers about a request awaiting its response.
@@ -140,6 +193,11 @@ pub struct FrameCtx {
     pub findings: Vec<Finding>,
     /// Starts cold-start refreshes; `None` where refreshing is impossible (unit tests).
     pub refresh: Option<RefreshHandle>,
+    /// List pages the policy shaped, for `CatalogCommit` (empty in dev mode).
+    pub virtual_pages: Vec<VirtualPage>,
+    /// Set when an edited request re-runs the pipeline after an approval: the approval
+    /// hold it came from is not asked again.
+    pub hold_approved: bool,
 }
 
 impl FrameCtx {
@@ -155,6 +213,24 @@ impl FrameCtx {
             tags: TagSet::default(),
             findings: Vec::new(),
             refresh: None,
+            virtual_pages: Vec::new(),
+            hold_approved: false,
+        }
+    }
+
+    /// A context pinned to a session's policy and lock snapshots. Live sessions and
+    /// sandbox replays both build their contexts here, so a replayed request is decided
+    /// by the same policy and lock as the live call it reproduces.
+    pub fn pinned(
+        session: Arc<SessionView>,
+        catalog: CatalogHandle,
+        policy: Arc<CompiledPolicy>,
+        lock: Arc<LockSnapshot>,
+    ) -> Self {
+        Self {
+            policy,
+            lock,
+            ..Self::new(session, catalog)
         }
     }
 

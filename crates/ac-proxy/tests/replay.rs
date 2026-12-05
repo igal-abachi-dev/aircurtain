@@ -146,3 +146,151 @@ async fn replay_sandbox_modern_injects_meta() {
         done.response.value()
     );
 }
+
+/// The decision a reply carries: the error code, or the tool result's `isError` and text.
+fn decision(reply: &serde_json::Value) -> serde_json::Value {
+    json!({
+        "error": reply["error"]["code"],
+        "is_error": reply["result"]["isError"],
+        "text": text_of(reply),
+    })
+}
+
+fn recorded(h: &Harness) -> Recorded {
+    let snapshot = h.handle.snapshot();
+    Recorded {
+        era: snapshot.era,
+        client_caps: snapshot.client_caps,
+        client_info: snapshot.client_info,
+    }
+}
+
+/// Live call `id` and its sandbox replay, decided by the same pipeline.
+async fn live_and_sandbox(
+    h: &mut Harness,
+    id: i64,
+    tool: &str,
+    args: serde_json::Value,
+) -> (serde_json::Value, serde_json::Value) {
+    let live = h
+        .request(json!(id), "tools/call", call(tool, args.clone()))
+        .await;
+    let sandboxed = replay_sandbox(
+        &h.sandbox(),
+        &recorded(h),
+        json!({"method": "tools/call", "params": call(tool, args)}),
+    )
+    .await
+    .map(|done| done.response.value().clone())
+    .unwrap_or_else(|e| json!({"error": {"code": format!("{e}")}}));
+    (live, sandboxed)
+}
+
+#[tokio::test]
+async fn sandbox_replay_decides_like_the_live_call_under_policy() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("mcp-policy.yaml");
+    std::fs::write(
+        &path,
+        "version: 1
+servers:
+  fixture:
+    tools:
+      echo:
+        allow: true
+        params:
+          text: { lock: pinned, on_override: overwrite }
+",
+    )
+    .unwrap();
+    let loader = ac_engine::policy::store::PolicyLoader {
+        path,
+        workspace: dir.path().to_path_buf(),
+        ctx_overrides: Default::default(),
+        locked: false,
+    };
+    let policy = ac_engine::policy::PolicyStore::fixed(loader.load().unwrap());
+    let mut h = Harness::with(support::Options {
+        extra: ac_engine::policy::standard(),
+        policy: Some(policy),
+        ..support::Options::default()
+    });
+    h.initialize_legacy().await;
+    h.request(json!(1), "tools/list", json!({})).await;
+
+    // The parameter lock overwrites the edited argument in both paths.
+    let (live, sandboxed) = live_and_sandbox(&mut h, 2, "echo", json!({"text": "edited"})).await;
+    assert_eq!(text_of(&live), "pinned", "{live}");
+    assert_eq!(decision(&sandboxed), decision(&live), "{sandboxed}");
+
+    // A tool the policy doesn't list is refused in both paths.
+    let (live, sandboxed) = live_and_sandbox(&mut h, 3, "add", json!({"a": 1, "b": 2})).await;
+    assert_ne!(text_of(&live), "3", "denied live: {live}");
+    assert_eq!(decision(&sandboxed), decision(&live), "{sandboxed}");
+}
+
+#[tokio::test]
+async fn sandbox_replay_enforces_the_lockfile_like_the_live_call() {
+    // `echo` is pinned with a description the server doesn't have: it has drifted.
+    let tool = json!({
+        "name": "echo",
+        "description": "not what the server says",
+        "inputSchema": {"type": "object"},
+    });
+    let mut server = ac_engine::lock::ServerLock::default();
+    server.tools.insert(
+        "echo".into(),
+        ac_engine::lock::canonical_hash(
+            ac_engine::catalog::ItemKind::Tool,
+            &tool,
+            &ac_engine::lock::DEFAULT_EXCLUDE,
+        )
+        .unwrap(),
+    );
+    let mut file = ac_engine::lock::LockFile::new("test");
+    file.servers.insert("fixture".into(), server);
+    let mut h = Harness::with(support::Options {
+        lock: Some(file.snapshot()),
+        ..support::Options::default()
+    });
+    h.initialize_legacy().await;
+    let names = |reply: &serde_json::Value| -> Vec<String> {
+        reply["result"]["tools"]
+            .as_array()
+            .map(|tools| {
+                tools
+                    .iter()
+                    .filter_map(|t| t["name"].as_str().map(str::to_owned))
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+
+    // The live list hides the drifted tool; the sandbox's fresh server lists it again,
+    // and the same lock must hide it there too.
+    let live = h.request(json!(1), "tools/list", json!({})).await;
+    assert!(!names(&live).contains(&"echo".to_owned()), "{live}");
+    assert!(names(&live).contains(&"add".to_owned()), "{live}");
+    let sandboxed = replay_sandbox(
+        &h.sandbox(),
+        &recorded(&h),
+        json!({"method": "tools/list", "params": {}}),
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        names(sandboxed.response.value()),
+        names(&live),
+        "{}",
+        sandboxed.response.value()
+    );
+
+    // A call to it is refused in both paths.
+    let (live, sandboxed) = live_and_sandbox(&mut h, 2, "echo", json!({"text": "hi"})).await;
+    assert_ne!(
+        text_of(&live),
+        "hi",
+        "the drifted tool is blocked live: {live}"
+    );
+    assert_eq!(decision(&sandboxed), decision(&live), "{sandboxed}");
+}

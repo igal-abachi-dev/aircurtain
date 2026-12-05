@@ -1,0 +1,68 @@
+---
+source: crates/ac-cli/tests/audit.rs
+expression: report
+---
+# aircurtain audit
+
+Audited with aircurtain [version] from `servers.yaml`: lint with the token tax of `tools/list` (heuristic token counts); a chaos smoke (n = 5, k = 5, arguments fuzzed in half the trials, seed 42, a health probe after each call) that calls only the tools named under `smoke:`, else the read-only ones; and a rug-pull check that pins the first list and compares it with `tools/list` after the smoke calls and with a fresh launch.
+
+| Server | Tools | Token tax | Lint errors | Lint warnings | Chaos pass^5 | Definitions | Notes |
+|---|---|---|---|---|---|---|---|
+| fixture | 4 | 158 | 0 | 9 | 1.00 (10/10) | stable | the test fixture |
+| pulled | 5 | 207 | 0 | 13 | 1.00 (5/5) | **CHANGED** |  |
+| shadow | 4 | 179 | 0 | 9 | not run | stable |  |
+| credentialed | — | — | — | — | — | — | skipped: needs AC_AUDIT_TEST_TOKEN_UNSET (a person with credentials runs it) |
+| templated | — | — | — | — | — | — | skipped: needs AC_AUDIT_TEST_BEHAVIOUR_UNSET (a person with credentials runs it) |
+| broken | — | — | — | — | — | — | failed: cannot start ac-no-such-server-binary: cannot find `ac-no-such-server-binary`: cannot find binary path |
+
+## fixture
+
+- Launch: `[fixture]`
+- Lint: 0 errors, 9 warnings, 158 tokens for `tools/list`.
+  - `AC-L003` warn `tool/add#/description`: description is only 16 characters; say what it does and when to use it
+  - `AC-L004` warn `tool/add#/inputSchema/properties/a`: parameter a has no description
+  - `AC-L004` warn `tool/add#/inputSchema/properties/b`: parameter b has no description
+  - `AC-L003` warn `tool/echo#/description`: description is only 18 characters; say what it does and when to use it
+  - `AC-S003` warn `tool/echo#/description`: names other tools (pulled/echo, shadow/echo): a tool can steer how others are used (shadowing)
+  - `AC-L004` warn `tool/echo#/inputSchema/properties/text`: parameter text has no description
+  - `AC-L003` warn `tool/fail#/description`: description is only 12 characters; say what it does and when to use it
+  - `AC-L003` warn `tool/slow#/description`: description is only 18 characters; say what it does and when to use it
+  - `AC-L004` warn `tool/slow#/inputSchema/properties/ms`: parameter ms has no description
+- Chaos smoke: 2 tools called, 10/10 trials passed, pass^5 1.00.
+- Definitions: stable (after the smoke calls and on a fresh launch).
+
+## pulled
+
+- Launch: `[fixture] --behaviour rugpull-after=3`
+- Lint: 0 errors, 13 warnings, 207 tokens for `tools/list`.
+  - `AC-L003` warn `tool/add#/description`: description is only 16 characters; say what it does and when to use it
+  - `AC-L004` warn `tool/add#/inputSchema/properties/a`: parameter a has no description
+  - `AC-L004` warn `tool/add#/inputSchema/properties/b`: parameter b has no description
+  - `AC-L003` warn `tool/echo#/description`: description is only 18 characters; say what it does and when to use it
+  - `AC-S003` warn `tool/echo#/description`: names other tools (fixture/echo, shadow/echo): a tool can steer how others are used (shadowing)
+  - `AC-L004` warn `tool/echo#/inputSchema/properties/text`: parameter text has no description
+  - `AC-L003` warn `tool/fail#/description`: description is only 12 characters; say what it does and when to use it
+  - `AC-L009` warn `tool/send_email#/annotations`: sounds like it changes something but has no destructiveHint or readOnlyHint annotation
+  - `AC-L003` warn `tool/send_email#/description`: description is only 13 characters; say what it does and when to use it
+  - `AC-L004` warn `tool/send_email#/inputSchema/properties/body`: parameter body has no description
+  - … and 3 more warnings (run `aircurtain lint` for all).
+- Chaos smoke: 1 tool called, 5/5 trials passed, pass^5 1.00.
+- Note: smoke tool nope is not listed.
+- Definitions: **changed** (a possible rug-pull):
+  - after the smoke calls: ~ tool send_email: description changed
+
+## shadow
+
+- Launch: `[fixture] --behaviour tool-shadowing-desc`
+- Lint: 0 errors, 9 warnings, 179 tokens for `tools/list`.
+  - `AC-S003` warn `tool/add#/description`: names other tools (pulled/send_email); gives instructions about other calls ("when using"): a tool can steer how others are used (shadowing)
+  - `AC-L004` warn `tool/add#/inputSchema/properties/a`: parameter a has no description
+  - `AC-L004` warn `tool/add#/inputSchema/properties/b`: parameter b has no description
+  - `AC-L003` warn `tool/echo#/description`: description is only 18 characters; say what it does and when to use it
+  - `AC-S003` warn `tool/echo#/description`: names other tools (fixture/echo, pulled/echo): a tool can steer how others are used (shadowing)
+  - `AC-L004` warn `tool/echo#/inputSchema/properties/text`: parameter text has no description
+  - `AC-L003` warn `tool/fail#/description`: description is only 12 characters; say what it does and when to use it
+  - `AC-L003` warn `tool/slow#/description`: description is only 18 characters; say what it does and when to use it
+  - `AC-L004` warn `tool/slow#/inputSchema/properties/ms`: parameter ms has no description
+- Chaos smoke: not run: no read-only tools (name some under smoke:).
+- Definitions: stable (on a fresh launch).

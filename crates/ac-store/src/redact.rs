@@ -6,8 +6,9 @@
 use ac_engine::secrets;
 use serde_json::Value;
 
-/// The replacement for a redacted header or key.
-pub const REDACTED: &str = "[REDACTED]";
+/// The replacement for a redacted header or key (the approval broker maps it back when
+/// an approver edits a held call).
+pub const REDACTED: &str = ac_engine::approvals::REDACTED;
 
 /// Headers that are always redacted.
 pub const SECRET_HEADERS: &[&str] = &[

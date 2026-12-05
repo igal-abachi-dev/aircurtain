@@ -129,10 +129,23 @@ pub(crate) async fn serve(
         next_session: AtomicU64::new(1),
         elsewhere: AtomicU64::new(0),
     });
-    let router = Router::new()
+    let mut mcp = Router::new()
         .route("/mcp", post(post_mcp).get(get_mcp).delete(delete_mcp))
-        .route("/elsewhere", any(elsewhere))
         .with_state(http.clone());
+    let auth = super::auth::Auth::new(&http.behaviours, port);
+    if let Some(auth) = &auth {
+        mcp = mcp.layer(axum::middleware::from_fn_with_state(
+            auth.clone(),
+            super::auth::gate,
+        ));
+    }
+    let mut router = Router::new()
+        .route("/elsewhere", any(elsewhere))
+        .with_state(http.clone())
+        .merge(mcp);
+    if let Some(auth) = auth.filter(|_| http.behaviours.oauth) {
+        router = router.merge(super::auth::routes(&auth));
+    }
     log!("LISTENING={port}");
     let ignore_eof = http.behaviours.ignore_eof;
     tokio::select! {

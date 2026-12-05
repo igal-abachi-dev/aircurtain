@@ -390,3 +390,41 @@ fn no_lockfile_is_tofu_only() {
     assert!(h.events.alerts.lock().unwrap().is_empty());
     assert_eq!(error_code(&h.call("send_email").0), None);
 }
+
+/// Threat row 3: a server can't show one definition through `server/discover` and
+/// another through `tools/list`; both paths are checked against the same pins.
+#[test]
+fn discover_and_list_paths_verified_alike() {
+    let h = Harness::new(
+        lock_of(&benign(), Some("fixture server")),
+        PolicyMode::Dev,
+        OnMismatch::HideItem,
+    );
+    let discover = |tools: Vec<Value>| {
+        json!({"jsonrpc": "2.0", "id": 1, "result": {
+            "serverInfo": {"name": "fixture", "version": "1.0.0"},
+            "instructions": "fixture server",
+            "tools": tools,
+        }})
+    };
+    // The pinned catalog through discover: untouched.
+    let cx = h.ctx(Some((Method::ServerDiscover, None)));
+    let (outcome, findings) = h.run(cx, Direction::ServerToHost, &discover(benign()));
+    assert_eq!(names(&outcome), ["echo", "send_email"]);
+    assert!(findings.is_empty(), "{findings:?}");
+    // Discover carries the pulled definition: hidden, alerted, and the call is denied,
+    // although tools/list still returns the pinned one.
+    let cx = h.ctx(Some((Method::ServerDiscover, None)));
+    let (outcome, findings) = h.run(cx, Direction::ServerToHost, &discover(pulled()));
+    assert_eq!(names(&outcome), ["echo"], "hidden on the discover path");
+    assert!(rules(&findings).contains(&"lock_mismatch"), "{findings:?}");
+    assert_eq!(error_code(&h.call("send_email").0), Some(-32011));
+    // And the other way round: discover benign, tools/list pulled.
+    let cx = h.ctx(Some((Method::ServerDiscover, None)));
+    let (outcome, _) = h.run(cx, Direction::ServerToHost, &discover(benign()));
+    assert_eq!(names(&outcome), ["echo", "send_email"]);
+    let (outcome, findings) = h.list(pulled(), None, None);
+    assert_eq!(names(&outcome), ["echo"], "hidden on the list path");
+    assert!(rules(&findings).contains(&"lock_mismatch"));
+    assert_eq!(error_code(&h.call("send_email").0), Some(-32011));
+}

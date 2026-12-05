@@ -7,7 +7,7 @@ use rusqlite::{Connection, OptionalExtension as _, Row, ToSql};
 use crate::{
     StoreError,
     pool::{DEFAULT_READERS, ReaderPool},
-    rows::{FindingRow, FrameRow, SessionRow, SnapshotRow},
+    rows::{BenchRunRow, BenchTrialRow, FindingRow, FrameRow, HoldRow, SessionRow, SnapshotRow},
 };
 
 /// The most rows one page may hold.
@@ -177,6 +177,90 @@ impl Store {
         })
     }
 
+    /// Pending holds of live sessions, oldest first (plan §12.2 approvals).
+    pub fn pending_holds(&self) -> Result<Vec<HoldRow>, StoreError> {
+        self.pool.with_conn(|conn| {
+            let mut stmt = conn.prepare(&format!(
+                "SELECT {HOLD_COLUMNS} FROM holds h JOIN sessions s ON s.id = h.session_id \
+                 WHERE h.status = 'pending' AND s.ended_at IS NULL ORDER BY h.created_at, h.id"
+            ))?;
+            let rows = stmt.query_map([], hold_row)?;
+            Ok(rows.collect::<Result<_, _>>()?)
+        })
+    }
+
+    /// Holds whose status changed after they were pending, newest decisions first, at
+    /// most `limit`.
+    pub fn holds(&self, limit: usize) -> Result<Vec<HoldRow>, StoreError> {
+        self.pool.with_conn(|conn| {
+            let mut stmt = conn.prepare(&format!(
+                "SELECT {HOLD_COLUMNS} FROM holds h ORDER BY h.created_at DESC, h.id DESC LIMIT ?1"
+            ))?;
+            let rows = stmt.query_map([i64::try_from(limit).unwrap_or(i64::MAX)], hold_row)?;
+            Ok(rows.collect::<Result<_, _>>()?)
+        })
+    }
+
+    /// One hold.
+    pub fn hold(&self, id: &str) -> Result<Option<HoldRow>, StoreError> {
+        self.pool.with_conn(|conn| {
+            Ok(conn
+                .query_row(
+                    &format!("SELECT {HOLD_COLUMNS} FROM holds h WHERE h.id = ?1"),
+                    [id],
+                    hold_row,
+                )
+                .optional()?)
+        })
+    }
+
+    /// Bench runs, newest first, at most `limit`.
+    pub fn bench_runs(&self, limit: usize) -> Result<Vec<BenchRunRow>, StoreError> {
+        self.pool.with_conn(|conn| {
+            let mut stmt = conn.prepare(&format!(
+                "SELECT {BENCH_RUN_COLUMNS} FROM bench_runs ORDER BY started_at DESC, id DESC LIMIT ?1"
+            ))?;
+            let rows = stmt.query_map([i64::try_from(limit).unwrap_or(i64::MAX)], bench_run_row)?;
+            Ok(rows.collect::<Result<_, _>>()?)
+        })
+    }
+
+    /// One bench run.
+    pub fn bench_run(&self, id: &str) -> Result<Option<BenchRunRow>, StoreError> {
+        self.pool.with_conn(|conn| {
+            Ok(conn
+                .query_row(
+                    &format!("SELECT {BENCH_RUN_COLUMNS} FROM bench_runs WHERE id = ?1"),
+                    [id],
+                    bench_run_row,
+                )
+                .optional()?)
+        })
+    }
+
+    /// A run's trials, by case then attempt.
+    pub fn bench_trials(&self, run_id: &str) -> Result<Vec<BenchTrialRow>, StoreError> {
+        self.pool.with_conn(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT run_id, case_id, attempt, passed, outcome, latency_us, faults, failure,                  frame_ids FROM bench_trials WHERE run_id = ?1 ORDER BY id",
+            )?;
+            let rows = stmt.query_map([run_id], |r| {
+                Ok(BenchTrialRow {
+                    run_id: r.get(0)?,
+                    case_id: r.get(1)?,
+                    attempt: r.get(2)?,
+                    passed: r.get(3)?,
+                    outcome: r.get(4)?,
+                    latency_us: r.get(5)?,
+                    faults: r.get(6)?,
+                    failure: r.get(7)?,
+                    frame_ids: r.get(8)?,
+                })
+            })?;
+            Ok(rows.collect::<Result<_, _>>()?)
+        })
+    }
+
     /// One session.
     pub fn session(&self, id: &str) -> Result<Option<SessionRow>, StoreError> {
         self.pool.with_conn(|conn| {
@@ -306,7 +390,13 @@ impl Store {
     pub fn latest_snapshots(&self, server: Option<&str>) -> Result<Vec<SnapshotRow>, StoreError> {
         self.pool.with_conn(|conn| {
             let mut stmt = conn.prepare(
-                "SELECT server, kind, item, sha256, canonical, first_seen, last_seen FROM catalog_snapshots s                  WHERE (?1 IS NULL OR server = ?1) AND id = (                    SELECT id FROM catalog_snapshots t                    WHERE t.server = s.server AND t.kind = s.kind AND t.item = s.item                    ORDER BY t.last_seen DESC, t.id DESC LIMIT 1)                  ORDER BY server, kind, item",
+                "SELECT server, kind, item, sha256, canonical, first_seen, last_seen \
+                 FROM catalog_snapshots s \
+                 WHERE (?1 IS NULL OR server = ?1) AND id = ( \
+                   SELECT id FROM catalog_snapshots t \
+                   WHERE t.server = s.server AND t.kind = s.kind AND t.item = s.item \
+                   ORDER BY t.last_seen DESC, t.id DESC LIMIT 1) \
+                 ORDER BY server, kind, item",
             )?;
             let rows = stmt.query_map((server,), |r| {
                 Ok(SnapshotRow {
@@ -350,6 +440,31 @@ impl Store {
         })
     }
 
+    /// Findings of frames with `after < frame_id <= upto`, in insertion order (the live
+    /// feed's companion to [`Store::frames_since`]).
+    pub fn findings_between(&self, after: i64, upto: i64) -> Result<Vec<FindingRow>, StoreError> {
+        self.pool.with_conn(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT id, frame_id, session_id, layer, rule, severity, action, message, detail \
+                 FROM findings WHERE frame_id > ?1 AND frame_id <= ?2 ORDER BY frame_id, rowid",
+            )?;
+            let rows = stmt.query_map([after, upto], |r| {
+                Ok(FindingRow {
+                    id: r.get(0)?,
+                    frame_id: r.get(1)?,
+                    session_id: r.get(2)?,
+                    layer: r.get(3)?,
+                    rule: r.get(4)?,
+                    severity: r.get(5)?,
+                    action: r.get(6)?,
+                    message: r.get(7)?,
+                    detail: r.get(8)?,
+                })
+            })?;
+            Ok(rows.collect::<Result<_, _>>()?)
+        })
+    }
+
     /// Frames with `id > since_id`, ascending.
     pub fn frames_since(&self, since_id: i64, limit: usize) -> Result<Vec<FrameRow>, StoreError> {
         self.pool
@@ -362,4 +477,41 @@ impl Store {
             Ok(conn.query_row("SELECT COALESCE(MAX(id), 0) FROM frames", [], |r| r.get(0))?)
         })
     }
+}
+
+const BENCH_RUN_COLUMNS: &str =
+    "id, suite, kind, git_sha, seed, n, k, config, summary, started_at, ended_at";
+
+fn bench_run_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<BenchRunRow> {
+    Ok(BenchRunRow {
+        id: r.get(0)?,
+        suite: r.get(1)?,
+        kind: r.get(2)?,
+        git_sha: r.get(3)?,
+        seed: r.get(4)?,
+        n: r.get(5)?,
+        k: r.get(6)?,
+        config: r.get(7)?,
+        summary: r.get(8)?,
+        started_at: r.get(9)?,
+        ended_at: r.get(10)?,
+    })
+}
+
+const HOLD_COLUMNS: &str = "h.id, h.frame_id, h.session_id, h.status, h.decided_by, h.decided_at, \
+     h.edited_args, h.created_at, h.expires_at, h.detail";
+
+fn hold_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<HoldRow> {
+    Ok(HoldRow {
+        id: r.get(0)?,
+        frame_id: r.get(1)?,
+        session_id: r.get(2)?,
+        status: r.get(3)?,
+        decided_by: r.get(4)?,
+        decided_at: r.get(5)?,
+        edited_args: r.get(6)?,
+        created_at: r.get(7)?,
+        expires_at: r.get(8)?,
+        detail: r.get(9)?,
+    })
 }

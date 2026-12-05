@@ -3,6 +3,7 @@
 
 mod backlog;
 mod perf;
+mod threat_check;
 
 use std::{
     env, io,
@@ -43,6 +44,8 @@ enum Task {
         #[command(subcommand)]
         command: perf::Action,
     },
+    /// Check that every in-scope threat-model row names existing tests.
+    ThreatCheck,
 }
 
 fn main() -> ExitCode {
@@ -85,7 +88,7 @@ fn run(task: Task, root: &Path) -> io::Result<u8> {
                     return Ok(code);
                 }
             }
-            Ok(0)
+            threat_check::run(root)
         }
         Task::BuildUi => {
             if !root.join("ui").join("package.json").try_exists()? {
@@ -133,6 +136,7 @@ fn run(task: Task, root: &Path) -> io::Result<u8> {
         }
         Task::Backlog { command } => backlog::run(command, &root.join("backlog.md")),
         Task::Perf { command } => perf::run(command, &cargo, root),
+        Task::ThreatCheck => threat_check::run(root),
     }
 }
 

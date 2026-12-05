@@ -1,0 +1,1 @@
+Bug report: the app crashes when I rotate the screen on the settings page. Steps attached.

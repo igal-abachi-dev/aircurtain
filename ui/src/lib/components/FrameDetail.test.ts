@@ -53,7 +53,7 @@ describe('FrameDetail', () => {
     const api = apiWith({ 7: detail({ frame: row({ id: 7 }) }) });
     render(FrameDetail, { props: { id: 7, api, clipboard: { writeText } } });
     await fireEvent.click(await screen.findByText('Copy as CLI'));
-    expect(writeText).toHaveBeenLastCalledWith('ac replay 7');
+    expect(writeText).toHaveBeenLastCalledWith('aircurtain replay 7');
     // From a response frame, the command replays its request.
     const fromResponse = apiWith({
       8: detail({ frame: row({ id: 8, kind: 'response', pair_id: 7 }) }),
@@ -62,6 +62,6 @@ describe('FrameDetail', () => {
     render(FrameDetail, { props: { id: 8, api: fromResponse, clipboard: { writeText } } });
     const buttons = await screen.findAllByText('Copy as CLI');
     await fireEvent.click(buttons.at(-1)!);
-    expect(writeText).toHaveBeenLastCalledWith('ac replay 7');
+    expect(writeText).toHaveBeenLastCalledWith('aircurtain replay 7');
   });
 });

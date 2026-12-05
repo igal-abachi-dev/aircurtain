@@ -16,3 +16,9 @@ pub fn line(text: impl AsRef<str>) {
     let mut out = out();
     let _ = writeln!(out, "{}", text.as_ref());
 }
+
+/// Whether report stdout is a terminal (for colour and layout decisions).
+#[allow(clippy::disallowed_methods)]
+pub fn is_terminal() -> bool {
+    std::io::IsTerminal::is_terminal(&std::io::stdout())
+}

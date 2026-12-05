@@ -1,0 +1,39 @@
+### Open the database in DBeaver
+
+1. Press Ctrl+Shift+N, search for SQLite, and select it.
+2. In Path, browse to your existing traces.db. Aircurtain normally stores it under %LOCALAPPDATA%\aircurtain. If you started Aircurtain with --db, use that path. I didn’t find a .db file in this repo checkout. DBeaver SQLite setup
+3. Under Security, enable Read-only connection. Click Test Connection, download the SQLite driver if prompted, then click Finish. Connection settings
+4. Select the connection and choose SQL Editor → New SQL Editor. Paste the queries below and press Ctrl+Enter with the cursor in the statement you want to run. SQL execution
+
+### Check the file and its health
+
+PRAGMA database_list;       -- Verify the path in the file column
+SELECT sqlite_version();    -- SQLite version used by DBeaver
+PRAGMA quick_check;         -- Expect one row containing 'ok'
+PRAGMA foreign_key_check;   -- Expect zero rows
+
+For a more thorough check, run PRAGMA integrity_check;. It can take longer on a large trace database. SQLite pragma documentation
+
+### See recent Aircurtain sessions and frames
+
+SELECT id, name, mode, policy_mode,
+       datetime(started_at / 1000000, 'unixepoch') AS started_utc,
+       exit_code
+FROM sessions
+ORDER BY started_at DESC
+LIMIT 20;
+
+SELECT id, session_id, direction, method, status, size AS bytes
+FROM frames
+ORDER BY id DESC
+LIMIT 50;
+
+
+
+
+
+SELECT s.name AS session, f.method, f.name AS tool, f.status
+FROM frames AS f
+JOIN sessions AS s ON s.id = f.session_id
+ORDER BY f.id;
+

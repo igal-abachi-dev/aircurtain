@@ -1,0 +1,41 @@
+# bench chaos against the MCP reference test server (no credentials).
+#   aircurtain bench chaos -f examples/bench/server-everything.yaml
+# Tool names and schemas are those of @modelcontextprotocol/server-everything 2.4.0.
+version: 1
+server:
+  name: everything
+  command: ["npx", "-y", "@modelcontextprotocol/server-everything@2.4.0"]
+defaults: { n: 10, k: 5, timeout: 15s, seed: 42, concurrency: 4 }
+
+gates:
+  pass_hat_k: { k: 5, min: 0.95 }
+
+chaos:
+  profiles:
+    fuzz:    { arg_fuzz: { p: 0.3, strategies: [boundary, type_confusion, unicode, missing_required] } }
+    hostile: { malformed_frame: { p: 0.1 }, cancel_midflight: { p: 0.1, after_ms: [5, 200] } }
+    load:    { burst: { p: 0.2, size: 8 } }
+
+cases:
+  - id: echo
+    call: { tool: echo, args: { message: hello } }
+    chaos: [fuzz, hostile, load]
+    expect:
+      no_error: true
+      result: { cel: 'result.content[0].text == "Echo: hello"' }
+      deterministic: {}
+      healthy_after: true
+  - id: get-sum
+    call: { tool: get-sum, args: { a: 2, b: 3 } }
+    chaos: [fuzz, load]
+    expect:
+      no_error: true
+      result: { cel: 'result.content[0].text.contains("is 5")' }
+      healthy_after: true
+  - id: structured-content
+    call: { tool: get-structured-content, args: { location: Chicago } }
+    chaos: [fuzz]
+    expect:
+      no_error: true
+      output_schema_valid: true
+      healthy_after: true

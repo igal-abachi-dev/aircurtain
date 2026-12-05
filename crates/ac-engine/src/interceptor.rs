@@ -9,7 +9,8 @@ use globset::{Glob, GlobSet, GlobSetBuilder};
 use crate::{ctx::FrameCtx, finding::Layer, verdict::Verdict};
 
 /// Pipeline stages, in execution order (plan §4.4 rule 1).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Stage {
     /// Sublayer 1, before policy.
     FloorPre,

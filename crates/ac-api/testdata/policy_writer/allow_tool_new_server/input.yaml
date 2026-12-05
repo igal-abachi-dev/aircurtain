@@ -1,0 +1,6 @@
+version: 1
+servers:
+  db:
+    tools:
+      query: { allow: true }
+# Trailing note about the file.

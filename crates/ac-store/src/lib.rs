@@ -66,6 +66,9 @@ pub enum StoreError {
     /// The writer thread is gone or didn't answer in time.
     #[error("store writer unavailable: {0}")]
     Writer(&'static str),
+    /// A queued write failed and was not stored.
+    #[error("a write was lost: {0}")]
+    WriteFailed(String),
 }
 
 /// Microseconds since the Unix epoch.

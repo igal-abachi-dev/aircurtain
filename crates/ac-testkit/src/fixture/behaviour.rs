@@ -48,6 +48,21 @@ pub(crate) struct Behaviours {
     pub unsolicited_response: bool,
     /// `duplicate-response`: the first `tools/call` is answered twice.
     pub duplicate_response: bool,
+    /// `tenant-param`: `echo` also takes an optional `tenant_id` string (a parameter a
+    /// policy can lock; the performance gate's full-WAF profile uses it).
+    pub tenant_param: bool,
+    /// `bearer-users=alice:tokA,bob:tokB` (HTTP): `/mcp` takes these static tokens.
+    pub bearer_users: std::collections::HashMap<String, String>,
+    /// `oauth` (HTTP): the fixture is also an OAuth authorization server (see `auth`).
+    pub oauth: bool,
+    /// `oauth-no-dcr`: no dynamic client registration.
+    pub oauth_no_dcr: bool,
+    /// `oauth-no-prm`: no protected-resource metadata.
+    pub oauth_no_prm: bool,
+    /// `oauth-ttl=SECS`: access token lifetime.
+    pub oauth_ttl: Option<u64>,
+    /// `oauth-step-up=TOOL`: TOOL needs scope `admin`.
+    pub oauth_step_up: Option<String>,
 }
 
 /// A behaviour switch that couldn't be parsed.
@@ -61,6 +76,11 @@ impl fmt::Display for BehaviourError {
 }
 
 impl Behaviours {
+    /// Whether `/mcp` needs a bearer token.
+    pub(crate) fn auth_enabled(&self) -> bool {
+        self.oauth || !self.bearer_users.is_empty()
+    }
+
     /// Parses every `NAME[=VALUE]` switch; unknown names are an error so typos fail loudly.
     pub(crate) fn parse(raw: &[String]) -> Result<Self, BehaviourError> {
         let mut out = Self::default();
@@ -92,6 +112,20 @@ impl Behaviours {
                 ("dup-keys", None) => out.dup_keys = true,
                 ("unsolicited-response", None) => out.unsolicited_response = true,
                 ("duplicate-response", None) => out.duplicate_response = true,
+                ("tenant-param", None) => out.tenant_param = true,
+                ("bearer-users", Some(list)) => {
+                    for pair in list.split(',') {
+                        let (user, token) = pair.split_once(':').ok_or_else(|| {
+                            BehaviourError(format!("bearer-users needs user:token, got {pair:?}"))
+                        })?;
+                        out.bearer_users.insert(token.to_owned(), user.to_owned());
+                    }
+                }
+                ("oauth", None) => out.oauth = true,
+                ("oauth-no-dcr", None) => out.oauth_no_dcr = true,
+                ("oauth-no-prm", None) => out.oauth_no_prm = true,
+                ("oauth-ttl", Some(secs)) => out.oauth_ttl = Some(number(name, secs)?),
+                ("oauth-step-up", Some(tool)) => out.oauth_step_up = Some(tool.to_owned()),
                 _ => {
                     return Err(BehaviourError(format!(
                         "unknown or malformed behaviour {item:?}"

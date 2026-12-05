@@ -1,0 +1,31 @@
+# bench chaos against the MCP reference filesystem server, read-only calls, confined to
+# the directory the bench runs from (no credentials).
+#   aircurtain bench chaos -f examples/bench/server-filesystem.yaml
+# Tool names are those of @modelcontextprotocol/server-filesystem 2.4.1.
+version: 1
+server:
+  name: filesystem
+  command: ["npx", "-y", "@modelcontextprotocol/server-filesystem@2.4.1", "."]
+defaults: { n: 10, k: 5, timeout: 15s, seed: 42, concurrency: 4 }
+
+gates:
+  pass_hat_k: { k: 5, min: 0.95 }
+
+chaos:
+  profiles:
+    fuzz:    { arg_fuzz: { p: 0.3, strategies: [type_confusion, unicode, missing_required, oversize] } }
+    hostile: { malformed_frame: { p: 0.1 }, slow_reader: { p: 0.1, ms: 50 } }
+    load:    { burst: { p: 0.2, size: 8 } }
+
+cases:
+  - id: list-allowed
+    call: { tool: list_allowed_directories }
+    chaos: [hostile, load]
+    expect: { no_error: true, deterministic: {}, healthy_after: true }
+  - id: list-directory
+    call: { tool: list_directory, args: { path: "." } }
+    chaos: [fuzz, hostile]
+    expect: { no_error: true, healthy_after: true }
+  - id: outside-root-is-refused
+    call: { tool: get_file_info, args: { path: "../../../../" } }
+    expect: { is_error: true, healthy_after: true }

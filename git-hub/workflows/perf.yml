@@ -1,0 +1,47 @@
+# Performance gates (plan §16, E13-EN01-T02) on the Windows reference runner: the
+# overhead of wrap (passthrough and full WAF), the criterion benches, the binary and UI
+# sizes and the idle RSS, each under its budget and within 20% of perf-baseline.json
+# (machine key gh-windows-latest). Record or refresh that baseline from a green run of
+# this workflow with "update-baseline" (workflow_dispatch), then commit the artifact.
+name: Perf
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      update-baseline:
+        description: Record the measured values as the gh-windows-latest baseline
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  perf:
+    runs-on: windows-latest
+    env:
+      PERF_MACHINE: gh-windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: Swatinem/rust-cache@v2
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+      - name: Build the UI (embedded in the release binary)
+        run: cargo xtask build-ui
+      - name: Perf gate
+        if: ${{ !inputs.update-baseline }}
+        run: cargo xtask perf gate
+      - name: Record the baseline
+        if: ${{ inputs.update-baseline }}
+        run: cargo xtask perf gate --update-baseline
+      - if: ${{ inputs.update-baseline }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-baseline
+          path: perf-baseline.json

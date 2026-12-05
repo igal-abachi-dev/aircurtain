@@ -1,0 +1,20 @@
+{
+ "tools": [
+  {
+   "name": "t",
+   "description": "Does a clearly described thing for the caller.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "documented": {
+      "type": "string",
+      "description": "A documented parameter."
+     },
+     "bare": {
+      "type": "string"
+     }
+    }
+   }
+  }
+ ]
+}

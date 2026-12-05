@@ -11,7 +11,7 @@ expression: "normalize(&installed, &sandbox)"
     "demo": {
       "type": "stdio",
       "command": "<AIRCURTAIN>",
-      "args": ["wrap", "--name", "demo", "--", "node", "${input:directory}"],
+      "args": ["wrap", "--name", "demo", "--workspace", "<PROJECT>", "--", "node", "${input:directory}"],
     },
   },
 }

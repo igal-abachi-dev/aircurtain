@@ -93,8 +93,10 @@ impl Host {
 
     /// Sends a request and waits for its response (skipping notifications and requests).
     async fn request(&mut self, method: &str, mut params: Value) -> Result<Value, String> {
-        if self.modern {
-            params["_meta"] = Self::meta();
+        if self.modern
+            && let Some(map) = params.as_object_mut()
+        {
+            map.insert("_meta".into(), Self::meta());
         }
         self.next_id += 1;
         let id = self.next_id;
@@ -195,12 +197,19 @@ pub async fn fetch_catalog(name: &str, target: &Target) -> Result<FetchedCatalog
     cfg.policy_mode = PolicyMode::Dev;
     let catalog = CatalogHandle::default();
     let deps = SessionDeps {
-        pipeline: phase1_pipeline(Arc::new(NullSink), Arc::new(NullStore)),
+        pipeline: phase1_pipeline(
+            Arc::new(NullSink),
+            Arc::new(NullStore),
+            &ac_engine::floor::FloorConfig::defaults(),
+            &crate::wiring::Callouts::default(),
+        ),
         sink: Arc::new(NullSink),
         store_ctl: Arc::new(NullStore),
         catalog: catalog.clone(),
         holds: None,
         lock: Arc::default(),
+        policy: ac_engine::policy::PolicyStore::dev(),
+        mocks: Default::default(),
     };
     let up = match target {
         Target::Command { argv, env } => {

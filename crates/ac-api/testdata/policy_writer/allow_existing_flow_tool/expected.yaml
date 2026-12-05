@@ -1,0 +1,6 @@
+version: 1
+servers:
+  db:
+    tools:
+      query: { allow: true }
+      export: { allow: true }  # denied in review 2026-11

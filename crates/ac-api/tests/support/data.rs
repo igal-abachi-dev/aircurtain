@@ -46,6 +46,24 @@ impl Db {
         self.writer.control(StoreMsg::SessionUpsert(row)).unwrap();
     }
 
+    /// A hold row (`status` pending, approved, ...) for `write_file` on `session`.
+    pub fn hold(&self, id: &str, session: &str, status: &str) {
+        let row = ac_store::HoldRow {
+            id: id.into(),
+            session_id: session.into(),
+            status: status.into(),
+            created_at: Some(1_500),
+            expires_at: Some(121_500),
+            detail: Some(
+                serde_json::json!({"server": "fixture", "tool": "write_file",
+                    "args": {"path": "/tmp/a"}, "rule": "write_file", "on_timeout": "deny"})
+                .to_string(),
+            ),
+            ..ac_store::HoldRow::default()
+        };
+        self.writer.control(StoreMsg::HoldUpdate(row)).unwrap();
+    }
+
     pub fn end(&self, id: &str) {
         self.writer
             .control(StoreMsg::SessionEnd {
@@ -138,6 +156,19 @@ impl Hub {
                 ("Content-Type", "application/json"),
             ],
             &body.to_string(),
+        )
+        .await
+    }
+
+    /// An authorized DELETE.
+    pub async fn delete(&self, path: &str) -> Reply {
+        let auth = format!("Bearer {}", self.state.token);
+        request(
+            self.addr,
+            "DELETE",
+            path,
+            &self.host(),
+            &[("Authorization", &auth)],
         )
         .await
     }

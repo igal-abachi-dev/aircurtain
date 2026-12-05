@@ -6,7 +6,11 @@ use rusqlite::{Connection, TransactionBehavior};
 use crate::{StoreError, now_us};
 
 /// Every migration, in order: `(version, sql)`.
-pub const MIGRATIONS: &[(i64, &str)] = &[(1, include_str!("../migrations/0001_init.sql"))];
+pub const MIGRATIONS: &[(i64, &str)] = &[
+    (1, include_str!("../migrations/0001_init.sql")),
+    (2, include_str!("../migrations/0002_findings_frame.sql")),
+    (3, include_str!("../migrations/0003_holds_detail.sql")),
+];
 
 /// Applies the pending migrations. Returns the resulting schema version.
 pub fn run(conn: &mut Connection) -> Result<i64, StoreError> {

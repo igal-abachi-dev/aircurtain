@@ -1,0 +1,73 @@
+# Publishes the npm packages from a GitHub release's artifacts (E13-EN02-T04): the six
+# @aircurtain/cli-<platform>-<arch> packages with the native binary, then the aircurtain
+# shim that depends on them, all with provenance. Runs when a release is published, or by
+# hand for an existing tag. Needs the NPM_TOKEN secret (an automation token).
+name: npm publish
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release tag, e.g. v0.1.0
+        required: true
+
+permissions:
+  contents: read
+  id-token: write   # npm provenance
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - name: Download the release artifacts
+        run: |
+          mkdir -p artifacts
+          gh release download "$TAG" --dir artifacts --pattern 'aircurtain-*'
+          ls -l artifacts
+      - name: Fill the platform packages
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          fill() { # platform-dir target archive-ext exe
+            dir="packaging/npm/platforms/$1"
+            mkdir -p "$dir/bin" unpack/$1
+            archive="artifacts/aircurtain-$2.$3"
+            if [ "$3" = zip ]; then unzip -q "$archive" -d unpack/$1; else tar -xJf "$archive" -C unpack/$1; fi
+            find unpack/$1 -type f -name "$4" -exec cp {} "$dir/bin/$4" \;
+            chmod +x "$dir/bin/$4"
+            cp LICENSE THIRD-PARTY-NOTICES.txt "$dir/"
+            (cd "$dir" && npm version "$version" --no-git-tag-version --allow-same-version)
+          }
+          fill win32-x64    x86_64-pc-windows-msvc     zip    aircurtain.exe
+          fill win32-arm64  aarch64-pc-windows-msvc    zip    aircurtain.exe
+          fill linux-x64    x86_64-unknown-linux-musl  tar.xz aircurtain
+          fill linux-arm64  aarch64-unknown-linux-musl tar.xz aircurtain
+          fill darwin-x64   x86_64-apple-darwin        tar.xz aircurtain
+          fill darwin-arm64 aarch64-apple-darwin       tar.xz aircurtain
+          # The shim pins its platform packages to this exact version.
+          cd packaging/npm/aircurtain
+          node -e '
+            const fs = require("fs"); const p = JSON.parse(fs.readFileSync("package.json"));
+            p.version = process.argv[1];
+            for (const k of Object.keys(p.optionalDependencies)) p.optionalDependencies[k] = process.argv[1];
+            fs.writeFileSync("package.json", JSON.stringify(p, null, 2) + "\n");' "$version"
+      - name: Publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag=latest
+          case "$TAG" in *-*) tag=next ;; esac
+          for dir in packaging/npm/platforms/*/; do
+            npm publish "$dir" --provenance --access public --tag "$tag"
+          done
+          npm publish packaging/npm/aircurtain --provenance --access public --tag "$tag"

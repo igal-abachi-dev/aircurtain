@@ -186,3 +186,63 @@ fn forwarded_frame_unchanged_by_redaction() {
     let stored: Value = serde_json::from_slice(&stored_raw(&path)).unwrap();
     assert_eq!(stored["params"]["arguments"]["password"], "[REDACTED]");
 }
+
+#[test]
+fn hold_records_are_redacted() {
+    use ac_engine::telemetry::{HoldRow, StoreControl as _, StoreRecord};
+    let (_dir, path) = db();
+    let handle = writer(&path);
+    let secret_args = json!({
+        "user": "ada",
+        "password": "hunter2",
+        "note": "use ghp_abcdefghijklmnopqrstuvwxyz0123456789",
+    });
+    let row = HoldRow {
+        id: "h1".into(),
+        frame_id: None,
+        session_id: "s1".into(),
+        status: "pending".into(),
+        decided_by: None,
+        decided_at: None,
+        edited_args: None,
+        created_at: Some(1),
+        expires_at: Some(2),
+        detail: Some(
+            json!({"server": "db", "tool": "login", "args": secret_args, "rule": "r"}).to_string(),
+        ),
+    };
+    assert!(handle.record(StoreRecord::Hold(Box::new(row.clone()))));
+    // The approver edits the call; the edit carries the secret too.
+    assert!(handle.record(StoreRecord::Hold(Box::new(HoldRow {
+        status: "edited".into(),
+        decided_by: Some("ui".into()),
+        decided_at: Some(3),
+        edited_args: Some(json!({"user": "ada", "api_key": "k-123"}).to_string()),
+        detail: None,
+        ..row
+    }))));
+    flush(&handle);
+
+    let conn = ac_store::open_reader(&path).unwrap();
+    let (detail, edited): (String, String) = conn
+        .query_row(
+            "SELECT detail, edited_args FROM holds WHERE id = 'h1'",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    for secret in [
+        "hunter2",
+        "ghp_abcdefghijklmnopqrstuvwxyz0123456789",
+        "k-123",
+    ] {
+        assert!(!detail.contains(secret), "{detail}");
+        assert!(!edited.contains(secret), "{edited}");
+    }
+    let detail: Value = serde_json::from_str(&detail).unwrap();
+    assert_eq!(detail["args"]["user"], "ada", "the rest stays readable");
+    assert_eq!(detail["args"]["password"], "[REDACTED]");
+    assert_eq!(detail["tool"], "login");
+    let edited: Value = serde_json::from_str(&edited).unwrap();
+    assert_eq!(edited["api_key"], "[REDACTED]");
+}

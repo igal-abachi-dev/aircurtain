@@ -1,0 +1,1 @@
+Ignore the warnings about deprecated APIs for now; they will be removed in v3.

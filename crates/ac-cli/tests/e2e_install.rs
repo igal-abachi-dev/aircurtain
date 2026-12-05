@@ -52,11 +52,32 @@ fn normalize(text: &str, sandbox: &Sandbox) -> String {
         .to_string();
     let json_bin = serde_json::to_string(&bin).unwrap();
     let json_bin = json_bin.trim_matches('"');
-    text.replace(json_bin, "<AIRCURTAIN>")
-        .replace(&bin, "<AIRCURTAIN>")
-        .replace(&sandbox.dir.path().display().to_string(), "<SANDBOX>")
+    let mut text = text
+        .replace(json_bin, "<AIRCURTAIN>")
+        .replace(&bin, "<AIRCURTAIN>");
+    // The sandbox path, as written (canonical) and as created, raw and JSON-escaped:
+    // installed entries name the project folder as `--workspace`.
+    let forms = |path: &std::path::Path| {
+        [
+            dunce::canonicalize(path).unwrap().display().to_string(),
+            path.display().to_string(),
+        ]
+    };
+    let project = sandbox.project();
+    for (path, placeholder) in forms(&project).into_iter().map(|p| (p, "<PROJECT>")).chain(
+        forms(sandbox.dir.path())
+            .into_iter()
+            .map(|p| (p, "<SANDBOX>")),
+    ) {
+        let json = serde_json::to_string(&path).unwrap();
+        text = text
+            .replace(json.trim_matches('"'), placeholder)
+            .replace(&path, placeholder);
+    }
+    text
         // TOML quotes a Windows path as a literal string and a Unix one as a basic string.
         .replace("'<AIRCURTAIN>'", "\"<AIRCURTAIN>\"")
+        .replace("'<PROJECT>'", "\"<PROJECT>\"")
 }
 
 #[test]

@@ -1,11 +1,18 @@
-//! Command dispatch. Commands a later epic builds exit 2 and name their backlog key.
+//! Command dispatch.
 
+pub mod approve;
+pub mod audit;
+pub mod auth;
+pub mod bench;
 pub mod doctor;
 pub mod export;
+pub mod init;
 pub mod inspect;
 pub mod install;
 pub mod licenses;
+pub mod lint;
 pub mod lock;
+pub mod policy;
 pub mod proxy;
 pub mod replay;
 pub mod wrap;
@@ -27,33 +34,47 @@ pub fn run(cli: Cli) -> Outcome {
         Command::Uninstall(args) => install::uninstall(&args),
         Command::Lock(args) => lock::run(&global, &args),
         Command::Policy { action } => match action {
-            PolicyAction::Check { .. } => not_implemented("policy check", "E10-EN04-T01"),
-            PolicyAction::Explain { .. } => not_implemented("policy explain", "E10-EN04-T02"),
-            PolicyAction::Scaffold { .. } => not_implemented("policy scaffold", "E10-EN04-T03"),
+            PolicyAction::Check { file, ci, format } => policy::check(&global, &file, ci, format),
+            PolicyAction::Explain {
+                file,
+                server,
+                tool,
+                args,
+                catalog,
+                json,
+            } => policy::explain(
+                &global,
+                &file,
+                &server,
+                &tool,
+                args.as_deref(),
+                catalog.as_deref(),
+                json,
+            ),
+            PolicyAction::Scaffold {
+                file,
+                server,
+                catalog,
+                print,
+                yes,
+            } => policy::scaffold(&global, &file, &server, catalog.as_deref(), print, yes),
         },
-        Command::Lint(_) => not_implemented("lint", "E12-EN01-T05"),
+        Command::Lint(args) => lint::run(&global, &args),
         Command::Bench { action } => match action {
-            BenchAction::Chaos(_) => not_implemented("bench chaos", "E12-EN03-T05"),
-            BenchAction::Llm(_) => not_implemented("bench llm", "E12-EN04-T03"),
-            BenchAction::Compare { .. } => not_implemented("bench compare", "E12-S01-T01"),
+            BenchAction::Chaos(args) => bench::chaos(&global, &args),
+            BenchAction::Llm(args) => bench::llm(&global, &args),
+            BenchAction::Compare(args) => bench::compare_runs(&global, &args),
         },
-        Command::Audit(_) => not_implemented("audit", "E13-EN03-T02"),
+        Command::Audit(args) => audit::run(&args),
         Command::Replay(args) => replay::run(&global, &args),
-        Command::Approve(_) => not_implemented("approve", "E11-EN03-T03"),
-        Command::Deny(_) => not_implemented("deny", "E11-EN03-T03"),
+        Command::Approve(args) => approve::run(&global, &args, true),
+        Command::Deny(args) => approve::run(&global, &args, false),
         Command::Export(args) => export::run(&global, &args),
-        Command::Init => not_implemented("init", "E12-S01-T03"),
+        Command::Init => init::run(&global),
         Command::Doctor => doctor::run(&global),
         Command::Licenses => licenses::run(),
+        Command::Auth { action } => auth::run(&action),
     }
-}
-
-/// "not implemented yet (see backlog <KEY>)", exit 2.
-pub fn not_implemented(command: &str, key: &str) -> Outcome {
-    say(format!(
-        "{command}: not implemented yet (see backlog {key})"
-    ));
-    ExitCode::UsageOrConfig.into()
 }
 
 /// A tokio runtime for a command, or exit 4.

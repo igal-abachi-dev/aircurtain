@@ -1,8 +1,28 @@
-import { render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen } from '@testing-library/svelte';
+import { tick } from 'svelte';
+import { readable } from 'svelte/store';
 import { describe, expect, it, vi } from 'vitest';
 import App from './App.svelte';
 import { ApiClient } from './lib/api/client';
+import type { LiveFeed } from './lib/api/ws';
+import type { WsEvent } from './lib/api/types';
 import { parseRoute } from './lib/router';
+
+/** A feed whose events the test pushes. */
+function fakeFeed(): { feed: LiveFeed; push: (event: WsEvent) => void } {
+  let listener: ((event: WsEvent) => void) | null = null;
+  const feed = {
+    dropped: 0,
+    status: readable('live'),
+    onEvent(l: (event: WsEvent) => void) {
+      listener = l;
+      return () => (listener = null);
+    },
+    start() {},
+    stop() {},
+  } as unknown as LiveFeed;
+  return { feed, push: (event) => listener?.(event) };
+}
 
 function fakeApi(): ApiClient {
   const fetcher = vi.fn(async (url: string | URL | Request) => {
@@ -21,6 +41,21 @@ describe('app shell', () => {
     expect(screen.getByRole('status').textContent).toContain('hub');
     expect(screen.getByLabelText('Filter frames')).toBeTruthy();
     expect(await screen.findByText('No sessions yet.', { exact: false })).toBeTruthy();
+  });
+
+  it('shows lock alerts from the feed and dismisses them', async () => {
+    const { feed, push } = fakeFeed();
+    render(App, { props: { token: 'token', api: fakeApi(), feed } });
+    push({
+      type: 'lock_alert',
+      session_id: 'S1',
+      message: 'send_email changed since it was pinned',
+    });
+    await tick();
+    const region = screen.getByRole('alert', { name: 'Lock alerts' });
+    expect(region.textContent).toContain('send_email changed');
+    await fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('alert', { name: 'Lock alerts' })).toBeNull();
   });
 
   it('warns without a token', () => {

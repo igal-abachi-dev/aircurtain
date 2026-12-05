@@ -1,0 +1,4 @@
+node_modules/
+# A local `go build` in orders-api/ (the test builds into its own temp folder).
+orders-api/orders-api
+orders-api/orders-api.exe

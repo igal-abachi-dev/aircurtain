@@ -1,0 +1,87 @@
+name: Action self-test
+on:
+  push:
+    paths: ["packaging/github-action/**", "crates/**", "examples/bench/**", "git-hub/workflows/action-selftest.yml", ".github/workflows/action-selftest.yml"]
+  pull_request:
+    paths: ["packaging/github-action/**", "crates/**", "examples/bench/**", "git-hub/workflows/action-selftest.yml", ".github/workflows/action-selftest.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: write
+  security-events: write
+
+jobs:
+  selftest:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: Swatinem/rust-cache@v2
+      - name: Build aircurtain and the fixture server
+        shell: bash
+        run: cargo build -p aircurtain -p aircurtain-testkit --bins
+      - name: Paths
+        id: paths
+        shell: bash
+        run: |
+          exe=""
+          [ "$RUNNER_OS" = Windows ] && exe=".exe"
+          echo "bin=target/debug/aircurtain$exe" >> "$GITHUB_OUTPUT"
+          # A native path: the server command goes to a Windows binary as is.
+          root="$(pwd -W 2>/dev/null || pwd)"
+          echo "fixture=$root/target/debug/ac-fixture$exe" >> "$GITHUB_OUTPUT"
+          echo "fork=${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}" >> "$GITHUB_OUTPUT"
+
+      # 1. The example suite passes: gates, lint and the JUnit check are green.
+      - name: Run the action on the example suite
+        id: good
+        uses: ./packaging/github-action
+        with:
+          binary-path: ${{ steps.paths.outputs.bin }}
+          suite: examples/bench/fixture.yaml
+          lint: 'true'
+          sarif: ${{ steps.paths.outputs.fork != 'true' }}
+          junit: ${{ steps.paths.outputs.fork != 'true' }}
+      - name: Check the passing run
+        shell: bash
+        run: |
+          test "${{ steps.good.outputs.bench-exit }}" = 0
+          test "${{ steps.good.outputs.lint-exit }}" = 0
+          test -s junit.xml && grep -q '<testsuites' junit.xml
+          test -s lint.sarif
+          rm -f junit.xml lint.sarif
+
+      # 2. A server that crashes on a call: the action fails, with exit 1 recorded.
+      - name: Write a failing suite
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/failing"
+          fixture="$(echo '${{ steps.paths.outputs.fixture }}' | sed 's#\\#/#g')"
+          cat > "$RUNNER_TEMP/failing/bench.yaml" <<EOF
+          version: 1
+          server: { name: crashing, command: ['$fixture', '--behaviour', 'crash-on=echo'] }
+          defaults: { n: 2, k: 2, seed: 1 }
+          gates: { pass_hat_k: { k: 2, min: 1.0 } }
+          cases:
+            - id: echo
+              call: { tool: echo, args: { text: hi } }
+          EOF
+      - name: Run the action on the failing suite
+        id: bad
+        continue-on-error: true
+        uses: ./packaging/github-action
+        with:
+          binary-path: ${{ steps.paths.outputs.bin }}
+          suite: ${{ runner.temp }}/failing/bench.yaml
+          lint: 'false'
+          sarif: 'false'
+          junit: 'false'
+      - name: Check the failing run
+        shell: bash
+        run: |
+          test "${{ steps.bad.outcome }}" = failure
+          test "${{ steps.bad.outputs.bench-exit }}" = 1

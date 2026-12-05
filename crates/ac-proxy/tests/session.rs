@@ -204,3 +204,37 @@ async fn session_backpressure_is_bounded() {
     let ping = h.request(json!("ping"), "ping", json!({})).await;
     assert_eq!(ping["result"], json!({}));
 }
+
+/// Threat rows 10 and 16 at the link level: a host line that isn't strict JSON gets
+/// `-32700`, one over the frame cap gets `-32012`, both with `id: null`; nothing reaches
+/// the server and the session keeps serving.
+#[tokio::test]
+async fn host_malformed_and_oversize_lines_answered() {
+    let mut h = Harness::start(&[]);
+    h.initialize_legacy().await;
+    h.inbox
+        .send(ac_proxy::stdio::Inbound::Malformed {
+            raw: bytes::Bytes::from_static(br#"{"id":1,"id":2}"#),
+            error: "duplicate key id".into(),
+        })
+        .await
+        .unwrap();
+    let reply = h.recv().await;
+    assert_eq!(reply["error"]["code"], -32700, "{reply}");
+    assert!(reply["id"].is_null(), "{reply}");
+    h.inbox
+        .send(ac_proxy::stdio::Inbound::Oversize { len: 64 << 20 })
+        .await
+        .unwrap();
+    let reply = h.recv().await;
+    assert_eq!(reply["error"]["code"], -32012, "{reply}");
+    assert!(reply["id"].is_null(), "{reply}");
+    let echo = h
+        .request(
+            json!(5),
+            "tools/call",
+            call("echo", json!({"text": "still"})),
+        )
+        .await;
+    assert!(text_of(&echo).contains("still"), "{echo}");
+}

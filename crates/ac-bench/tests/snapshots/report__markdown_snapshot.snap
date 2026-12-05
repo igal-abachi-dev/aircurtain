@@ -1,0 +1,21 @@
+---
+source: crates/ac-bench/tests/report.rs
+expression: "render(Format::Markdown, &report)"
+---
+## aircurtain bench chaos: `bench.yaml`
+
+Server `fixture` · seed 42 · n=4 · k=2 · suite pass^2 **0.58** · ❌ gates failed
+
+| case | passed | pass@1 | pass@k | pass^k | p50 | p95 | p99 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| echo-ok | 4/4 | 1.00 | 1.00 | 1.00 | - | - | - |
+| echo-flaky | 2/4 | 0.50 | 0.83 | 0.17 | - | - | - |
+
+### Gate failures
+
+- suite pass^2 is 0.583, below the minimum 0.95
+
+### Top failures
+
+- `echo-flaky` attempt 1: no_error: got -32603 internal error <boom> & "quoted" _(faults: malformed_frame:truncated)_
+- `echo-flaky` attempt 3: no_error: got -32603 internal error <boom> & "quoted" _(faults: malformed_frame:truncated)_

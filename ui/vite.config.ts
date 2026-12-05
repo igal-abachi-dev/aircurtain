@@ -2,11 +2,12 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import tailwindcss from '@tailwindcss/vite';
 import { svelteTesting } from '@testing-library/svelte/vite';
 import { defineConfig } from 'vitest/config';
+import { uiLicenses } from './scripts/licenses.mjs';
 
 // The hub serves the build from its root with relative asset URLs (ADR-0005).
 export default defineConfig({
   base: './',
-  plugins: [tailwindcss(), svelte(), svelteTesting()],
+  plugins: [tailwindcss(), svelte(), svelteTesting(), uiLicenses()],
   build: {
     outDir: 'dist',
     emptyOutDir: true,

@@ -46,6 +46,19 @@ pub enum UpstreamError {
         /// The status.
         status: u16,
     },
+    /// The server wants authorization: 401, or 403 with a Bearer challenge.
+    #[error(
+        "upstream answered HTTP {status}: authorization required (see `aircurtain auth login --help`)"
+    )]
+    Unauthorized {
+        /// The status.
+        status: u16,
+        /// The server's `WWW-Authenticate`, if any.
+        www_authenticate: Option<String>,
+    },
+    /// Signing in or renewing the token failed.
+    #[error("upstream authorization failed: {0}")]
+    Auth(String),
     /// The legacy session id was not recognised any more.
     #[error("upstream session expired; restart the host")]
     SessionExpired,

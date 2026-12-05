@@ -107,8 +107,8 @@ describe('ReplayEditor', () => {
 });
 
 describe('cli', () => {
-  it('builds the ac replay command', () => {
-    expect(cliCommand(12, 'live')).toBe('ac replay 12');
-    expect(cliCommand(12, 'sandbox')).toBe('ac replay 12 --sandbox');
+  it('builds the aircurtain replay command', () => {
+    expect(cliCommand(12, 'live')).toBe('aircurtain replay 12');
+    expect(cliCommand(12, 'sandbox')).toBe('aircurtain replay 12 --sandbox');
   });
 });

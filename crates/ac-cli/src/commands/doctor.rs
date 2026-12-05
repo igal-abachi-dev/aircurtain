@@ -63,7 +63,7 @@ fn check(level: Level, name: &str, detail: impl Into<String>) -> Check {
 pub const UI_PORTS: std::ops::RangeInclusive<u16> = 6274..=6284;
 
 /// Every entry in every host config that exists, with the file and host it came from.
-fn host_entries(env: &HostEnv) -> Vec<(HostId, PathBuf, LocatedEntry)> {
+pub(crate) fn host_entries(env: &HostEnv) -> Vec<(HostId, PathBuf, LocatedEntry)> {
     let mut out = Vec::new();
     let mut seen = std::collections::HashSet::new();
     for host in [
@@ -324,13 +324,21 @@ async fn port_checks() -> Vec<Check> {
     out
 }
 
+/// Windows PowerShell and PowerShell 7 on Windows define `ac` as a built-in, read-only
+/// alias of `Add-Content`, and an alias wins over any `ac.exe` on PATH.
+const POWERSHELL_AC: &str = if cfg!(windows) {
+    "; in PowerShell `ac` is the built-in alias of Add-Content, so type `ac.exe` or `aircurtain` there"
+} else {
+    ""
+};
+
 /// Check 7: `ac` on PATH is our launcher.
 pub fn shadow_check(matches: &[PathBuf], ours: Option<&Path>) -> Check {
     let Some(first) = matches.first() else {
         return check(
             Level::Ok,
             "ac shadowing",
-            "`ac` is not on PATH; use `aircurtain`",
+            format!("`ac` is not on PATH; use `aircurtain`{POWERSHELL_AC}"),
         );
     };
     let canonical = |p: &Path| dunce::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
@@ -339,7 +347,7 @@ pub fn shadow_check(matches: &[PathBuf], ours: Option<&Path>) -> Check {
         check(
             Level::Ok,
             "ac shadowing",
-            format!("`ac` is {}", first.display()),
+            format!("`ac` is {}{POWERSHELL_AC}", first.display()),
         )
     } else {
         check(
@@ -408,5 +416,29 @@ pub fn run(global: &GlobalArgs) -> Outcome {
         ExitCode::GateOrLockFailure.into()
     } else {
         ExitCode::Ok.into()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// On Windows, every `ac` verdict mentions PowerShell's built-in `ac` alias.
+    #[test]
+    fn shadow_check_mentions_the_powershell_alias_on_windows() {
+        let dir = std::env::temp_dir();
+        let ours = dir.join("aircurtain.exe");
+        for check in [
+            shadow_check(&[], Some(&ours)),
+            shadow_check(&[dir.join("ac.exe")], Some(&ours)),
+        ] {
+            assert_eq!(check.level, Level::Ok, "{}", check.detail);
+            assert_eq!(
+                check.detail.contains("Add-Content"),
+                cfg!(windows),
+                "{}",
+                check.detail
+            );
+        }
     }
 }

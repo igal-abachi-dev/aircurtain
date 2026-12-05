@@ -16,6 +16,12 @@
 //! - Legacy: `initialize` mints **our own** session id (a ULID) and a session of its own;
 //!   later requests need it (missing → 400, unknown → 404); `GET` opens the server
 //!   stream; `DELETE` ends the session. Modern: one shared session; `GET`/`DELETE` → 405.
+//! - `--forward-auth`: the client's `Authorization` goes upstream. Each distinct header
+//!   gets a modern session of its own (its own catalog: users never see each other's
+//!   tools), reaped after [`IDLE_LINK`] without traffic; a legacy session follows the
+//!   header of its latest request. An upstream 401/403 is answered with the same status
+//!   and `WWW-Authenticate`, its `resource_metadata` pointing at this proxy, which
+//!   republishes the upstream's protected-resource metadata for its own URL.
 
 use std::{
     collections::HashMap,
@@ -25,7 +31,7 @@ use std::{
         Arc, Mutex, MutexGuard, PoisonError,
         atomic::{AtomicU64, Ordering},
     },
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use ac_proto::{
@@ -40,21 +46,49 @@ use axum::{
     extract::{DefaultBodyLimit, State},
     http::{HeaderMap, HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
-    routing::post,
+    routing::{get, post},
 };
 use serde_json::Value;
+use sha2::{Digest as _, Sha256};
 use tokio::sync::mpsc;
 
-use super::guard::HostOriginGuard;
+use super::{
+    client::{ClientOpts, build_client},
+    guard::HostOriginGuard,
+    oauth::{challenge, discovery},
+    up::{Forwarded, ForwardedAuth},
+};
 use crate::{
     DownLink, SessionHandle, bridge,
     stdio::{CHANNEL_CAPACITY, Inbound, SeqCounter},
 };
 
 /// Starts a session behind a fresh [`DownLink`]: builds the upstream (a new child for a
-/// stdio upstream, a new client for an HTTP one) and spawns the actor.
-pub type SessionFactory =
-    Arc<dyn Fn(DownLink, SeqCounter) -> Result<SessionHandle, String> + Send + Sync>;
+/// stdio upstream, a new client for an HTTP one) and spawns the actor. Under
+/// `--forward-auth` the last argument holds the client's `Authorization` for the
+/// upstream (see [`crate::http::UpAuth::Forwarded`]).
+pub type SessionFactory = Arc<
+    dyn Fn(DownLink, SeqCounter, Option<ForwardedAuth>) -> Result<SessionHandle, String>
+        + Send
+        + Sync,
+>;
+
+/// How long a per-credential modern session may sit idle before it is closed.
+pub const IDLE_LINK: Duration = Duration::from_secs(600);
+/// The most per-credential modern sessions open at once.
+pub const MAX_LINKS: usize = 256;
+/// Where this proxy publishes protected-resource metadata.
+pub const PRM_PATH: &str = "/.well-known/oauth-protected-resource";
+
+/// `--forward-auth` settings.
+#[derive(Clone, Debug)]
+pub struct ForwardAuth {
+    /// The upstream server URL (its metadata is republished for this proxy).
+    pub upstream: String,
+    /// This proxy's MCP URL as clients see it (`--public-url`); by default
+    /// `http://<Host header>/mcp`.
+    pub public_url: Option<String>,
+}
 
 /// `HttpDown` settings.
 #[derive(Clone, Debug)]
@@ -69,6 +103,8 @@ pub struct HttpDownConfig {
     pub keepalive: Duration,
     /// Clients must present this token (`--client-token`).
     pub client_token: Option<ClientToken>,
+    /// Pass the client's `Authorization` upstream (`--forward-auth`).
+    pub forward_auth: Option<ForwardAuth>,
 }
 
 /// `--client-token` (plan §9.6): the bearer token clients must send.
@@ -146,6 +182,7 @@ impl HttpDownConfig {
             upstream_http,
             keepalive: Duration::from_secs(15),
             client_token: None,
+            forward_auth: None,
         }
     }
 }
@@ -175,9 +212,41 @@ struct Link {
     seq: SeqCounter,
     next: AtomicU64,
     modern: bool,
+    /// The client's `Authorization` for the upstream (`--forward-auth`).
+    auth: Option<ForwardedAuth>,
+    /// The last request, for reaping idle per-credential sessions.
+    last_used: Mutex<Instant>,
 }
 
 impl Link {
+    fn touch(&self) {
+        *self
+            .last_used
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Instant::now();
+    }
+
+    fn idle(&self) -> bool {
+        self.last_used
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .elapsed()
+            > IDLE_LINK
+            && self.routes().by_id.is_empty()
+    }
+
+    /// Ends the session in the background.
+    fn close(&self) {
+        let handle = self
+            .handle
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        if let Some(handle) = handle {
+            tokio::spawn(async move { handle.shutdown().await });
+        }
+    }
+
     fn routes(&self) -> MutexGuard<'_, Routes> {
         self.routes.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -206,8 +275,20 @@ impl Link {
 struct DownState {
     cfg: HttpDownConfig,
     factory: SessionFactory,
-    modern: Mutex<Option<Arc<Link>>>,
+    /// Modern sessions by credential key (one, keyed `""`, without `--forward-auth`).
+    modern: Mutex<HashMap<String, Arc<Link>>>,
     legacy: Mutex<HashMap<String, Arc<Link>>>,
+    /// The upstream's last `resource_metadata` hint (`--forward-auth`).
+    prm_hint: Mutex<Option<String>>,
+    /// For fetching the upstream's metadata.
+    client: Option<reqwest::Client>,
+}
+
+/// The key a credential's modern session is stored under.
+fn credential_key(credential: Option<&HeaderValue>) -> String {
+    credential.map_or_else(String::new, |value| {
+        hex::encode(Sha256::digest(value.as_bytes()))
+    })
 }
 
 impl DownState {
@@ -215,16 +296,26 @@ impl DownState {
         self.legacy.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn open_link(&self, modern: bool) -> Result<Arc<Link>, String> {
+    fn open_link(
+        &self,
+        modern: bool,
+        credential: Option<HeaderValue>,
+    ) -> Result<Arc<Link>, String> {
         let (inbox, inbox_rx) = mpsc::channel(CHANNEL_CAPACITY);
         let (out, out_rx) = mpsc::channel(CHANNEL_CAPACITY);
         let seq = SeqCounter::default();
+        let auth: Option<ForwardedAuth> = self
+            .cfg
+            .forward_auth
+            .as_ref()
+            .map(|_| Arc::new(Forwarded::new(credential)));
         let handle = (self.factory)(
             DownLink::Http {
                 inbox: inbox_rx,
                 out,
             },
             seq.clone(),
+            auth.clone(),
         )?;
         let link = Arc::new(Link {
             inbox,
@@ -233,19 +324,65 @@ impl DownState {
             seq,
             next: AtomicU64::new(1),
             modern,
+            auth,
+            last_used: Mutex::new(Instant::now()),
         });
         tokio::spawn(dispatch(out_rx, link.clone()));
         Ok(link)
     }
 
-    fn modern_link(&self) -> Result<Arc<Link>, String> {
-        let mut slot = self.modern.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(link) = slot.as_ref() {
+    /// The modern session for `credential` (always the one session without
+    /// `--forward-auth`).
+    fn modern_link(&self, credential: Option<HeaderValue>) -> Result<Arc<Link>, String> {
+        let key = credential_key(credential.as_ref());
+        let mut links = self.modern.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(link) = links.get(&key) {
+            link.touch();
             return Ok(link.clone());
         }
-        let link = self.open_link(true)?;
-        *slot = Some(link.clone());
+        if self.cfg.forward_auth.is_some() {
+            links.retain(|_, link| {
+                let idle = link.idle();
+                if idle {
+                    link.close();
+                }
+                !idle
+            });
+            if links.len() >= MAX_LINKS {
+                return Err(format!(
+                    "{MAX_LINKS} distinct credentials are in use; try again later"
+                ));
+            }
+        }
+        let link = self.open_link(true, credential)?;
+        links.insert(key, link.clone());
         Ok(link)
+    }
+
+    /// The URLs this proxy is reached at: (MCP endpoint, metadata URL).
+    fn public_urls(&self, headers: &HeaderMap) -> (String, String) {
+        let configured = self
+            .cfg
+            .forward_auth
+            .as_ref()
+            .and_then(|f| f.public_url.as_deref())
+            .and_then(|u| reqwest::Url::parse(u).ok());
+        let (origin, endpoint) = match configured {
+            Some(url) => (url.origin().ascii_serialization(), url.to_string()),
+            None => {
+                let host = headers
+                    .get(header::HOST)
+                    .and_then(|v| v.to_str().ok())
+                    .unwrap_or("127.0.0.1");
+                let origin = format!("http://{host}");
+                let endpoint = format!("{origin}/mcp");
+                (origin, endpoint)
+            }
+        };
+        let path = reqwest::Url::parse(&endpoint)
+            .map(|u| u.path().trim_end_matches('/').to_owned())
+            .unwrap_or_default();
+        (endpoint, format!("{origin}{PRM_PATH}{path}"))
     }
 }
 
@@ -254,12 +391,24 @@ pub fn router(cfg: HttpDownConfig, factory: SessionFactory) -> Router {
     let body_cap = cfg.limits.max_frame_bytes;
     let guard = HostOriginGuard::new(cfg.allowed_hosts.clone());
     let client_token = cfg.client_token.clone();
+    let client = cfg
+        .forward_auth
+        .as_ref()
+        .and_then(|_| build_client(ClientOpts::default()).ok());
     let state = Arc::new(DownState {
         cfg,
         factory,
         modern: Mutex::default(),
         legacy: Mutex::default(),
+        prm_hint: Mutex::default(),
+        client,
     });
+    // Metadata is public: it skips the client token, not the Host/Origin guard.
+    let metadata = Router::new()
+        .route(PRM_PATH, get(protected_resource))
+        .route(&format!("{PRM_PATH}/{{*path}}"), get(protected_resource))
+        .layer(guard.clone())
+        .with_state(state.clone());
     Router::new()
         .route("/mcp", post(post_mcp).get(get_mcp).delete(delete_mcp))
         .layer(DefaultBodyLimit::max(body_cap))
@@ -273,6 +422,32 @@ pub fn router(cfg: HttpDownConfig, factory: SessionFactory) -> Router {
         ))
         .layer(guard)
         .with_state(state)
+        .merge(metadata)
+}
+
+/// `GET /.well-known/oauth-protected-resource[/…]` (`--forward-auth`): the upstream's
+/// protected-resource metadata with `resource` set to this proxy's URL.
+async fn protected_resource(State(state): State<Arc<DownState>>, headers: HeaderMap) -> Response {
+    let (Some(forward), Some(client)) = (&state.cfg.forward_auth, &state.client) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let Ok(upstream) = reqwest::Url::parse(&forward.upstream) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let hint = state
+        .prm_hint
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
+    match discovery::protected_resource_document(client, &upstream, hint.as_deref()).await {
+        Ok(Some((_, mut document))) => {
+            let (endpoint, _) = state.public_urls(&headers);
+            set(&mut document, "resource", Value::String(endpoint));
+            json_response(StatusCode::OK, &document)
+        }
+        Ok(None) => StatusCode::NOT_FOUND.into_response(),
+        Err(error) => rpc_error(StatusCode::BAD_GATEWAY, INVALID_REQUEST, &error.to_string()),
+    }
 }
 
 /// Refuses a body whose declared `Content-Length` is over the cap before reading any
@@ -522,12 +697,17 @@ async fn post_mcp(
     };
     let modern = frame.params().and_then(meta::protocol_version).is_some();
     let initialize = frame.method() == Some(&ac_proto::Method::Initialize);
+    let credential = state
+        .cfg
+        .forward_auth
+        .as_ref()
+        .and_then(|_| headers.get(header::AUTHORIZATION).cloned());
     let mut minted = None;
     let link = if modern {
-        state.modern_link()
+        state.modern_link(credential.clone())
     } else if initialize {
         let id = ulid::Ulid::new().to_string();
-        let link = state.open_link(false);
+        let link = state.open_link(false, credential.clone());
         if let Ok(link) = &link {
             state.legacy().insert(id.clone(), link.clone());
         }
@@ -564,7 +744,11 @@ async fn post_mcp(
             );
         }
     };
-    let mut response = forward(&state, &link, frame).await;
+    if let Some(auth) = &link.auth {
+        // The client may have renewed its token: the session follows it.
+        auth.set(credential);
+    }
+    let mut response = forward(&state, &link, frame, &headers, modern).await;
     if let Some(id) = minted
         && let Ok(value) = HeaderValue::from_str(&id)
     {
@@ -573,8 +757,67 @@ async fn post_mcp(
     response
 }
 
-/// Sends one client frame into the session; shapes the reply.
-async fn forward(state: &DownState, link: &Arc<Link>, frame: Frame) -> Response {
+/// How long a modern request waits for an immediate `-32020` (HeaderGuard runs before
+/// anything is forwarded) before its SSE stream starts.
+const HEADER_VERDICT_WINDOW: Duration = Duration::from_millis(250);
+
+/// Whether a reply is a HeaderGuard deny (answered with HTTP 400).
+fn is_header_mismatch(value: &Value) -> bool {
+    value.pointer("/error/code").and_then(Value::as_i64)
+        == Some(i64::from(ac_proto::errors::HEADER_MISMATCH))
+}
+
+/// The upstream's refusal behind an error reply (`--forward-auth`): an error answered
+/// while the upstream refuses the link's current credential, whether the request itself
+/// or the catalog refresh before it was refused.
+fn refusal(link: &Link, value: &Value) -> Option<(StatusCode, Option<String>)> {
+    value.get("error")?;
+    let refusal = link.auth.as_ref()?.refusal()?;
+    let status = StatusCode::from_u16(refusal.status).ok()?;
+    Some((status, refusal.www_authenticate))
+}
+
+/// An upstream refusal as this proxy's own 401/403, for the client to sign in.
+fn refusal_response(
+    state: &DownState,
+    headers: &HeaderMap,
+    status: StatusCode,
+    upstream_challenge: Option<String>,
+    body: &Value,
+) -> Response {
+    let (_, metadata) = state.public_urls(headers);
+    let challenge = match &upstream_challenge {
+        Some(text) => {
+            if let Some(hint) = challenge::Challenge::parse(text).and_then(|c| c.resource_metadata)
+            {
+                *state
+                    .prm_hint
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner) = Some(hint);
+            }
+            challenge::with_resource_metadata(text, &metadata)
+        }
+        None => format!("Bearer resource_metadata=\"{metadata}\""),
+    };
+    let mut response = json_response(status, body);
+    if let Ok(value) = HeaderValue::from_str(&challenge) {
+        response
+            .headers_mut()
+            .insert(header::WWW_AUTHENTICATE, value);
+    }
+    response
+}
+
+/// Sends one client frame into the session; shapes the reply. The headers of modern
+/// requests go with the frame for HeaderGuard.
+async fn forward(
+    state: &DownState,
+    link: &Arc<Link>,
+    frame: Frame,
+    request_headers: &HeaderMap,
+    modern: bool,
+) -> Response {
+    let headers = modern.then_some(request_headers);
     let mut value = frame.value().clone();
     if frame.kind() != &Kind::Request {
         // A cancel names the client's id: translate it to ours.
@@ -621,7 +864,9 @@ async fn forward(state: &DownState, link: &Arc<Link>, frame: Frame) -> Response 
         done: false,
     };
     set(&mut value, "id", internal);
-    let frame = Frame::from_value(value, Direction::HostToServer, link.meta());
+    let mut meta = link.meta();
+    meta.headers = headers.cloned();
+    let frame = Frame::from_value(value, Direction::HostToServer, meta);
     if link.inbox.send(Inbound::Frame(frame)).await.is_err() {
         return rpc_error(
             StatusCode::SERVICE_UNAVAILABLE,
@@ -629,14 +874,32 @@ async fn forward(state: &DownState, link: &Arc<Link>, frame: Frame) -> Response 
             "the session has ended",
         );
     }
+    let mut guard = guard;
     if !state.cfg.upstream_http {
-        return sse_reply(None, rx, guard, client_id, state.cfg.keepalive);
+        if headers.is_none() {
+            return sse_reply(None, rx, guard, client_id, state.cfg.keepalive);
+        }
+        // A header/body mismatch is decided before forwarding: answer it with 400.
+        return match tokio::time::timeout(HEADER_VERDICT_WINDOW, rx.recv()).await {
+            Ok(Some(first)) if is_header_mismatch(&first) => {
+                guard.done = true;
+                json_response(StatusCode::BAD_REQUEST, &first)
+            }
+            Ok(Some(first)) => sse_reply(Some(first), rx, guard, client_id, state.cfg.keepalive),
+            Ok(None) | Err(_) => sse_reply(None, rx, guard, client_id, state.cfg.keepalive),
+        };
     }
     // Mirror an HTTP upstream: a lone final response is JSON; anything else streams.
-    let mut guard = guard;
     match rx.recv().await {
+        Some(first) if is_header_mismatch(&first) => {
+            guard.done = true;
+            json_response(StatusCode::BAD_REQUEST, &first)
+        }
         Some(first) if is_final(&first, &client_id) => {
             guard.done = true;
+            if let Some((status, challenge)) = refusal(link, &first) {
+                return refusal_response(state, request_headers, status, challenge, &first);
+            }
             json_response(StatusCode::OK, &first)
         }
         Some(first) => sse_reply(Some(first), rx, guard, client_id, state.cfg.keepalive),

@@ -149,6 +149,7 @@ fn entry(name: &str, object: &ast::Object<'_>, container: &[String]) -> LocatedE
         command,
         args,
         syntax: Syntax::Json,
+        value_span: Some(object.range.start..object.range.end),
         problem,
     }
 }

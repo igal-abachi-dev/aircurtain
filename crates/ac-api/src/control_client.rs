@@ -60,3 +60,50 @@ pub async fn replay(addr: &str, token: &str, body: &Value) -> Result<Value, Cont
     }
     Ok(value)
 }
+
+/// How long a quick control call (mocks, hold decisions) may take.
+pub const QUICK_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// `POST http://<addr><path>` with the session's bearer token; `None` for an empty
+/// success body (`204 No Content`).
+pub async fn post(
+    addr: &str,
+    token: &str,
+    path: &str,
+    body: &Value,
+) -> Result<Option<Value>, ControlClientError> {
+    let client = build_client(ClientOpts {
+        connect_timeout: Duration::from_secs(2),
+    })
+    .map_err(|e| ControlClientError::Unreachable(e.to_string()))?;
+    let response = client
+        .post(format!("http://{addr}{path}"))
+        .bearer_auth(token)
+        .timeout(QUICK_TIMEOUT)
+        .json(body)
+        .send()
+        .await
+        .map_err(|e| ControlClientError::Unreachable(e.to_string()))?;
+    let status = response.status();
+    let text = response
+        .text()
+        .await
+        .map_err(|e| ControlClientError::Decode(e.to_string()))?;
+    let value: Option<Value> = if text.trim().is_empty() {
+        None
+    } else {
+        Some(serde_json::from_str(&text).map_err(|e| ControlClientError::Decode(e.to_string()))?)
+    };
+    if !status.is_success() {
+        return Err(ControlClientError::Status {
+            status: status.as_u16(),
+            message: value
+                .as_ref()
+                .and_then(|v| v.get("error"))
+                .and_then(Value::as_str)
+                .unwrap_or("unknown error")
+                .to_owned(),
+        });
+    }
+    Ok(value)
+}

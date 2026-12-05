@@ -159,3 +159,43 @@ fn flush_waits_for_commit() {
         "a stopped writer refuses work"
     );
 }
+
+#[test]
+fn flush_reports_a_lost_write() {
+    use ac_engine::telemetry::{BenchTrialRow, StoreControl as _, StoreRecord};
+    let (_dir, path) = db();
+    let handle = writer(&path);
+    // A trial of a run that doesn't exist breaks a foreign key: its batch is dropped.
+    let orphan = BenchTrialRow {
+        run_id: "no-such-run".into(),
+        case_id: "c".into(),
+        attempt: 1,
+        passed: true,
+        outcome: "{}".into(),
+        latency_us: None,
+        faults: None,
+        failure: None,
+        frame_ids: None,
+    };
+    assert!(handle.record(StoreRecord::BenchTrial(Box::new(orphan.clone()))));
+    let error = handle
+        .flush(Duration::from_secs(10))
+        .expect_err("the lost write is reported");
+    assert!(
+        matches!(error, ac_store::StoreError::WriteFailed(_)),
+        "{error}"
+    );
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM bench_trials"), 0);
+
+    // What `bench` persistence calls: the trait's flush says false.
+    assert!(handle.record(StoreRecord::BenchTrial(Box::new(orphan))));
+    assert!(!ac_engine::telemetry::StoreControl::flush(
+        &handle,
+        Duration::from_secs(10)
+    ));
+
+    // Reported once: the next flush, with nothing lost since, succeeds.
+    handle.emit(trace("s1", 1, "{}"));
+    flush(&handle);
+    assert_eq!(count(&path, "SELECT COUNT(*) FROM frames"), 1);
+}

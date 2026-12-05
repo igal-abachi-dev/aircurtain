@@ -9,6 +9,15 @@ Run it on **Windows 10** and **Windows 11**, once per host, and fill in the resu
 at the end. Use a release build installed somewhere stable (not an `npx` cache):
 `aircurtain doctor` must not report `WARN binary path`.
 
+**The guided way:** `Test-Host.cmd -HostName <h>` at the repository root runs these steps
+for one host. It checks the config bytes, the backup, the command path, the processes
+left after the host quits and the byte-for-byte restore by itself, asks yes/no only for
+what you have to see (the host's tool list, the model's answers, the UI), restores the
+original config if anything differs, and writes a report with the results-table row to
+the Desktop. The steps below are what it does, for running them by hand.
+
+The commands use `aircurtain`: in PowerShell, `ac` is the built-in alias of `Add-Content`.
+
 ## Before you start
 
 1. Build and put the binaries on `PATH`: `cargo build --release`, then add
@@ -31,27 +40,28 @@ at the end. Use a release build installed somewhere stable (not an `npx` cache):
 
 `<h>` is one of `claude-desktop`, `claude-code`, `cursor`, `vscode`, `codex`.
 
-1. **Dry run.** `ac install --host <h> --dry-run`
+1. **Dry run.** `aircurtain install --host <h> --dry-run`
    - [ ] The report lists the filesystem entry as `wrapped`.
    - [ ] The diff touches only `command` and `args`; comments, `env` and `${…}` variables are unchanged.
    - [ ] The config file is unchanged (`fc /b <config> <config>.orig` → no differences).
-2. **Install.** `ac install --host <h>`
+2. **Install.** `aircurtain install --host <h>`
    - [ ] `backup: <config>.aircurtain.bak` is printed and the backup equals the original.
-   - [ ] `command` is the absolute path of `aircurtain.exe`; `args` starts with `wrap --name <entry> --`.
+   - [ ] `command` is the absolute path of `aircurtain.exe`; `args` starts with
+     `wrap --name <entry> --workspace <the folder you ran install from> --`.
 3. **Restart the host** (quit it fully, including any tray icon; for Claude Code start a new session).
    - [ ] The host shows the filesystem server as connected, with its tools.
 4. **Use the server for 10 minutes.** Ask the model to list the test folder and to read one file, a few times.
    - [ ] Every call succeeds; results match the files on disk.
-5. **Open the UI.** Run `ac inspect` (or open the URL `aircurtain` printed to the host's MCP log).
+5. **Open the UI.** Run `aircurtain inspect` (or open the URL `aircurtain` printed to the host's MCP log).
    - [ ] The session appears in the sidebar with the entry's name, mode `wrap`, live.
    - [ ] The timeline shows `initialize` (or `server/discover`), `tools/list` and every `tools/call`, with their responses.
-   - [ ] A frame's detail shows the raw JSON; "Copy as CLI" gives an `ac replay <id>` command that works while the host runs.
+   - [ ] A frame's detail shows the raw JSON; "Copy as CLI" gives an `aircurtain replay <id>` command that works while the host runs.
 6. **Quit the host** and wait 5 seconds.
    - [ ] Task Manager (Details tab) shows no `aircurtain.exe` and no `node.exe` started by the host.
    - [ ] The session shows as ended in the UI.
-7. **Uninstall.** `ac uninstall --host <h>`
+7. **Uninstall.** `aircurtain uninstall --host <h>`
    - [ ] `fc /b <config> <config>.orig` → "no differences encountered".
-8. **Codex only, project scope:** `ac install --host codex --scope project --dry-run` prints
+8. **Codex only, project scope:** `aircurtain install --host codex --scope project --dry-run` prints
    "Codex loads project config only in trusted projects".
 9. **Claude Code only:** repeat steps 1–7 with `--scope local --workspace <project dir>`; the
    warning "Claude Code may rewrite this file; close running sessions first" is printed.

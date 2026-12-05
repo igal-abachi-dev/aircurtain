@@ -1,0 +1,11 @@
+version: 1
+servers:
+  db:
+    tools:
+      query:
+        when:
+          # Keep it read-only.
+          - id: read-only
+            rule: 'sql_read_only(args.sql, "postgres")'
+            message: only read-only SQL
+          - { id: row-cap, rule: '!has(args.limit) || args.limit <= 1000', message: 'at most 1000 rows' }

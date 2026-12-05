@@ -57,14 +57,14 @@ fn migrations_create_strict_tables() {
             r.get(0)
         })
         .unwrap();
-    assert_eq!(version, 1);
-    // Re-opening doesn't re-run migration 1.
+    assert_eq!(version, ac_store::migrate::MIGRATIONS.len() as i64);
+    // Re-opening doesn't re-run any migration.
     drop(conn);
     let conn = open_writer(&path).unwrap();
     let rows: i64 = conn
         .query_row("SELECT COUNT(*) FROM schema_migrations", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(rows, 1);
+    assert_eq!(rows, ac_store::migrate::MIGRATIONS.len() as i64);
 }
 
 #[test]

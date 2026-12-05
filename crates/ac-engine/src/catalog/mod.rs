@@ -21,7 +21,7 @@ pub use refresh::{CatalogRefresher, FetchError, ListFetcher, RefreshError, Refre
 use serde_json::Value;
 pub use state::{
     BlockReason, CatalogItem, CatalogStore, ItemKind, ListDiff, UpstreamCatalog, VirtualCatalog,
-    virtualize_identity,
+    VirtualPage, virtualize_identity,
 };
 
 /// The catalog of one server (or of one legacy session).
@@ -90,6 +90,24 @@ impl CatalogState {
         if !self.is_fresh(kind) {
             return Callable::Unknown;
         }
+        self.lookup(kind, key)
+    }
+
+    /// [`is_callable`](Self::is_callable) for a call that has just awaited a successful
+    /// refresh of `kind`: the answer comes from that refreshed catalog even when its
+    /// `ttlMs` has already run out. A server that sends `ttlMs: 0` (the Python SDK's
+    /// default) asks to be refreshed before every use, not to have every call refused.
+    /// A `Cold` catalog, or one marked `Stale` since (a `list_changed`, a failed
+    /// refresh), is still `Unknown`.
+    pub fn is_callable_refreshed(&self, kind: ItemKind, key: &str) -> Callable {
+        if !matches!(self.freshness(kind), Freshness::Fresh { .. }) {
+            return Callable::Unknown;
+        }
+        self.lookup(kind, key)
+    }
+
+    /// The answer of the virtual catalog for `key`, whatever its freshness.
+    fn lookup(&self, kind: ItemKind, key: &str) -> Callable {
         let id = (kind, key.to_owned());
         if let Some(reason) = self.virtual_.blocked.get(&id) {
             return Callable::No(NotCallable::Blocked(reason.clone()));
@@ -121,6 +139,32 @@ impl CatalogState {
         }
         self.virtual_.blocked = blocked;
         Some(diff)
+    }
+
+    /// Commits a policy-shaped page: the upstream items, then the policy's hiding. Items
+    /// the policy no longer hides lose an earlier `Hidden` block (a reload allowed them);
+    /// blocks for other reasons stay.
+    pub fn commit_virtual(
+        &mut self,
+        page: &VirtualPage,
+        is_first_page: bool,
+        is_last_page: bool,
+    ) -> Option<ListDiff> {
+        let diff = self.commit_page(page.kind, &page.upstream, is_first_page, is_last_page);
+        let field = page.kind.key_field();
+        for item in &page.upstream {
+            let Some(key) = item.get(field).and_then(Value::as_str) else {
+                continue;
+            };
+            let id = (page.kind, key.to_owned());
+            if page.hidden.iter().any(|h| h == key) {
+                self.block(page.kind, key, BlockReason::Hidden);
+            } else if self.virtual_.blocked.get(&id) == Some(&BlockReason::Hidden) {
+                self.virtual_.blocked.remove(&id);
+                self.virtual_.visible.insert(id, item.clone());
+            }
+        }
+        diff
     }
 
     /// Withholds `key` of `kind` from the host until [`Self::unblock`]; survives list

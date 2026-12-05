@@ -3,10 +3,13 @@
 
 use std::{path::Path, sync::Arc, time::Duration};
 
-use ac_engine::{PolicyMode, catalog::CatalogHandle};
+use ac_engine::{catalog::CatalogHandle, policy::PolicyStore};
 use ac_proxy::{
     Session, SessionConfig, UpLink,
-    http::{ClientToken, HttpDownConfig, HttpUp, HttpUpConfig, SessionFactory, down},
+    http::{
+        ClientToken, HttpDownConfig, HttpUp, HttpUpConfig, SessionFactory, UpAuth,
+        down::{self, ForwardAuth},
+    },
     process::{CommandSpec, resolve},
     stdio::StdioUp,
 };
@@ -17,8 +20,10 @@ use crate::{
     exit::{ExitCode, Outcome},
     logging::say,
     paths,
-    policy_locator::{self, DEV_BANNER, LocateArgs},
-    wiring::{Telemetry, phase1_pipeline},
+    policy_locator::{self, LocateArgs},
+    wiring::{
+        Callouts, FloorFlags, Telemetry, floor_config, load_lock, phase1_pipeline, watch_policy,
+    },
 };
 
 /// Why the flags can't run.
@@ -75,60 +80,104 @@ pub fn run(global: &GlobalArgs, args: ProxyArgs) -> Outcome {
     let locate = LocateArgs {
         policy: args.policy.as_deref(),
         no_policy: false,
-        workspace: None,
+        workspace: args.workspace.as_deref(),
         locked: args.locked,
     };
-    if let Err(error) = policy_locator::locate(&locate, |k| std::env::var_os(k), &cwd)
-        .and_then(|choice| policy_locator::phase1(&choice))
+    let opened = match policy_locator::locate(&locate, |k| std::env::var_os(k), &cwd)
+        .and_then(|choice| policy_locator::open(&choice, &locate, &args.ctx, &cwd))
     {
-        say(error.to_string());
-        return ExitCode::UsageOrConfig.into();
-    }
+        Ok(opened) => opened,
+        Err(error) => {
+            say(error.to_string());
+            return ExitCode::UsageOrConfig.into();
+        }
+    };
     if !args.listen.ip().is_loopback() {
         say(format!(
             "warning: listening on {} beyond this machine; every request must carry the client token",
             args.listen
         ));
     }
-    if args.forward_auth {
-        tracing::warn!(
-            "--forward-auth: the token is read from X-Aircurtain-Token; client Authorization headers are not yet passed upstream"
-        );
-    }
-    say(DEV_BANNER);
+    let source = opened.store.current().source.clone();
+    say(policy_locator::startup_line(
+        opened.mode(),
+        source.as_ref().map(|s| s.path.as_path()),
+    ));
     let rt = match runtime(true) {
         Ok(rt) => rt,
         Err(outcome) => return outcome,
     };
-    rt.block_on(serve(global, args, token))
+    rt.block_on(serve(global, args, token, opened.store))
 }
 
-fn factory(args: &ProxyArgs, telemetry: &Telemetry) -> Result<SessionFactory, Outcome> {
+fn factory(
+    args: &ProxyArgs,
+    telemetry: &Telemetry,
+    policy: Arc<PolicyStore>,
+) -> Result<SessionFactory, Outcome> {
     let sink = telemetry.sink.clone();
     let store_ctl = telemetry.store_ctl.clone();
+    let floor_flags = FloorFlags {
+        allow_private_net: &args.allow_private_net,
+        ssrf_resolve: args.ssrf_resolve,
+        max_frame_bytes: args.max_frame_bytes,
+        max_inflight: args.max_inflight,
+        unsafe_ignore_lock: args.unsafe_ignore_lock,
+    };
+    let floor = floor_config(floor_flags, policy.current().floor.as_ref()).map_err(|error| {
+        say(error);
+        Outcome::Code(ExitCode::UsageOrConfig)
+    })?;
+    let (limits, unsafe_flags) = (floor.limits(), floor.unsafe_flags_json());
+    let cwd = std::env::current_dir().unwrap_or_else(|_| ".".into());
+    let lock =
+        load_lock(args.lock || args.locked, args.workspace.as_deref(), &cwd).map_err(|error| {
+            say(error);
+            Outcome::Code(ExitCode::UsageOrConfig)
+        })?;
+    let callouts = Callouts::load(args.mocks.as_deref())
+        .map_err(|error| {
+            say(error);
+            Outcome::Code(ExitCode::UsageOrConfig)
+        })?
+        .with_holds(store_ctl.clone());
+    let mode = policy.current().mode;
+    let oauth = super::auth::for_upstream(args.upstream_url.as_deref(), &args.oauth, &[]).map_err(
+        |error| {
+            say(error);
+            Outcome::Code(ExitCode::UsageOrConfig)
+        },
+    )?;
     let deps = move |catalog: CatalogHandle| ac_proxy::SessionDeps {
-        pipeline: phase1_pipeline(sink.clone(), store_ctl.clone()),
+        pipeline: phase1_pipeline(sink.clone(), store_ctl.clone(), &floor, &callouts),
         sink: sink.clone(),
         store_ctl: store_ctl.clone(),
         catalog,
-        holds: None,
-        lock: Default::default(),
+        holds: callouts.hold_broker(),
+        lock: lock.clone(),
+        policy: policy.clone(),
+        mocks: callouts.mocks.clone(),
     };
-    let config = |seq| {
+    let config = move |seq| {
         let mut cfg = SessionConfig::new(ulid::Ulid::new().to_string(), "proxy");
         cfg.mode = "proxy".into();
-        cfg.policy_mode = PolicyMode::Dev;
+        cfg.policy_mode = mode;
+        cfg.limits = limits;
+        cfg.unsafe_flags = unsafe_flags.clone();
         cfg.seq = seq;
         cfg
     };
     if let Some(url) = args.upstream_url.clone() {
-        let name: Arc<str> = Arc::from(host_of(&url));
-        return Ok(Arc::new(move |down, seq| {
+        let name: Arc<str> = Arc::from(args.name.clone().unwrap_or_else(|| host_of(&url)));
+        return Ok(Arc::new(move |down, seq, forwarded| {
             let mut cfg = config(seq.clone());
             cfg.name = name.clone();
             let catalog = CatalogHandle::default();
             let mut http = HttpUpConfig::new(url.clone());
             http.seq = seq;
+            http.auth = forwarded
+                .map(UpAuth::Forwarded)
+                .or_else(|| oauth.clone().map(UpAuth::OAuth));
             http.limits = cfg.limits;
             let up = HttpUp::new(http, catalog.clone()).map_err(|e| e.to_string())?;
             Ok(Session::spawn(cfg, down, UpLink::Http(up), deps(catalog)))
@@ -148,12 +197,12 @@ fn factory(args: &ProxyArgs, telemetry: &Telemetry) -> Result<SessionFactory, Ou
         say(format!("cannot start the MCP server: {error}"));
         Outcome::Code(ExitCode::Upstream)
     })?;
-    let name: Arc<str> = Arc::from(
+    let name: Arc<str> = Arc::from(args.name.clone().unwrap_or_else(|| {
         Path::new(program)
             .file_stem()
-            .map_or_else(|| program.clone(), |s| s.to_string_lossy().into_owned()),
-    );
-    Ok(Arc::new(move |down, seq| {
+            .map_or_else(|| program.clone(), |s| s.to_string_lossy().into_owned())
+    }));
+    Ok(Arc::new(move |down, seq, _forwarded| {
         let mut cfg = config(seq.clone());
         cfg.name = name.clone();
         cfg.command = Some(cmd.clone());
@@ -177,9 +226,16 @@ fn host_of(url: &str) -> String {
         .to_owned()
 }
 
-async fn serve(global: &GlobalArgs, args: ProxyArgs, token: Option<String>) -> Outcome {
+async fn serve(
+    global: &GlobalArgs,
+    args: ProxyArgs,
+    token: Option<String>,
+    policy: Arc<PolicyStore>,
+) -> Outcome {
     let telemetry = Telemetry::open(&paths::db_path(global.db.as_deref()), Vec::new());
-    let factory = match factory(&args, &telemetry) {
+    // Sessions come and go; reload outcomes go to stderr only.
+    let (_policy_watcher, _events) = watch_policy(&policy, None, telemetry.store_ctl.clone());
+    let factory = match factory(&args, &telemetry, policy) {
         Ok(factory) => factory,
         Err(outcome) => {
             telemetry.close();
@@ -201,6 +257,14 @@ async fn serve(global: &GlobalArgs, args: ProxyArgs, token: Option<String>) -> O
         token: Arc::from(token),
         forward_auth: args.forward_auth,
     });
+    cfg.forward_auth = args
+        .upstream_url
+        .clone()
+        .filter(|_| args.forward_auth)
+        .map(|upstream| ForwardAuth {
+            upstream,
+            public_url: args.public_url.clone(),
+        });
     let router = down::router(cfg, factory);
     say(format!("proxy listening on http://{addr}/mcp"));
     let served = axum::serve(listener, router)

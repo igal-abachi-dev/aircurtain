@@ -205,6 +205,23 @@ pub enum BlockReason {
     UnsafeText(String),
 }
 
+/// The reason as the host and the model read it, after "`<name>` is blocked: ".
+impl std::fmt::Display for BlockReason {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::LockMismatch { fields_changed } => write!(
+                f,
+                "its definition changed since it was pinned in mcp.lock.json ({}); review the change and re-pin it with `aircurtain lock --update`",
+                fields_changed.join(", ")
+            ),
+            Self::Unpinned => f.write_str("it isn't pinned in mcp.lock.json (--locked)"),
+            Self::Hidden => f.write_str("it is hidden by mcp-policy.yaml"),
+            Self::InvalidHeaders => f.write_str("its x-mcp-header annotations are invalid"),
+            Self::UnsafeText(rule) => write!(f, "its text is unsafe ({rule})"),
+        }
+    }
+}
+
 /// What the host sees, plus what was withheld and why.
 #[derive(Clone, Debug, Default)]
 pub struct VirtualCatalog {
@@ -214,7 +231,21 @@ pub struct VirtualCatalog {
     pub blocked: HashMap<(ItemKind, String), BlockReason>,
 }
 
-/// Phase 1: the host sees exactly the upstream catalog. E10 replaces this with policy.
+/// One list page as the policy shapes it (E10-EN03-T04): `CatalogCommit` stores the
+/// verified `upstream` items, and withholds the `hidden` keys from the host.
+#[derive(Clone, Debug, PartialEq)]
+pub struct VirtualPage {
+    /// The kind.
+    pub kind: ItemKind,
+    /// The items as they reached the policy stage (after the floor's lock and Unicode
+    /// checks), with their real schemas.
+    pub upstream: Vec<Value>,
+    /// Keys the policy hides.
+    pub hidden: Vec<String>,
+}
+
+/// The host sees exactly the upstream catalog (dev mode). In policy mode the
+/// `CatalogVirtualizer` hands `CatalogCommit` a [`VirtualPage`] instead.
 pub fn virtualize_identity(upstream: &UpstreamCatalog) -> VirtualCatalog {
     let mut out = VirtualCatalog::default();
     for kind in ItemKind::ALL {

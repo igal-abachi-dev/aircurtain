@@ -131,15 +131,44 @@ fn wrap_missing_policy_exits_2() {
 }
 
 #[test]
-fn wrap_found_policy_refuses_in_phase_1() {
+fn wrap_found_invalid_policy_refuses() {
     let sandbox = Sandbox::new();
-    sandbox.write("project/mcp-policy.yaml", "version: 1\n");
+    sandbox.write(
+        "project/mcp-policy.yaml",
+        "version: 1\nservers:\n  fx:\n    tools:\n      echo: { allow: maybe }\n",
+    );
     let fixture = ac_testkit::fixture_bin();
     let output = sandbox.run(&["wrap", "--", fixture.to_str().unwrap()]);
     assert_eq!(output.status.code(), Some(2));
+    let err = stderr(&output);
+    assert!(err.contains("mcp-policy.yaml:5:"), "{err}");
     assert!(
-        stderr(&output).contains("backlog E10"),
-        "{}",
-        stderr(&output)
+        err.contains("will not start with an invalid policy"),
+        "{err}"
     );
+    assert!(output.stdout.is_empty());
+}
+
+#[tokio::test]
+async fn wrap_with_policy_runs_in_policy_mode() {
+    let sandbox = Sandbox::new();
+    let policy = sandbox.write(
+        "project/p.yaml",
+        "version: 1\nservers:\n  fx:\n    tools:\n      echo: { allow: true }\n",
+    );
+    let policy_arg = policy.display().to_string();
+    let mut host = wrap_host(
+        &sandbox,
+        &["--headless", "--name", "fx", "--policy", &policy_arg],
+    );
+    host.initialize_legacy().await.unwrap();
+    host.close_stdin();
+    let status = host.wait().await.unwrap();
+    assert_eq!(status.code(), Some(0), "{:?}", host.stderr_lines());
+    let err = host.stderr_lines().join("\n");
+    assert!(err.contains("aircurtain: policy mode — "), "{err}");
+    assert!(!err.contains("dev mode"), "{err}");
+    let store = Store::open(&sandbox.path("traces.db")).unwrap();
+    let sessions = store.sessions(&SessionQuery::default()).unwrap();
+    assert_eq!(sessions[0].policy_mode, "policy");
 }

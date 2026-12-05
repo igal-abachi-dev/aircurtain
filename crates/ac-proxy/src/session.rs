@@ -15,8 +15,9 @@ use std::{
 };
 
 use ac_engine::{
-    Action, Finding, FrameCtx, Layer, Origin, Outcome, PendingRequest, Pipeline, PolicyMode,
-    SessionRow, SessionView, Severity, Step, StoreControl, StoreRecord, TelemetrySink,
+    Action, CompiledPolicy, Finding, FrameCtx, HoldReason, Layer, Origin, Outcome, PendingRequest,
+    Pipeline, PolicyMode, SessionRow, SessionView, Severity, Step, StoreControl, StoreRecord,
+    TelemetrySink,
     catalog::{CatalogHandle, CatalogRefresher, RefreshHandle},
 };
 use ac_proto::{
@@ -76,7 +77,24 @@ pub struct SessionConfig {
     pub grace: Duration,
     /// How long a catalog refresh may take.
     pub refresh_timeout: Duration,
+    /// The `--unsafe-*` flags in effect (JSON), stored on the session row.
+    pub unsafe_flags: Option<String>,
+    /// How often a held request carrying a `progressToken` gets a
+    /// `notifications/progress` keep-alive (plan §8.5).
+    pub hold_progress: Duration,
+    /// The origin of host frames (`Bench` for `bench` runs; `Live` otherwise).
+    pub origin: Origin,
+    /// Byte-level faults toward the host: `None` unless `wrap --chaos` asks for them.
+    pub byte_faults: Option<crate::stdio::ByteFaults>,
+    /// `--upstream-timeout`: how long a host request may wait for the server once it is
+    /// forwarded (a held request's wait for approval doesn't count). When it runs out,
+    /// the host gets `-32013` and the server a `notifications/cancelled`; a late answer
+    /// is dropped as unsolicited (plan §8.5). `None`: no limit.
+    pub upstream_timeout: Option<Duration>,
 }
+
+/// The default keep-alive interval for held requests.
+pub const DEFAULT_HOLD_PROGRESS: Duration = Duration::from_secs(10);
 
 impl SessionConfig {
     /// Defaults for a `wrap` session in dev mode.
@@ -93,6 +111,11 @@ impl SessionConfig {
             logs: None,
             grace: crate::process::tree::DEFAULT_GRACE,
             refresh_timeout: ac_engine::catalog::refresh::DEFAULT_TIMEOUT,
+            hold_progress: DEFAULT_HOLD_PROGRESS,
+            unsafe_flags: None,
+            origin: Origin::Live,
+            byte_faults: None,
+            upstream_timeout: None,
         }
     }
 }
@@ -168,6 +191,50 @@ pub trait HoldBroker: Send + Sync {
         approve: bool,
         edited_args: Option<Value>,
     ) -> Result<(), ControlError>;
+
+    /// The held request went away (host cancel, upstream exit, session end): forget the
+    /// hold `id` and record it as cancelled.
+    fn cancelled(&self, _id: &str) {}
+}
+
+impl HoldBroker for ac_engine::approvals::LocalUiBroker {
+    fn decide(
+        &self,
+        id: &str,
+        approve: bool,
+        edited_args: Option<Value>,
+    ) -> Result<(), ControlError> {
+        use ac_engine::approvals::{DecideError, Decision};
+        ac_engine::approvals::LocalUiBroker::decide(
+            self,
+            id,
+            Decision::from_parts(approve, edited_args),
+            "control",
+        )
+        .map_err(|e| match e {
+            DecideError::Unknown(id) => ControlError::UnknownHold(id),
+            DecideError::BadArgs | DecideError::Placeholder(_) => {
+                ControlError::BadRequest(e.to_string())
+            }
+        })
+    }
+
+    fn cancelled(&self, id: &str) {
+        self.cancel(id);
+    }
+}
+
+/// The mode a frame runs in: a loaded policy decides it (a reload may switch enforce
+/// and monitor); without one, the session's configured mode. Shared with sandbox replay.
+pub(crate) fn policy_mode(
+    policy: &ac_engine::policy::CompiledPolicy,
+    configured: ac_engine::PolicyMode,
+) -> ac_engine::PolicyMode {
+    if policy.enforcing() {
+        policy.mode
+    } else {
+        configured
+    }
 }
 
 /// What the session needs from outside.
@@ -185,6 +252,11 @@ pub struct SessionDeps {
     pub holds: Option<Arc<dyn HoldBroker>>,
     /// The lockfile the floor verifies against (`LockSnapshot::none()` without one).
     pub lock: Arc<ac_engine::lock::LockSnapshot>,
+    /// The live policy; every frame pins `policy.current()` (`PolicyStore::dev()` in dev
+    /// mode).
+    pub policy: Arc<ac_engine::policy::PolicyStore>,
+    /// The process's response mocks (shared with the pipeline's `MockCallout`).
+    pub mocks: ac_engine::callouts::mock::MockStore,
 }
 
 impl fmt::Debug for SessionDeps {
@@ -245,7 +317,7 @@ pub enum ControlCmd {
         /// The result.
         reply: oneshot::Sender<Result<(), ControlError>>,
     },
-    /// Install a mock (E07).
+    /// Add, remove or toggle a mock (`MockCmd` JSON).
     Mock {
         /// The mock definition.
         spec: Value,
@@ -451,9 +523,8 @@ pub fn pending_for(frame: &Frame, synthetic: bool) -> Option<PendingRequest> {
     Some(PendingRequest {
         method,
         name,
-        // The canonical-argument digest arrives with MRTR integrity checks (E10); no
-        // E03 consumer reads it.
-        args_digest: [0; 32],
+        // MRTR integrity (AskCorrelation) matches retries on it.
+        args_digest: ac_engine::args_digest(params),
         started_at: Instant::now(),
         synthetic,
         cursor,
@@ -481,8 +552,11 @@ struct Actor {
     mux: IdMux,
     era: EraDetector,
     parked: FuturesUnordered<ParkedFuture>,
-    parked_ids: HashMap<RpcId, AbortHandle>,
+    /// Parked host requests: the abort handle and the hold id.
+    parked_ids: HashMap<RpcId, (AbortHandle, String)>,
     synthetic_origin: HashMap<RpcId, Origin>,
+    /// Forwarded host requests and when their `--upstream-timeout` runs out.
+    deadlines: HashMap<RpcId, Instant>,
     row: SessionRow,
     initialized: bool,
     client_info: Option<Value>,
@@ -534,6 +608,7 @@ impl Session {
             up_transport: Some(up_transport.into()),
             upstream,
             pid: pid.map(i64::from),
+            unsafe_flags: cfg.unsafe_flags.clone(),
             started_at: now_us(),
             ..SessionRow::default()
         };
@@ -552,6 +627,7 @@ impl Session {
             parked: FuturesUnordered::new(),
             parked_ids: HashMap::new(),
             synthetic_origin: HashMap::new(),
+            deadlines: HashMap::new(),
             row,
             initialized: false,
             client_info: None,
@@ -586,12 +662,26 @@ fn upstream_text(cmd: &ResolvedCommand) -> String {
     ac_engine::secrets::redact(&text).unwrap_or(text)
 }
 
+/// Sleeps until `at` (forever without one; the `select!` branch is disabled then).
+async fn sleep_until_opt(at: Option<Instant>) {
+    match at {
+        Some(at) => tokio::time::sleep_until(at.into()).await,
+        None => std::future::pending().await,
+    }
+}
+
 impl Actor {
     async fn run(mut self) -> SessionExit {
         self.save_row();
         let reason = loop {
+            let next_deadline = self.deadlines.values().min().copied();
             tokio::select! {
                 biased;
+                () = sleep_until_opt(next_deadline), if next_deadline.is_some() => {
+                    if let Err(reason) = self.on_deadlines().await {
+                        break reason;
+                    }
+                }
                 Some(cmd) = self.ctl_rx.recv() => {
                     if let Some(reason) = self.on_control(cmd).await {
                         break reason;
@@ -619,9 +709,7 @@ impl Actor {
 
     /// Stops the upstream and records the end of the session.
     async fn finish(mut self, reason: ExitReason) -> SessionExit {
-        for handle in self.parked_ids.values() {
-            handle.abort();
-        }
+        self.abort_parked();
         let child = self.stop_upstream().await;
         let store = self.deps.store_ctl.clone();
         let rec = StoreRecord::SessionEnd {
@@ -656,7 +744,7 @@ impl Actor {
         tokio::task::spawn_blocking(move || store.record(rec));
     }
 
-    fn view(&self, origin: Origin, duplicate: bool) -> SessionView {
+    fn view(&self, origin: Origin, duplicate: bool, policy: &CompiledPolicy) -> SessionView {
         SessionView {
             id: self.cfg.id.clone(),
             name: self.cfg.name.clone(),
@@ -668,19 +756,21 @@ impl Actor {
                 Upstream::Http(_) => Transport::Http,
             },
             origin,
-            policy_mode: self.cfg.policy_mode,
+            policy_mode: policy_mode(policy, self.cfg.policy_mode),
             inflight: self.mux.inflight(),
             duplicate_inflight_id: duplicate,
         }
     }
 
     fn ctx(&self, origin: Origin, duplicate: bool) -> FrameCtx {
-        let mut cx = FrameCtx::new(
-            Arc::new(self.view(origin, duplicate)),
+        let policy = self.deps.policy.current();
+        let mut cx = FrameCtx::pinned(
+            Arc::new(self.view(origin, duplicate, &policy)),
             self.deps.catalog.clone(),
+            policy,
+            self.deps.lock.clone(),
         );
         cx.refresh = Some(self.refresh.clone());
-        cx.lock = self.deps.lock.clone();
         cx
     }
 
@@ -716,6 +806,17 @@ impl Actor {
         }
     }
 
+    /// Drops every parked request; their holds are recorded as cancelled.
+    fn abort_parked(&mut self) {
+        for (handle, hold) in self.parked_ids.values() {
+            if let Some(broker) = &self.deps.holds {
+                broker.cancelled(hold);
+            }
+            handle.abort();
+        }
+        self.parked_ids.clear();
+    }
+
     /// Runs the pipeline and routes (or parks) the result.
     async fn process(
         &mut self,
@@ -724,20 +825,59 @@ impl Actor {
         source: Source,
     ) -> Result<(), ExitReason> {
         let pipeline = self.deps.pipeline.load_full();
+        let progress_token = frame
+            .params()
+            .and_then(|p| p.pointer("/_meta/progressToken"))
+            .cloned();
         match pipeline.run(cx, frame, &self.mux) {
             Step::Done(outcome) => self.route(source, outcome).await,
             Step::Parked(parked) => {
                 let (handle, registration) = AbortHandle::new_pair();
+                let approval = matches!(parked.hold().reason, HoldReason::Approval { .. });
                 if let Source::Host {
                     request: Some(id), ..
                 } = &source
                 {
-                    self.parked_ids.insert(id.clone(), handle);
+                    self.parked_ids
+                        .insert(id.clone(), (handle, parked.hold().id.to_string()));
                 }
+                // A held approval keeps the host waiting: progress keep-alives stop its
+                // request timeout from firing (plan §8.5).
+                let keep_alive = progress_token
+                    .filter(|_| approval && matches!(source, Source::Host { .. }))
+                    .map(|token| (token, self.down_out.clone(), self.cfg.hold_progress));
                 let future = async move {
-                    let outcome = Abortable::new(parked.resume(pipeline), registration)
-                        .await
-                        .unwrap_or(Outcome::Drop);
+                    let resume = Abortable::new(parked.resume(pipeline), registration);
+                    let outcome = match keep_alive {
+                        None => resume.await,
+                        Some((token, out, every)) => {
+                            tokio::pin!(resume);
+                            let mut tick = tokio::time::interval_at(
+                                tokio::time::Instant::now() + every,
+                                every,
+                            );
+                            let mut n: u64 = 0;
+                            loop {
+                                tokio::select! {
+                                    outcome = &mut resume => break outcome,
+                                    _ = tick.tick() => {
+                                        n = n.saturating_add(1);
+                                        let note = serde_json::json!({
+                                            "jsonrpc": "2.0",
+                                            "method": "notifications/progress",
+                                            "params": {
+                                                "progressToken": token,
+                                                "progress": n,
+                                                "message": "awaiting approval (aircurtain)",
+                                            },
+                                        });
+                                        let _ = out.send(encode(&note)).await;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    .unwrap_or(Outcome::Drop);
                     (source, outcome)
                 };
                 self.parked.push(Box::pin(future));
@@ -770,7 +910,12 @@ impl Actor {
                     self.parked_ids.remove(id);
                 }
                 match outcome {
-                    Outcome::Forward(frame) => self.send_up(frame).await,
+                    Outcome::Forward(frame) => {
+                        if let (Some(id), Some(limit)) = (&request, self.cfg.upstream_timeout) {
+                            self.deadlines.insert(id.clone(), Instant::now() + limit);
+                        }
+                        self.send_up(frame).await;
+                    }
                     other => {
                         // Answered (or dropped) here: the server never sees it.
                         if let Some(id) = &request {
@@ -886,8 +1031,10 @@ impl Actor {
             }
             Kind::Batch | Kind::Invalid(_) => {}
         }
-        let mut cx = self.ctx(Origin::Live, duplicate);
+        let mut cx = self.ctx(self.cfg.origin, duplicate);
         cx.correlated = answered;
+        // HttpDown requests carry their headers for HeaderGuard.
+        cx.headers = frame.meta().headers.clone();
         self.process(cx, frame, Source::Host { request }).await
     }
 
@@ -936,12 +1083,59 @@ impl Actor {
         else {
             return false;
         };
-        if let Some(handle) = self.parked_ids.remove(&id) {
+        if let Some((handle, hold)) = self.parked_ids.remove(&id) {
+            if let Some(broker) = &self.deps.holds {
+                broker.cancelled(&hold);
+            }
             handle.abort();
             return true;
         }
+        self.deadlines.remove(&id);
         self.mux.cancel(&id);
         false
+    }
+
+    /// `--upstream-timeout` ran out for some forwarded requests: answer the host with
+    /// `-32013`, cancel upstream, and forget the request (a late answer is unsolicited).
+    async fn on_deadlines(&mut self) -> Result<(), ExitReason> {
+        let now = Instant::now();
+        let expired: Vec<RpcId> = self
+            .deadlines
+            .iter()
+            .filter(|(_, at)| **at <= now)
+            .map(|(id, _)| id.clone())
+            .collect();
+        let limit = self.cfg.upstream_timeout.unwrap_or_default();
+        for id in expired {
+            self.deadlines.remove(&id);
+            if !matches!(self.mux.route_response(&id), Route::Host(_)) {
+                continue;
+            }
+            self.mux.take_cancelled(&id);
+            let message = format!(
+                "the MCP server did not answer within {} s (--upstream-timeout)",
+                limit.as_secs()
+            );
+            let error = error_response(
+                Some(&id),
+                AcCode::Timeout.code(),
+                &message,
+                Some(json!({"aircurtain": {"code": AcCode::Timeout.name()}})),
+            );
+            self.send_down(encode(&error)).await?;
+            let cancel = json!({
+                "jsonrpc": "2.0",
+                "method": "notifications/cancelled",
+                "params": {"requestId": id.to_value(), "reason": message},
+            });
+            let frame = Frame::from_value(cancel, Direction::HostToServer, self.next_meta());
+            self.send_up(frame).await;
+            warn(&format!(
+                "request {id} timed out after {} s; cancelled",
+                limit.as_secs()
+            ));
+        }
+        Ok(())
     }
 
     async fn on_up(&mut self, event: UpEvent) -> Option<ExitReason> {
@@ -971,6 +1165,7 @@ impl Actor {
                 if let Some(id) = frame.id() {
                     match self.mux.route_response(id) {
                         Route::Host(pending) => {
+                            self.deadlines.remove(id);
                             late = self.mux.take_cancelled(id);
                             correlated = Some(pending);
                         }
@@ -1037,11 +1232,9 @@ impl Actor {
     /// The child closed its stdout: fail everything in flight (plan §8.5), then exit
     /// (legacy) or respawn (modern with `--restart`).
     async fn on_child_exit(&mut self) -> Option<ExitReason> {
-        for handle in self.parked_ids.values() {
-            handle.abort();
-        }
-        self.parked_ids.clear();
+        self.abort_parked();
         self.synthetic_origin.clear();
+        self.deadlines.clear();
         for (id, pending) in self.mux.drain_host() {
             if pending.synthetic {
                 continue;
@@ -1125,8 +1318,17 @@ impl Actor {
                 let _ = reply.send(result);
                 None
             }
-            ControlCmd::Mock { reply, .. } => {
-                let _ = reply.send(Err(ControlError::Unsupported("mocks")));
+            ControlCmd::Mock { spec, reply } => {
+                let result = serde_json::from_value::<ac_engine::callouts::mock::MockCmd>(spec)
+                    .map_err(|e| ControlError::BadRequest(e.to_string()))
+                    .and_then(|cmd| {
+                        self.deps
+                            .mocks
+                            .apply(cmd)
+                            .map(|_| ())
+                            .map_err(|e| ControlError::BadRequest(e.to_string()))
+                    });
+                let _ = reply.send(result);
                 None
             }
             ControlCmd::SetControl { addr, token } => {

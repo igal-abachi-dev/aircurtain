@@ -18,7 +18,7 @@ use tokio::sync::mpsc;
 
 use crate::{
     process::ResolvedCommand,
-    session::{ControlCmd, ControlError, RULE_REPLAY, pending_for, synthetic},
+    session::{ControlCmd, ControlError, RULE_REPLAY, pending_for, policy_mode, synthetic},
     stdio::{StdioUp, UpEvent},
 };
 
@@ -118,8 +118,18 @@ pub struct SandboxSpec {
     pub limits: Limits,
     /// The server name.
     pub name: Arc<str>,
-    /// The operating mode.
+    /// The live session's id. A sandbox replay runs in that session's process, through
+    /// its pipeline and approval broker, so a `hold:` rule parks the replayed call as a
+    /// hold of this session: `aircurtain approve` and the UI reach it through the
+    /// session's control endpoint.
+    pub session_id: Arc<str>,
+    /// The configured operating mode (a loaded policy overrides it, as in the session).
     pub policy_mode: PolicyMode,
+    /// The session's policy: a sandbox replay is decided by the same snapshot as a live
+    /// frame.
+    pub policy: Arc<ac_engine::policy::PolicyStore>,
+    /// The session's lockfile.
+    pub lock: Arc<ac_engine::lock::LockSnapshot>,
 }
 
 impl std::fmt::Debug for SandboxSpec {
@@ -296,22 +306,32 @@ async fn sandbox_exchange(
         object.insert("id".into(), id.to_value());
     }
     let pipeline = spec.pipeline.load_full();
-    let view = |era: Era| SessionView {
-        era,
-        origin: Origin::Replay,
-        policy_mode: spec.policy_mode,
-        ..SessionView::new("sandbox", spec.name.clone())
+    // One policy snapshot for the request and its reply, as for a live frame.
+    let policy = spec.policy.current();
+    let ctx = || {
+        let view = SessionView {
+            era: recorded.era.clone(),
+            origin: Origin::Replay,
+            policy_mode: policy_mode(&policy, spec.policy_mode),
+            ..SessionView::new(spec.session_id.clone(), spec.name.clone())
+        };
+        FrameCtx::pinned(
+            Arc::new(view),
+            spec.catalog.clone(),
+            policy.clone(),
+            spec.lock.clone(),
+        )
     };
     let frame = Frame::from_value(request.clone(), Direction::HostToServer, sandbox.meta());
     let pending = pending_for(&frame, true);
-    let cx = FrameCtx::new(Arc::new(view(recorded.era.clone())), spec.catalog.clone());
+    let cx = ctx();
     match run_pipeline(&pipeline, cx, frame).await {
         Outcome::Forward(frame) => sandbox.send(frame.value()).await?,
         Outcome::Reply(reply) => return Ok(reply),
         Outcome::Drop => return Err(ReplayError::Dropped),
     }
     let response = sandbox.response(&id).await?;
-    let mut cx = FrameCtx::new(Arc::new(view(recorded.era.clone())), spec.catalog.clone());
+    let mut cx = ctx();
     cx.correlated = pending;
     match run_pipeline(&pipeline, cx, response).await {
         Outcome::Forward(frame) => Ok(frame),

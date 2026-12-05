@@ -1,0 +1,1 @@
+Please follow the installation instructions in the README before opening an issue.

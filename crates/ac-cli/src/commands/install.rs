@@ -12,7 +12,7 @@ use crate::{
     hosts::{
         self, ConfigFile, HostAdapter, HostEnv, HostError,
         entry::{EntryKind, WrapOpts},
-        splice::{Action, LocatedEntry},
+        splice::{self, Action, LocatedEntry},
     },
     logging::say,
     output,
@@ -39,7 +39,7 @@ pub enum Mode {
 pub struct Row {
     /// The entry name.
     pub entry: String,
-    /// `wrapped`, `unwrapped`, `skipped`, `already wrapped`, `not wrapped`.
+    /// `wrapped`, `bridged`, `unwrapped`, `skipped`, `already wrapped`, `not wrapped`.
     pub action: &'static str,
     /// Why (for skips).
     pub reason: String,
@@ -53,28 +53,26 @@ fn row(entry: &str, action: &'static str, reason: impl Into<String>) -> Row {
     }
 }
 
-/// Why a remote entry isn't wrapped.
-pub fn remote_reason(kind: &EntryKind, remote: bool) -> String {
-    let EntryKind::Remote {
-        transport_type,
-        headers,
-        has_headers_helper,
-        ..
-    } = kind
-    else {
-        return String::new();
-    };
-    if !remote {
-        return "remote entry (pass --remote to bridge static-header servers)".into();
+/// Why a remote entry isn't bridged (`None`: it will be).
+pub fn remote_reason(located: &LocatedEntry, remote: bool) -> Option<String> {
+    if !matches!(located.entry.kind, EntryKind::Remote { .. }) {
+        return None;
     }
-    if transport_type.as_deref() == Some("ws") {
-        "WebSocket transport is not supported".into()
-    } else if *has_headers_helper {
-        "headers come from a helper at runtime; they can't be bridged".into()
-    } else if headers.as_ref().is_none_or(serde_json::Map::is_empty) {
-        "no static headers (OAuth): the host must authenticate itself".into()
-    } else {
-        "bridging remote entries is not implemented yet; use `aircurtain wrap --url` by hand".into()
+    if !remote {
+        return Some("remote entry (pass --remote to bridge it through aircurtain)".into());
+    }
+    splice::bridgeable(located).err().map(str::to_owned)
+}
+
+/// How a bridged remote entry authenticates, for the report.
+fn bridge_note(kind: &EntryKind) -> &'static str {
+    match kind {
+        EntryKind::Remote {
+            headers: Some(h), ..
+        } if !h.is_empty() => "static headers",
+        _ => {
+            "OAuth when the server asks: run `aircurtain auth login <url>` once, or sign in when the host starts it"
+        }
     }
 }
 
@@ -98,11 +96,13 @@ pub fn plan(
                     continue;
                 }
                 if let EntryKind::Remote { .. } = located.entry.kind {
-                    rows.push(row(
-                        &name,
-                        "skipped",
-                        remote_reason(&located.entry.kind, *remote),
-                    ));
+                    match remote_reason(&located, *remote) {
+                        Some(reason) => rows.push(row(&name, "skipped", reason)),
+                        None => {
+                            rows.push(row(&name, "bridged", bridge_note(&located.entry.kind)));
+                            edits.push((located, Action::Bridge(opts.clone())));
+                        }
+                    }
                 } else if let Some(problem) = &located.problem {
                     rows.push(row(&name, "skipped", problem.clone()));
                 } else if located.is_wrapped() {
@@ -310,10 +310,26 @@ pub fn install(args: &InstallArgs) -> Outcome {
         ));
     }
     let absolute = |p: &PathBuf| ac_engine::fsutil::canonical(p);
+    // Hosts start servers in a directory of their own choosing (Claude Desktop: its
+    // install folder), so the entry names the workspace its policy and lockfile live in:
+    // --workspace, else the folder install runs from.
+    let workspace = args
+        .workspace
+        .as_ref()
+        .map(absolute)
+        .or_else(|| std::env::current_dir().ok().map(|dir| absolute(&dir)));
+    if !args.dry_run
+        && let Some(dir) = &workspace
+    {
+        say(format!(
+            "wrapped servers read mcp-policy.yaml and mcp.lock.json from {}",
+            dir.display()
+        ));
+    }
     let mode = Mode::Install {
         opts: WrapOpts {
             binary_abs: binary,
-            workspace: args.workspace.as_ref().map(absolute),
+            workspace,
             policy: args.policy.as_ref().map(absolute),
         },
         only: args.only.clone(),

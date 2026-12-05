@@ -1,0 +1,24 @@
+# bench chaos against the MCP reference sequential-thinking server (no credentials).
+#   aircurtain bench chaos -f examples/bench/server-sequential-thinking.yaml
+# The tool is that of @modelcontextprotocol/server-sequential-thinking 2.2.0.
+version: 1
+server:
+  name: sequential-thinking
+  command: ["npx", "-y", "@modelcontextprotocol/server-sequential-thinking@2.2.0"]
+defaults: { n: 10, k: 5, timeout: 15s, seed: 42, concurrency: 4 }
+
+gates:
+  pass_hat_k: { k: 5, min: 0.95 }
+
+chaos:
+  profiles:
+    fuzz:    { arg_fuzz: { p: 0.4, strategies: [boundary, type_confusion, missing_required] } }
+    hostile: { malformed_frame: { p: 0.1 }, cancel_midflight: { p: 0.1, after_ms: [5, 100] } }
+
+cases:
+  - id: one-thought
+    call:
+      tool: sequentialthinking
+      args: { thought: "Check the bench.", nextThoughtNeeded: false, thoughtNumber: 1, totalThoughts: 1 }
+    chaos: [fuzz, hostile]
+    expect: { no_error: true, healthy_after: true }

@@ -60,6 +60,12 @@ impl AssetSource {
     }
 }
 
+/// The UI bundle's third-party notices (`ui/dist/THIRD-PARTY-NOTICES-UI.txt`, written by
+/// the build's license plugin), when the embedded UI is a real build.
+pub fn ui_notices() -> Option<String> {
+    embedded("THIRD-PARTY-NOTICES-UI.txt").and_then(|bytes| String::from_utf8(bytes).ok())
+}
+
 #[cfg(feature = "embed-ui")]
 fn embedded(name: &str) -> Option<Vec<u8>> {
     Embedded::get(name).map(|file| file.data.into_owned())

@@ -1,0 +1,11 @@
+version: 1
+servers:
+  db:
+    tools:
+      query:
+        allow: true  # analysts
+        when:
+          - id: read-only
+            rule: 'sql_read_only(args.sql, "postgres")'
+        params:
+          tenant_id: { lock: '${ctx:tenant}', hide: true }

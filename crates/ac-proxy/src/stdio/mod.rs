@@ -21,7 +21,7 @@ use tokio::{
 };
 use tokio_util::codec::FramedRead;
 
-pub use down::{Inbound, StdoutClosed, StdoutWriter, spawn_down_reader};
+pub use down::{ByteFaults, Inbound, StdoutClosed, StdoutWriter, spawn_down_reader};
 pub use up::{StdioUp, UpEvent, spawn_up_reader, spawn_up_writer};
 
 /// Capacity of every link channel (plan §4.7: always bounded).

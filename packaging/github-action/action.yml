@@ -1,0 +1,204 @@
+name: aircurtain
+description: >-
+  Check MCP servers in CI: lockfile drift, the schema and security linter, and seeded
+  chaos benchmarks (pass^k) with gates, a step summary, annotations, SARIF and JUnit.
+author: aircurtain
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  version:
+    description: The aircurtain release to download (`latest` or a version like `0.3.0`).
+    default: latest
+  repository:
+    description: The GitHub repository the release is downloaded from.
+    default: aircurtain/aircurtain
+  suite:
+    description: The bench suite (`bench chaos -f`); empty skips the benchmark.
+    default: bench.yaml
+  policy:
+    description: The policy file for the linter's AC-P rules (default ./mcp-policy.yaml when present).
+    default: ''
+  lock:
+    description: The lockfile to verify with `lock --check`; skipped when the file doesn't exist.
+    default: mcp.lock.json
+  lint:
+    description: Run the linter over the catalogs the benchmark saw.
+    default: 'true'
+  sarif:
+    description: 'Upload the lint findings to code scanning (needs `security-events: write`).'
+    default: 'true'
+  junit:
+    description: 'Publish the benchmark trials as a JUnit check (needs `checks: write`).'
+    default: 'true'
+  working-directory:
+    description: Where the suite, policy and lockfile paths are resolved.
+    default: .
+  binary-path:
+    description: Use this aircurtain binary instead of downloading one (self-tests).
+    default: ''
+
+outputs:
+  bench-exit:
+    description: The exit code of `bench chaos` (0 pass, 1 gate failure, 2 config, 3 server, 4 report).
+    value: ${{ steps.bench.outputs.code }}
+  lint-exit:
+    description: The exit code of `lint` (0 clean, 1 error findings, 2 config).
+    value: ${{ steps.lint.outputs.code }}
+  lock-exit:
+    description: The exit code of `lock --check` (0 in sync, 1 drift).
+    value: ${{ steps.lock.outputs.code }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install aircurtain
+      id: install
+      shell: bash
+      env:
+        AC_VERSION: ${{ inputs.version }}
+        AC_REPO: ${{ inputs.repository }}
+        AC_BINARY: ${{ inputs.binary-path }}
+      run: |
+        set -euo pipefail
+        if [ -n "$AC_BINARY" ]; then
+          bin="$(cd "$(dirname "$AC_BINARY")" && pwd)/$(basename "$AC_BINARY")"
+          [ -f "$bin" ] || { echo "::error::binary-path $AC_BINARY does not exist"; exit 1; }
+        else
+          case "$RUNNER_OS-$RUNNER_ARCH" in
+            Windows-X64)   target=x86_64-pc-windows-msvc;     ext=zip ;;
+            Windows-ARM64) target=aarch64-pc-windows-msvc;    ext=zip ;;
+            Linux-X64)     target=x86_64-unknown-linux-musl;  ext=tar.xz ;;
+            Linux-ARM64)   target=aarch64-unknown-linux-musl; ext=tar.xz ;;
+            macOS-X64)     target=x86_64-apple-darwin;        ext=tar.xz ;;
+            macOS-ARM64)   target=aarch64-apple-darwin;       ext=tar.xz ;;
+            *) echo "::error::no aircurtain build for $RUNNER_OS $RUNNER_ARCH"; exit 1 ;;
+          esac
+          asset="aircurtain-$target.$ext"
+          if [ "$AC_VERSION" = latest ]; then
+            base="https://github.com/$AC_REPO/releases/latest/download"
+          else
+            base="https://github.com/$AC_REPO/releases/download/v${AC_VERSION#v}"
+          fi
+          dir="$RUNNER_TEMP/aircurtain"
+          rm -rf "$dir" && mkdir -p "$dir" && cd "$dir"
+          curl -fsSL --retry 3 -o "$asset" "$base/$asset"
+          curl -fsSL --retry 3 -o "$asset.sha256" "$base/$asset.sha256"
+          sha() { if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | awk '{print $1}'; }
+          expected="$(awk '{print $1}' "$asset.sha256" | tr 'A-F' 'a-f')"
+          actual="$(sha "$asset")"
+          if [ "$expected" != "$actual" ]; then
+            echo "::error::SHA-256 mismatch for $asset (expected $expected, got $actual)"
+            exit 1
+          fi
+          if [ "$ext" = zip ]; then
+            if command -v unzip >/dev/null; then unzip -q "$asset"; else 7z x -y "$asset" >/dev/null; fi
+          else
+            tar -xJf "$asset"
+          fi
+          bin="$(find "$dir" -type f \( -name aircurtain -o -name aircurtain.exe \) | head -n 1)"
+          [ -n "$bin" ] || { echo "::error::aircurtain was not found in $asset"; exit 1; }
+          chmod +x "$bin" 2>/dev/null || true
+        fi
+        "$bin" --version
+        echo "bin=$bin" >> "$GITHUB_OUTPUT"
+        echo "db=$RUNNER_TEMP/aircurtain-traces.db" >> "$GITHUB_OUTPUT"
+
+    - name: Verify the lockfile
+      id: lock
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        AC: ${{ steps.install.outputs.bin }}
+        AC_DB: ${{ steps.install.outputs.db }}
+        AC_LOCK: ${{ inputs.lock }}
+      run: |
+        set +e
+        if [ -z "$AC_LOCK" ] || [ ! -f "$AC_LOCK" ]; then
+          echo "No lockfile at '$AC_LOCK'; skipping lock --check."
+          echo "code=" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        (cd "$(dirname "$AC_LOCK")" && "$AC" --db "$AC_DB" lock --check)
+        code=$?
+        echo "code=$code" >> "$GITHUB_OUTPUT"
+        [ "$code" = 0 ] || echo "::error file=$AC_LOCK::mcp.lock.json does not match the servers (lock --check exit $code)"
+
+    - name: Benchmark (bench chaos)
+      id: bench
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        AC: ${{ steps.install.outputs.bin }}
+        AC_DB: ${{ steps.install.outputs.db }}
+        AC_SUITE: ${{ inputs.suite }}
+      run: |
+        set +e
+        if [ -z "$AC_SUITE" ]; then
+          echo "No suite; skipping bench chaos."
+          echo "code=" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        # Under Actions the run also appends the Markdown report to the step summary
+        # and writes ::error annotations, whatever --format is.
+        "$AC" --db "$AC_DB" bench chaos -f "$AC_SUITE" --format junit --out junit.xml
+        echo "code=$?" >> "$GITHUB_OUTPUT"
+
+    - name: Lint
+      id: lint
+      if: ${{ always() && inputs.lint == 'true' }}
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        AC: ${{ steps.install.outputs.bin }}
+        AC_DB: ${{ steps.install.outputs.db }}
+        AC_POLICY: ${{ inputs.policy }}
+        AC_SARIF: ${{ inputs.sarif }}
+      run: |
+        set +e
+        policy=()
+        [ -n "$AC_POLICY" ] && policy=(--policy "$AC_POLICY")
+        # The catalogs come from the trace database the benchmark just filled.
+        "$AC" --db "$AC_DB" lint "${policy[@]}" --format sarif --out lint.sarif
+        code=$?
+        echo "code=$code" >> "$GITHUB_OUTPUT"
+        if [ "$AC_SARIF" != true ] || [ "$code" != 0 ]; then
+          "$AC" --db "$AC_DB" lint "${policy[@]}" || true
+        fi
+
+    - name: Upload lint SARIF
+      if: ${{ always() && inputs.lint == 'true' && inputs.sarif == 'true' && hashFiles(format('{0}/lint.sarif', inputs.working-directory)) != '' }}
+      uses: github/codeql-action/upload-sarif@v4
+      with:
+        sarif_file: ${{ inputs.working-directory }}/lint.sarif
+        category: aircurtain-lint
+
+    - name: Publish JUnit results
+      if: ${{ always() && inputs.junit == 'true' && hashFiles(format('{0}/junit.xml', inputs.working-directory)) != '' }}
+      uses: mikepenz/action-junit-report@v5
+      with:
+        report_paths: ${{ inputs.working-directory }}/junit.xml
+        check_name: aircurtain bench
+        annotate_only: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+        fail_on_failure: false
+
+    - name: Verdict
+      if: ${{ always() }}
+      shell: bash
+      env:
+        LOCK: ${{ steps.lock.outputs.code }}
+        BENCH: ${{ steps.bench.outputs.code }}
+        LINT: ${{ steps.lint.outputs.code }}
+        INSTALLED: ${{ steps.install.outcome }}
+      run: |
+        failed=0
+        [ "$INSTALLED" = success ] || { echo "::error::aircurtain could not be installed"; failed=1; }
+        for pair in "lock --check:$LOCK" "bench chaos:$BENCH" "lint:$LINT"; do
+          name="${pair%%:*}"; code="${pair##*:}"
+          if [ -n "$code" ] && [ "$code" != 0 ]; then
+            echo "::error::aircurtain $name failed (exit $code)"
+            failed=1
+          fi
+        done
+        exit "$failed"

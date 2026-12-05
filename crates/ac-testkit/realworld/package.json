@@ -1,0 +1,16 @@
+{
+  "name": "aircurtain-realworld",
+  "private": true,
+  "description": "Real-world test stack: a TypeScript MCP v2 gateway in front of a Go (chi) orders service, driven by the official v2 client through aircurtain (tests only).",
+  "type": "module",
+  "scripts": {
+    "gateway": "node gateway.mjs",
+    "client": "node client.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/client": "2.4.0",
+    "@modelcontextprotocol/node": "2.1.2",
+    "@modelcontextprotocol/server": "2.4.0",
+    "zod": "4.6.7"
+  }
+}

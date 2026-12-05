@@ -16,6 +16,196 @@ code: string, };
 
 
 /**
+ * `POST /api/v1/approvals/{id}`.
+ */
+export type ApprovalDecisionDto = {
+/**
+ * `approve` or `deny`.
+ */
+decision: string,
+/**
+ * Edit-and-approve: the new arguments (an object).
+ */
+edited_args?: unknown, };
+
+
+/**
+ * A pending approval (plan §12.2 `GET /api/v1/approvals`).
+ */
+export type ApprovalDto = {
+/**
+ * The hold.
+ */
+hold_id: string,
+/**
+ * The session.
+ */
+session_id: string,
+/**
+ * The server.
+ */
+server: string,
+/**
+ * The tool.
+ */
+tool: string,
+/**
+ * The call's arguments.
+ */
+args: unknown,
+/**
+ * The policy rule that asked for approval.
+ */
+rule: string,
+/**
+ * `allow` or `deny`: what a timeout does.
+ */
+on_timeout: string,
+/**
+ * Microseconds since the epoch.
+ */
+created_at: number | null,
+/**
+ * When the hold times out, microseconds since the epoch.
+ */
+expires_at: number | null, };
+
+
+/**
+ * `GET /api/v1/approvals`.
+ */
+export type ApprovalListDto = {
+/**
+ * Pending holds of live sessions, oldest first.
+ */
+items: Array<ApprovalDto>, };
+
+
+/**
+ * `GET /api/v1/catalog/{server}`.
+ */
+export type CatalogDto = {
+/**
+ * The server.
+ */
+server: string,
+/**
+ * The items, ordered by kind and key.
+ */
+items: Array<CatalogItemDto>,
+/**
+ * The lockfile's current hash (`null`: no lockfile), for `lock/pin`'s `base_sha`.
+ */
+lock_sha: string | null, };
+
+
+/**
+ * One catalog item.
+ */
+export type CatalogItemDto = {
+/**
+ * `tool`, `prompt`, `resource` or `resource_template`.
+ */
+kind: string,
+/**
+ * Its name or URI.
+ */
+key: string,
+/**
+ * The latest recorded definition.
+ */
+definition: unknown,
+/**
+ * The definition the lockfile pinned, when the store still has it (for a
+ * field-by-field diff of a mismatch).
+ */
+pinned_definition: unknown,
+/**
+ * Pin state.
+ */
+lock: LockStatusDto,
+/**
+ * Policy state.
+ */
+policy: PolicyStatusDto,
+/**
+ * Estimated tokens of the definition (filled in by E12).
+ */
+token_estimate: number | null,
+/**
+ * Lint badges (filled in by E12).
+ */
+lint: Array<string>, };
+
+
+/**
+ * `POST /api/v1/policy/explain`.
+ */
+export type ExplainRequestDto = {
+/**
+ * The server.
+ */
+server: string,
+/**
+ * The tool.
+ */
+tool: string,
+/**
+ * The arguments.
+ */
+args: unknown, };
+
+
+/**
+ * `POST /api/v1/policy/explain`'s answer.
+ */
+export type ExplainResponseDto = {
+/**
+ * The interceptor calls, in order.
+ */
+steps: Array<ExplainStepDto>,
+/**
+ * `{outcome: "forwarded", request}`, `{outcome: "answered", reply}`, `dropped` or
+ * `held`.
+ */
+final: { outcome: string; request?: unknown; reply?: unknown },
+/**
+ * The call's findings.
+ */
+findings: unknown[],
+/**
+ * Tools the host would see.
+ */
+visible_tools: Array<string>, };
+
+
+/**
+ * One interceptor call in an explain trace.
+ */
+export type ExplainStepDto = {
+/**
+ * `floor_pre`, `policy`, `floor_post` or `callout`.
+ */
+stage: string,
+/**
+ * The interceptor.
+ */
+interceptor: string,
+/**
+ * `allow`, `mutate`, `deny`, `respond` or `hold`.
+ */
+verdict: string,
+/**
+ * The deny rule, or the call's first finding's rule.
+ */
+rule: string | null,
+/**
+ * Its message.
+ */
+message: string | null, };
+
+
+/**
  * One finding.
  */
 export type FindingDto = {
@@ -161,6 +351,266 @@ latency_us: number | null,
  * The original payload size in bytes.
  */
 size: number, };
+
+
+/**
+ * An item's pin state (`GET /api/v1/catalog/{server}`).
+ */
+export type LockStatusDto = { "state": "pinned" } | { "state": "mismatch",
+/**
+ * The significant fields that changed.
+ */
+fields_changed: Array<string>, } | { "state": "new" } | { "state": "unpinned" };
+
+
+/**
+ * `POST /api/v1/lock/pin`.
+ */
+export type PinRequestDto = {
+/**
+ * The server.
+ */
+server: string,
+/**
+ * `tool`, `prompt`, `resource` or `resource_template` (ignored for `*`).
+ */
+kind: string | null,
+/**
+ * The item, or `*` for every item of the server.
+ */
+name: string,
+/**
+ * The lockfile hash the client saw (`null`: no lockfile).
+ */
+base_sha: string | null,
+/**
+ * Remove the pin instead.
+ */
+unpin: boolean, };
+
+
+/**
+ * The lockfile after a pin.
+ */
+export type PinResponseDto = {
+/**
+ * Its new hash.
+ */
+sha: string,
+/**
+ * Items changed.
+ */
+changed: number, };
+
+
+/**
+ * `POST /api/v1/policy/apply`.
+ */
+export type PolicyApplyRequestDto = {
+/**
+ * The edits.
+ */
+ops: Array<PolicyOp>,
+/**
+ * The hash the preview was made from.
+ */
+base_sha: string, };
+
+
+/**
+ * The policy file after an apply.
+ */
+export type PolicyApplyResponseDto = {
+/**
+ * Its new hash.
+ */
+sha: string, };
+
+
+/**
+ * A policy diagnostic.
+ */
+export type PolicyDiagnosticDto = {
+/**
+ * The file.
+ */
+file: string,
+/**
+ * One-based line (0: unknown).
+ */
+line: number,
+/**
+ * One-based column (0: unknown).
+ */
+column: number,
+/**
+ * The message.
+ */
+message: string,
+/**
+ * The CEL rule id, for rule errors.
+ */
+rule: string | null, };
+
+
+/**
+ * `GET /api/v1/policy`.
+ */
+export type PolicyDto = {
+/**
+ * The file (`null`: dev mode, no policy).
+ */
+path: string | null,
+/**
+ * Its current hash (for `preview`/`apply`'s `base_sha`).
+ */
+sha: string | null,
+/**
+ * `dev`, `policy`, `locked` or `monitor`.
+ */
+mode: string,
+/**
+ * The compiled policy's servers.
+ */
+servers: Array<PolicyServerDto>,
+/**
+ * Why the last reload failed (the previous policy stays in force).
+ */
+errors: Array<PolicyDiagnosticDto>, };
+
+
+/**
+ * One edit.
+ */
+export type PolicyOp = { "op": "allow_tool",
+/**
+ * The server.
+ */
+server: string,
+/**
+ * The tool.
+ */
+tool: string, } | { "op": "deny_tool",
+/**
+ * The server.
+ */
+server: string,
+/**
+ * The tool.
+ */
+tool: string, } | { "op": "lock_param",
+/**
+ * The server.
+ */
+server: string,
+/**
+ * The tool.
+ */
+tool: string,
+/**
+ * The parameter (a name, or a JSON pointer starting with `/`).
+ */
+param: string,
+/**
+ * The locked value (may use `${ctx:…}`, `${env:…}`).
+ */
+value: string,
+/**
+ * Remove it from the schema the host sees.
+ */
+hide: boolean, } | { "op": "add_cel_rule",
+/**
+ * The server.
+ */
+server: string,
+/**
+ * The tool.
+ */
+tool: string,
+/**
+ * The rule id.
+ */
+id: string,
+/**
+ * The CEL expression.
+ */
+rule: string,
+/**
+ * The deny message.
+ */
+message: string | null, } | { "op": "add_server",
+/**
+ * The server.
+ */
+server: string,
+/**
+ * The body, unindented (`tools:` …).
+ */
+block_yaml: string, };
+
+
+/**
+ * `POST /api/v1/policy/preview`.
+ */
+export type PolicyPreviewRequestDto = {
+/**
+ * The edits.
+ */
+ops: Array<PolicyOp>, };
+
+
+/**
+ * One server in the policy summary.
+ */
+export type PolicyServerDto = {
+/**
+ * The server.
+ */
+name: string,
+/**
+ * Tool rules (exact names and globs).
+ */
+tool_rules: Array<string>,
+/**
+ * Has an allowing `"*"` rule (AC-P001).
+ */
+allows_everything: boolean, };
+
+
+/**
+ * What the policy does with an item.
+ */
+export type PolicyStatusDto = "allowed" | "hidden" | "denied";
+
+
+/**
+ * What a preview produced.
+ */
+export type Preview = { "kind": "patch",
+/**
+ * The whole new file.
+ */
+new_text: string,
+/**
+ * A unified diff.
+ */
+diff: string,
+/**
+ * SHA-256 (hex) of the text the patch applies to.
+ */
+base_sha: string, } | { "kind": "snippet",
+/**
+ * The YAML.
+ */
+yaml: string,
+/**
+ * Why.
+ */
+reason: string,
+/**
+ * SHA-256 (hex) of the current text.
+ */
+base_sha: string, };
 
 
 /**
@@ -346,7 +796,7 @@ session_id: string,
  */
 frame_id: number | null,
 /**
- * What is waiting.
+ * What is waiting (`server.tool`).
  */
 summary: string, } | { "type": "hold_resolved",
 /**
@@ -358,7 +808,7 @@ hold_id: string,
  */
 session_id: string,
 /**
- * `approved`, `denied` or `expired`.
+ * `approved`, `edited`, `denied`, `timed_out` or `cancelled`.
  */
 decision: string, } | { "type": "catalog_changed",
 /**

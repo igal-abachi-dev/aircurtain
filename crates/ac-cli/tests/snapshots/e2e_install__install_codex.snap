@@ -5,4 +5,4 @@ expression: "normalize(&installed, &sandbox)"
 # Codex fixture
 [mcp_servers.demo]
 command = "<AIRCURTAIN>" # Keep the command comment.
-args = ["wrap", "--name", "demo", "--", "node", "demo.mjs", "workspace"]
+args = ["wrap", "--name", "demo", "--workspace", "<PROJECT>", "--", "node", "demo.mjs", "workspace"]
