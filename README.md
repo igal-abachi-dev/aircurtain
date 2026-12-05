@@ -28,13 +28,26 @@ This is the main use case: a firewall and debugger for the servers you use. One 
 - **Restrict it.** `mcp-policy.yaml` allows only the tools you need, locks parameters (always this tenant, only paths under the workspace), adds conditions, and asks you before risky calls. The sanitizer flags prompt-injection text in tool output and redacts secrets and personal data.
 
 ```powershell
-cd C:\path\to\your\project                    # policy and lockfile live here
-aircurtain install --host claude-code           # or claude-desktop, cursor, vscode, codex
+cd C:\path\to\your\project                    # policy and lockfile live here (install to project .mcp.json)
+aircurtain install --host claude-code           # can be: claude-desktop, claude-code, cursor, vscode or codex
 aircurtain inspect                              # restart the tool, use it, watch the calls
 aircurtain lock                                 # pin what the servers showed
 aircurtain policy scaffold --server filesystem  # an allowlist from what the server offers; trim it
 aircurtain uninstall --host claude-code         # back to the original config, byte for byte
 ```
+What `install` changes in a Claude Code `.mcp.json` (recorded with `--dry-run`):
+
+```diff
+   "mcpServers": {
+     "github": {
+-      "command": "npx",
+-      "args": ["-y", "@modelcontextprotocol/server-github"],
++      "command": "C:\\Users\\you\\.cargo\\bin\\aircurtain.exe",
++      "args": ["wrap", "--name", "github", "--workspace", "C:\\work\\api", "--", "npx", "-y", "@modelcontextprotocol/server-github"],
+       "env": { "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}" }
+     }
+```
+
 
 The [quickstart](docs/quickstart.md) walks through it with Claude Desktop, including seeing a changed tool blocked. The same path (install, first call, pin, a changed tool blocked, clean uninstall) runs as an end-to-end test on every build (`crates/ac-cli/tests/e2e_milestone.rs`). To check the core in ten seconds without an AI tool, see [Try the workflow](#try-the-workflow-in-ten-seconds).
 
@@ -87,6 +100,32 @@ All four use cases run on one engine and two files, `mcp-policy.yaml` and `mcp.l
 > **Demo:** a 30-second recording (install, inspect, rug-pull caught) will go here. Until then, [docs/demo.md](docs/demo.md) walks through the same demo.
 
 **Docs:** [Quickstart](docs/quickstart.md) · [Policy reference](docs/policy-reference.md) · [Lockfile spec](docs/lockfile-spec.md) · [CI guide](docs/ci.md) · [Security](docs/security.md) · [Performance](docs/perf.md) · [Fuzzing](docs/fuzzing.md) · [Releasing](docs/releasing.md) · [Packaging](packaging/README.md) · [CLI reference](docs/cli.md) · [Hub API](docs/api.md) · [Architecture](docs/architecture.md)
+
+
+## Commands at a glance
+
+| Command | Purpose |
+| --- | --- |
+| `wrap` | stdio proxy around an MCP server, or a stdio-to-HTTP bridge to a remote one. |
+| `proxy` | Streamable HTTP firewall in front of a server (a sidecar). |
+| `inspect` | The UI over the trace database and every live session. |
+| `install` / `uninstall` | Wrap the servers in a host's MCP config; restore them exactly. |
+| `lock` | Generate, verify, diff and re-pin `mcp.lock.json`. |
+| `policy` | Validate, explain and scaffold policies. |
+| `lint` | Schema, bloat and security lint of a catalog. |
+| `bench` | Chaos and model benchmarks with pass^k gates. |
+| `audit` | Lint, a chaos smoke and a rug-pull check over many servers, as one report. |
+| `replay` | Replay a recorded request. |
+| `approve` / `deny` | Decide a held call. |
+| `export` | Export a session's trace (JSONL or HAR). |
+| `init` | Scaffold the policy, bench suite and CI workflow. |
+| `doctor` | Check the environment and host configs. |
+| `auth` | Sign in to remote MCP servers that use OAuth. |
+| `licenses` | Print the license and third-party notices. |
+
+wrap relays MCP messages in both directions. It records requests and responses for aircurtain inspect, applies built-in protocol checks, and enforces any policy or catalog pins you’ve configured. In your example, --name github identifies the server in traces and policy, --workspace C:\work\api tells aircurtain where to look for those files, and -- marks the start of the original server command.
+
+proxy exposes the same MCP checks over a Streamable HTTP /mcp endpoint. Clients connect to that URL, and aircurtain forwards messages to an upstream HTTP server or a local server it starts.
 
 ## Project status
 
