@@ -10,6 +10,8 @@ You install third-party MCP servers into AI tools that can read your code, your 
 
 ## What it's for
 
+Adding MCP support to an agent leaves one problem open: **visibility, immutability and least privilege** for the servers the agent actually talks to. You need to see what it asks them, to know their tools didn't change since you approved them, and to let each one do only what the job needs. aircurtain is that missing layer, on the machine where the agent runs.
+
 ### 1. Your AI tools' MCP servers, on your machine (start here)
 
 This is the main use case: a firewall and debugger for the servers you use. One person sets it up in a few minutes, with no infrastructure, and if aircurtain stops, `uninstall` puts your config back exactly as it was. The loop has three steps:
@@ -28,6 +30,14 @@ aircurtain uninstall --host claude-code         # back to the original config, b
 ```
 
 The [quickstart](docs/quickstart.md) walks through it with Claude Desktop, including seeing a changed tool blocked. The same path (install, first call, pin, a changed tool blocked, clean uninstall) runs as an end-to-end test on every build (`crates/ac-cli/tests/e2e_milestone.rs`). To check the core in ten seconds without an AI tool, see [Try the workflow](#try-the-workflow-in-ten-seconds).
+
+**Where it pays off most:**
+
+- **Third-party and internal servers you didn't write.** Engineers and agents pull in many servers: Linear, Sentry, community servers, experimental internal tools. Any of them can change a tool description after approval to slip instructions to the model (tool poisoning). The lockfile records each tool, prompt and resource as it was when you approved it, and refuses a changed one.
+- **Agents with powerful tools.** Coding agents often get broad filesystem, shell, browser or internal-tool access. Allow only the tools a task needs, and lock the parameters that bound the damage: always this tenant, only paths under the workspace, only this cluster namespace. Then a tricked model can't reach wider. Require a person's approval for deletes, sending messages, payments and production changes.
+- **An agent doing something unexpected.** The inspector shows exactly what the agent asked each server and what came back, live and for past sessions. It is an audit trail that doesn't depend on the host's own logging.
+- **Evaluating a new server before a wider rollout.** Run it under aircurtain with a tight policy, see what it really does, then commit `mcp-policy.yaml` and `mcp.lock.json` to the repository, so the whole team gets the same limits and CI checks them.
+- **Untrusted or fast-changing servers.** The lockfile alone blocks a tool that *changed*. A server can also *add* tools, and those are refused only when the policy is an allowlist (a tool it doesn't list is denied) or under `--locked` (anything not pinned is blocked). Use one of the two, and a server that grows can't quietly give the agent new powers.
 
 ### 2. Building an MCP server
 
@@ -69,7 +79,7 @@ All four use cases run on one engine and two files, `mcp-policy.yaml` and `mcp.l
      comment with: ![aircurtain in 30 seconds](docs/media/demo.gif) -->
 > **Demo:** a 30-second recording (install, inspect, rug-pull caught) will go here. Until then, [docs/demo.md](docs/demo.md) walks through the same demo.
 
-**Docs:** [Quickstart](docs/quickstart.md) · [Policy reference](docs/policy-reference.md) · [Lockfile spec](docs/lockfile-spec.md) · [CI guide](docs/ci.md) · [Security](docs/security.md) · [Performance](docs/perf.md) · [Fuzzing](docs/fuzzing.md) · [Releasing](docs/releasing.md) · [Packaging](packaging/README.md)
+**Docs:** [Quickstart](docs/quickstart.md) · [Policy reference](docs/policy-reference.md) · [Lockfile spec](docs/lockfile-spec.md) · [CI guide](docs/ci.md) · [Security](docs/security.md) · [Performance](docs/perf.md) · [Fuzzing](docs/fuzzing.md) · [Releasing](docs/releasing.md) · [Packaging](packaging/README.md) · [CLI reference](docs/cli.md) · [Hub API](docs/api.md) · [Architecture](docs/architecture.md)
 
 ## Project status
 
