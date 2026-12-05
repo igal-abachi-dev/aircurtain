@@ -16,7 +16,8 @@ powershell -ExecutionPolicy Bypass -c "irm https://github.com/igal-abachi-dev/ai
 see [Get started](#get-started) on how to use it
 
 download this mcp example to test it:
-[https://github.com/igal-abachi-dev/aircurtain/releases/download/latest/aircurtain-realworld-mcp-demo-windows-x64.zip](https://github.com/igal-abachi-dev/aircurtain/releases/download/latest/aircurtain-realworld-mcp-demo-windows-x64.zip)
+
+[https://github.com/igal-abachi-dev/aircurtain/releases/download/v0.0.1/aircurtain-realworld-mcp-demo-windows-x64.zip](https://github.com/igal-abachi-dev/aircurtain/releases/download/v0.0.1/aircurtain-realworld-mcp-demo-windows-x64.zip)
 
 ## What it's for
 
